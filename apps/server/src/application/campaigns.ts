@@ -602,9 +602,12 @@ export function projectView(
     movementLeft: game.movementLeft,
     actionUsed: game.actionUsed,
     pendingAttack: game.pendingAttack ?? null,
-    players: game.players.map((p) => ({
-      ...p,
-      stats: effectiveStats(game, p),
+    players: game.players.map(({ battleStats, ...player }) => ({
+      ...player,
+      ...(game.status === "WON" || game.status === "LOST"
+        ? { battleStats }
+        : {}),
+      stats: effectiveStats(game, player),
     })),
     enemies: game.enemies.map(({ id, archetypeId, name, x, y, hp, maxHp }) => ({
       id,

@@ -93,6 +93,21 @@ export const prototype = {
   enemies: enemyPlacements.map(({ archetypeId, x, y, id }) =>
     spawnEnemy(archetypeId, x, y, id),
   ),
+  // Jefe de prueba. Se incorpora al encuentro solo al activar el último pilar.
+  finalBoss: {
+    id: "final-boss",
+    archetypeId: "final-boss",
+    name: "Rey de los Goblins",
+    maxHp: 100,
+    hp: 100,
+    defense: 3,
+    resistance: 2,
+    accuracy: 6,
+    dodge: 3,
+    agility: 3,
+    range: 2,
+    movement: 2,
+  },
   // Fixture provisional; la serpiente usa un marcador hasta recibir arte propio.
   chestSnake: {
     archetypeId: "snake",
@@ -100,7 +115,24 @@ export const prototype = {
     hp: enemyRecipes.snake.maxHp,
   },
   chests: courtyardChests.map((chest) => ({ ...chest, opened: false })),
-  interactables: courtyardInteractables.map((object) => ({
+  // Bases de las cinco columnas intactas del fondo de las ruinas.
+  interactables: [
+    ...courtyardInteractables,
+    ...[
+      { x: 5, y: 1 },
+      { x: 23, y: 1 },
+      // Los dos pilares del este se activan desde el camino, junto al muro.
+      { x: 22, y: 22 },
+      { x: 23, y: 30 },
+      { x: 6, y: 30 },
+    ].map((position, index) => ({
+      ...position,
+      id: `pillar-${index + 1}`,
+      name: `Pilar ${index + 1}`,
+      kind: "pillar" as const,
+      itemDefinition: "",
+    })),
+  ].map((object) => ({
     ...object,
     used: false,
   })),

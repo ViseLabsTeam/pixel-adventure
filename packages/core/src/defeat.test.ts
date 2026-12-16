@@ -24,6 +24,9 @@ it("termina la campaña al caer el último jugador y rechaza nuevos turnos", () 
   );
   expect(lost.players.every((player) => player.hp === 0)).toBe(true);
   expect(lost.status).toBe("LOST");
+  expect(lost.players.map((player) => player.battleStats?.damageTaken)).toEqual(
+    [1, 0],
+  );
   expect(lost.activePlayerId).toBeNull();
   expect(lost.events.at(-1)?.kind).toBe("LOST");
   expect(() =>

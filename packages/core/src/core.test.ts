@@ -226,6 +226,11 @@ describe("combate e inventario", () => {
     );
     expect(calls).toEqual([100, 20]);
     expect(next.events.at(-1)?.kind).toBe("ATTACK_MISS_ROLL");
+    expect(next.players[0].battleStats).toEqual({
+      damageDealt: 0,
+      damageTaken: 0,
+      kills: 0,
+    });
     expect(next.pendingAttack).toBeNull();
     expect(next.actionUsed).toBe(true);
     expect(() =>
@@ -252,6 +257,7 @@ describe("combate e inventario", () => {
       (sides) => (sides === 100 ? 1 : 12),
     );
     expect(rolled.pendingAttack?.d20).toBe(12);
+    expect(rolled.players[0].battleStats?.damageDealt).toBe(0);
     expect(rolled.enemies[0].hp).toBe(beforeHp);
     expect(() =>
       resolve(rolled, "one", { type: "END_TURN" }, prototype, () => 1),
@@ -274,7 +280,37 @@ describe("combate e inventario", () => {
     expect(() =>
       resolve(resolved, "one", { type: "ROLL_ATTACK_D6" }, prototype, () => 6),
     ).toThrow("No hay un ataque");
+    expect(resolved.players[0].battleStats).toEqual({
+      damageDealt: beforeHp - resolved.enemies[0].hp,
+      damageTaken: 0,
+      kills: 0,
+    });
+    expect(game.players[0].battleStats?.damageDealt).toBe(0);
     expect(game.enemies[0].hp).toBe(beforeHp);
+  });
+  it("no inventa totales al atacar desde un guardado antiguo sin estadísticas", () => {
+    const game = setup();
+    for (const player of game.players) delete player.battleStats;
+    game.players[0].x = 3;
+    game.players[0].y = 6;
+    game.enemies[0].hp = 1;
+    const pending = resolve(
+      game,
+      "one",
+      { type: "ATTACK", targetId: game.enemies[0].id },
+      prototype,
+      (sides) => (sides === 100 ? 1 : sides),
+    );
+    const next = resolve(
+      pending,
+      "one",
+      { type: "ROLL_ATTACK_D6" },
+      prototype,
+      () => 6,
+    );
+    expect(next.enemies[0].hp).toBe(0);
+    for (const player of next.players)
+      expect(player.battleStats).toBeUndefined();
   });
   it("equipa en ranura propia sin cambiar clase, base o identidad", () => {
     const game = setup(),
@@ -378,6 +414,11 @@ describe("combate e inventario", () => {
       () => 1,
     );
     expect(next.chests.every((c) => c.opened)).toBe(true);
+    expect(next.players[0].battleStats).toEqual({
+      damageDealt: 1,
+      damageTaken: 0,
+      kills: 1,
+    });
     expect(
       Object.values(next.items).filter((i) => i.id.endsWith(":loot")),
     ).toHaveLength(game.chests.length);

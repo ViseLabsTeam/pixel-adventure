@@ -32,6 +32,7 @@ export interface Player extends Point {
   slot: number;
   hp: number;
   stats: Stats;
+  battleStats?: { damageDealt: number; damageTaken: number; kills: number };
   consecratedBuff?: {
     percent: 15 | 45;
     sourcePlayerId: string;
@@ -110,6 +111,7 @@ export interface Content {
     spawns: Point[];
   };
   enemies: Enemy[];
+  finalBoss?: Omit<Enemy, "x" | "y">;
   chestSnake?: Omit<Enemy, "id" | "x" | "y">;
   chests: Chest[];
   interactables: Interactable[];
@@ -551,6 +553,61 @@ function neighbors(p: Point): Point[] {
 }
 const pointKey = (p: Point) => `${p.x},${p.y}`;
 
+function bossPosition(game: Game, content: Content, player: Player) {
+  // Start on the player's side of the pillar, even if the pillar is on a wall.
+  const queue: Point[] = [player];
+  const visited = new Set([pointKey(player)]);
+  const reserved = new Set(
+    [...game.interactables, ...game.zones, ...game.players].map(pointKey),
+  );
+  for (let head = 0; head < queue.length; head++) {
+    for (const point of neighbors(queue[head])) {
+      const key = pointKey(point);
+      if (visited.has(key) || !passable(game, content, point, "")) continue;
+      if (!reserved.has(key)) return point;
+      visited.add(key);
+      queue.push(point);
+    }
+  }
+}
+
+function activatePillar(
+  game: Game,
+  content: Content,
+  player: Player,
+  pillar: Interactable,
+) {
+  consumeAction(game);
+  pillar.used = true;
+  const pillars = game.interactables.filter((entry) => entry.kind === "pillar");
+  const active = pillars.filter((entry) => entry.used).length;
+  addEvent(
+    game,
+    "PILLAR",
+    `${player.name} activa ${pillar.name}. Pilares: ${active}/${pillars.length}.`,
+    undefined,
+    { actorId: player.id, targetId: pillar.id },
+  );
+  if (active !== pillars.length) return;
+  const boss = content.finalBoss;
+  requireRule(boss, "NO_BOSS", "Falta el jefe de esta expedición.");
+  if (game.enemies.some((enemy) => enemy.id === boss.id)) return;
+  const position = bossPosition(game, content, player);
+  requireRule(
+    position,
+    "NO_SPAWN_SPACE",
+    "Despejá un espacio junto al pilar para invocar al jefe.",
+  );
+  game.enemies.push({ ...boss, ...position });
+  addEvent(
+    game,
+    "BOSS_SUMMONED",
+    `¡Aparece el ${boss.name} junto a ${pillar.name}!`,
+    undefined,
+    { actorId: player.id, targetId: boss.id },
+  );
+}
+
 // Search attack positions, not the occupied target tile. Breadth-first search
 // may temporarily increase distance to get around walls or another actor.
 function enemyRoute(game: Game, content: Content, enemy: Enemy) {
@@ -732,6 +789,14 @@ function openChest(
     );
   }
 }
+function damageEnemy(player: Player, enemy: Enemy, amount: number) {
+  const lostHp = Math.min(enemy.hp, amount);
+  enemy.hp -= lostHp;
+  if (player.battleStats) {
+    player.battleStats.damageDealt += lostHp;
+    if (lostHp > 0 && enemy.hp === 0) player.battleStats.kills++;
+  }
+}
 function enemyPhase(game: Game, content: Content, dice: Dice) {
   for (const enemy of game.enemies.filter((e) => e.hp > 0)) {
     const route = enemyRoute(game, content, enemy);
@@ -754,7 +819,9 @@ function enemyPhase(game: Game, content: Content, dice: Dice) {
         );
       if (dice(100) <= chance) {
         const result = rollDamage(dice, defense.defense);
-        target.hp = Math.max(0, target.hp - result.amount);
+        const lostHp = Math.min(target.hp, result.amount);
+        target.hp -= lostHp;
+        if (target.battleStats) target.battleStats.damageTaken += lostHp;
         addEvent(
           game,
           "ENEMY",
@@ -837,6 +904,9 @@ export function resolve(
       "Se necesitan entre dos y cuatro viajeros.",
     );
     game.status = "ACTIVE";
+    for (const player of game.players) {
+      player.battleStats = { damageDealt: 0, damageTaken: 0, kills: 0 };
+    }
     game.round = 1;
     game.activePlayerId = game.players[0].id;
     updateEncounter(game, true);
@@ -1109,7 +1179,7 @@ export function resolve(
             "Un objetivo ya no está disponible.",
           );
           const amount = damage(pending.d20, d6, enemy.defense, false, power);
-          enemy.hp = Math.max(0, enemy.hp - amount);
+          damageEnemy(player, enemy, amount);
           addEvent(
             game,
             "ATTACK",
@@ -1149,7 +1219,7 @@ export function resolve(
         false,
         power,
       );
-      enemy.hp = Math.max(0, enemy.hp - amount);
+      damageEnemy(player, enemy, amount);
       game.pendingAttack = null;
       addEvent(
         game,
@@ -1299,10 +1369,14 @@ export function resolve(
         requireRule(
           !object.used,
           "ALREADY_USED",
-          object.kind === "reviver"
+          object.kind === "reviver" || object.kind === "pillar"
             ? "Ya se usó ese interactuable."
             : "Ya se recogió ese objeto.",
         );
+        if (object.kind === "pillar") {
+          activatePillar(game, content, player, object);
+          break;
+        }
         if (object.kind === "reviver") {
           const fallen = game.players.filter((member) => member.hp <= 0);
           requireRule(
@@ -1385,6 +1459,21 @@ export function resolve(
           source: "FOUNTAIN",
         });
       } else {
+        const pillars = game.interactables.filter((o) => o.kind === "pillar");
+        if (pillars.length) {
+          requireRule(
+            pillars.every((pillar) => pillar.used),
+            "PILLARS_INACTIVE",
+            "Activá todos los pilares para invocar al jefe.",
+          );
+          requireRule(
+            game.enemies.some(
+              (enemy) => enemy.id === content.finalBoss?.id && enemy.hp === 0,
+            ),
+            "BOSS_UNDEFEATED",
+            "Derrotá al jefe antes de cruzar la puerta.",
+          );
+        }
         requireRule(
           !game.enemies.some((e) => e.hp > 0),
           "ENEMIES_REMAIN",

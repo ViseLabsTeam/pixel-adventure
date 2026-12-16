@@ -14,6 +14,8 @@ const actionKinds = new Set([
   "HEAL",
   "DISCARD",
   "GATHER",
+  "PILLAR",
+  "BOSS_SUMMONED",
 ]);
 
 export function recentActionEvents(events: readonly GameEvent[]): GameEvent[] {

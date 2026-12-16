@@ -62,9 +62,7 @@ function App() {
   const tableMode =
     !!session &&
     session.role !== "PLAYER" &&
-    !!connection.game &&
-    connection.game.status !== "LOBBY" &&
-    connection.game.status !== "LOST";
+    connection.game?.status === "ACTIVE";
   return (
     <div
       className={`app ${tableMode ? "table-mode" : ""} ${preferences.reducedMotion ? "reduced-motion" : ""}`}
@@ -97,7 +95,8 @@ function App() {
           session={session}
           recoveryCode={recoveryCode}
         />
-      ) : connection.game.status === "LOST" ? (
+      ) : connection.game.status === "LOST" ||
+        connection.game.status === "WON" ? (
         <GameOver game={connection.game} onHome={home} />
       ) : session.role === "PLAYER" ? (
         <Controller

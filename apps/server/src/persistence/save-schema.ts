@@ -61,6 +61,13 @@ export const saveSchema = z.object({
         hp: integer,
         resource: integer.max(300),
         stats,
+        battleStats: z
+          .object({
+            damageDealt: integer,
+            damageTaken: integer,
+            kills: integer,
+          })
+          .optional(),
         consecratedBuff: z
           .object({
             percent: z.union([z.literal(15), z.literal(45)]),

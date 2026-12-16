@@ -168,7 +168,7 @@ for (const chest of prototype.chests)
     `Objeto de cofre desconocido: ${chest.itemDefinition}`,
   );
 for (const object of prototype.interactables)
-  if (object.kind !== "reviver")
+  if (object.kind !== "reviver" && object.kind !== "pillar")
     assert(
       Object.hasOwn(prototype.items, object.itemDefinition),
       `Objeto interactuable desconocido: ${object.itemDefinition}`,
@@ -235,11 +235,13 @@ for (const point of [
     `Falta muro o tronco: ${point.x},${point.y}`,
   );
 const visited = new Set<string>();
+const chestCells = new Set(prototype.chests.map(({ x, y }) => `${x},${y}`));
 const queue: { x: number; y: number }[] = [prototype.map.spawns[0]];
 while (queue.length) {
   const point = queue.shift()!;
   const id = `${point.x},${point.y}`;
-  if (visited.has(id) || !passable(point.x, point.y)) continue;
+  if (visited.has(id) || chestCells.has(id) || !passable(point.x, point.y))
+    continue;
   visited.add(id);
   queue.push(
     { x: point.x + 1, y: point.y },
@@ -266,8 +268,10 @@ for (const object of prototype.interactables)
       [object.x, object.y + 1],
       [object.x, object.y - 1],
     ].some(([x, y]) => visited.has(`${x},${y}`))
-  )
+  ) {
+    assert(object.kind !== "pillar", `Pilar inaccesible: ${object.id}`);
     console.warn(
       `Interactuable inaccesible en el mapa de prueba: ${object.id}`,
     );
+  }
 console.log("Contenido demo válido: 4 clases, mapa y recursos disponibles.");

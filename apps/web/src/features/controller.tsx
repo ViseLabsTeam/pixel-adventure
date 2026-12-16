@@ -28,6 +28,7 @@ import { DieButtonArt } from "../ui/die-button-art";
 import { DiceRoll } from "../ui/dice-roll";
 import { InventoryDialog, type InventorySelection } from "./inventory-dialog";
 import { perceivedEnemies, perceptionRange } from "./perceived-enemies";
+import { expeditionObjective } from "./expedition-objective";
 import type { Preferences } from "../ui/shared";
 export function Controller({
   connection,
@@ -204,6 +205,7 @@ export function Controller({
       Math.abs(player.x - object.x) + Math.abs(player.y - object.y) <= 1,
   );
   const classInfo = classes[player.classId];
+  const objective = expeditionObjective(attackInFlight && prior ? prior : game);
   const stats = [
     { label: "Precisión", value: player.stats.accuracy, Icon: Crosshair },
     { label: "Esquive", value: player.stats.dodge, Icon: Eye },
@@ -310,7 +312,9 @@ export function Controller({
                     : "ACCIÓN"}
             </small>
           </div>
-          <span className="pill">#{player.slot + 1}</span>
+          <span className="pill" title={objective?.detail}>
+            {objective?.short ?? `#${player.slot + 1}`}
+          </span>
         </div>
         {shownRoll && shownRoll.id !== dismissedRollId && (
           <div
@@ -610,7 +614,9 @@ export function Controller({
                       command({ type: "INTERACT", targetId: object.id })
                     }
                   >
-                    Interactuar: {object.name}
+                    {"kind" in object && object.kind === "pillar"
+                      ? `Activar ${object.name}`
+                      : `Interactuar: ${object.name}`}
                   </button>
                 ))}
               </div>

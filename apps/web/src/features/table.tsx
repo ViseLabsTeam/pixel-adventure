@@ -9,6 +9,7 @@ import type { CampaignConnection } from "../connection/use-campaign";
 import { useImpactPresentation } from "../ui/use-impact-presentation";
 import { TableDiceSpotlight } from "./table-dice-spotlight";
 import { recentActionEvents } from "./table-chronicle";
+import { expeditionObjective } from "./expedition-objective";
 import {
   configureTableSounds,
   preloadTableSounds,
@@ -132,6 +133,7 @@ export function Table({
   const visibleEvents =
     (resultHidden || movementRolling) && prior ? prior.events : game.events;
   const actionEvents = recentActionEvents(visibleEvents);
+  const objective = expeditionObjective(attackInFlight && prior ? prior : game);
   const active = game.players.find(
     (player) => player.id === game.activePlayerId,
   );
@@ -252,6 +254,11 @@ export function Table({
         </button>
       </header>
 
+      {objective && (
+        <div className="table-objective" role="status">
+          <strong>{objective.short}</strong> · {objective.detail}
+        </div>
+      )}
       {connection.error && (
         <div className="table-alert" role="alert">
           {connection.error}

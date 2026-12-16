@@ -18,6 +18,20 @@ La imagen muestra una vista general de un escenario de ruinas con vegetación, c
 - No recibidos: mapa editable de Tiled o exportación lógica, tileset separado y capas individuales. Una capa lógica propia permitiría usar la imagen como fondo; no se necesita inventar archivos de origen para hacerlo.
 - No recibidos como recursos independientes: los cofres, árboles y otros elementos que aparecen integrados en la imagen. Para animarlos o permitir cambios visuales separados se necesitará material específico o un proceso de preparación definido.
 
+## Pilares del patio
+
+El [preset de la demo](../../packages/content/src/prototype.ts) añade cinco puntos de interacción sobre el fondo de las ruinas. Los puntos de los pilares 3 y 4 están desplazados hacia el camino junto al muro del este para que el grupo pueda alcanzarlos.
+
+| Pilar | Casilla de interacción (x, y) |
+| --- | --- |
+| 1 | (5, 1) |
+| 2 | (23, 1) |
+| 3 | (22, 22) |
+| 4 | (23, 30) |
+| 5 | (6, 30) |
+
+Cada pilar se activa una vez desde la casilla indicada o una vecina ortogonal. Al completar los cinco en cualquier orden aparece el Rey de los Goblins (100 puntos de vida provisionales) en una casilla libre cerca del jugador que activó el último. La salida requiere derrotarlo y eliminar a los demás enemigos. Las campañas antiguas sin pilares conservan su mapa y su condición de salida.
+
 ## Integración
 
 La demo usa la imagen como fondo con propiedades lógicas independientes y marcadores superpuestos. [collision.json](collision.json) es la fuente editable de muros, troncos y siluetas de los siete árboles grandes visibles. [mapa_con_arqueros.json](mapa_con_arqueros.json) es la fuente vigente: incluye 41 enemigos, entre ellos 11 arqueros, 11 cofres, ocho plantas y cuatro apariciones. [collisionV2.json](collisionV2.json) conserva la versión de prueba anterior, incorporada el 20/10/2026. Conserva 1197 bloqueos y seis copas; la silueta noroeste sigue vacía y tres árboles no tienen tronco marcado. Los arbustos, rocas y objetos menores siguen fuera del trazado. [collision-pre-v2.json](collision-pre-v2.json) conserva el mapa anterior a esta incorporación; el archivo V2 original no se modifica.

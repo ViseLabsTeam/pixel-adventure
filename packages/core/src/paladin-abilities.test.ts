@@ -172,6 +172,37 @@ describe("habilidades del paladín", () => {
     expect(resolved.pendingAttack).toBeNull();
   });
 
+  it("Juicio acumula solo la vida perdida y las bajas de cada objetivo", () => {
+    const game = encounter();
+    game.players[0].resource = prototype.resource.ultimateCost;
+    game.players[0].battleStats = { damageDealt: 12, damageTaken: 3, kills: 1 };
+    game.enemies = [
+      { ...enemy("first", 1, 0), hp: 1 },
+      { ...enemy("second", 0, 1), hp: 2 },
+      enemy("third", -1, 0),
+    ];
+    const pending = resolve(
+      game,
+      "paladin",
+      { type: "CAST_PALADIN", ability: "ultimate" },
+      prototype,
+      () => 20,
+    );
+    const next = resolve(
+      structuredClone(pending),
+      "paladin",
+      { type: "ROLL_ATTACK_D6" },
+      prototype,
+      () => 6,
+    );
+    const thirdDamage = game.enemies[2].hp - next.enemies[2].hp;
+    expect(thirdDamage).toBeGreaterThan(0);
+    expect(next.players.map((player) => player.battleStats)).toEqual([
+      { damageDealt: 12 + 1 + 2 + thirdDamage, damageTaken: 3, kills: 3 },
+      { damageDealt: 0, damageTaken: 0, kills: 0 },
+    ]);
+  });
+
   it("Juicio no hiere a un compañero adyacente y resuelve una sola vez tras restaurar el pendiente", () => {
     const game = encounter();
     game.players[0].resource = prototype.resource.ultimateCost;

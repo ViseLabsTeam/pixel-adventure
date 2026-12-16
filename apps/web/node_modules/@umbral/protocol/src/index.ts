@@ -106,6 +106,7 @@ export interface PlayerView {
   slot: number;
   hp: number;
   stats: Stats;
+  battleStats?: { damageDealt: number; damageTaken: number; kills: number };
   consecratedBuff?: {
     percent: 15 | 45;
     sourcePlayerId: string;
@@ -292,6 +293,13 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
       classId: classSchema,
       slot: nonnegative,
       hp: nonnegative,
+      battleStats: z
+        .object({
+          damageDealt: nonnegative,
+          damageTaken: nonnegative,
+          kills: nonnegative,
+        })
+        .optional(),
       stats: z.object({
         maxHp: z.number().positive(),
         accuracy: z.number(),

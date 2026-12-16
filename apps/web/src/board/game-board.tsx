@@ -47,6 +47,56 @@ type Clip = {
   scale: number;
 };
 const ART_VERSION = "passive-20261019";
+// Marcadores provisionales hasta disponer del arte de pilares y del rey.
+function drawPillar(g: Phaser.GameObjects.Graphics, active: boolean) {
+  const accent = active ? 0x73ffdb : 0xffd381;
+  g.fillStyle(0x091718, 0.75).fillEllipse(0, 21, 56, 15);
+  if (active) {
+    g.lineStyle(3, accent).strokeEllipse(0, 21, 56, 15);
+    g.fillStyle(accent, 0.2).fillCircle(0, -9, 24);
+  }
+  g.fillStyle(0x17222f).fillRect(-12, -17, 24, 38);
+  g.lineStyle(2, accent).strokeRect(-12, -17, 24, 38);
+  for (const y of [-20, 16]) {
+    g.fillStyle(0x38414a).fillRect(-17, y, 34, 7);
+    g.lineStyle(2, accent).strokeRect(-17, y, 34, 7);
+  }
+  g.lineStyle(3, accent).strokeTriangle(-7, 2, 0, -7, 7, 2);
+  if (active) {
+    g.fillStyle(accent).fillTriangle(-7, 2, 0, 11, 7, 2);
+    g.fillTriangle(-6, -24, 0, -34, 6, -24);
+  }
+}
+
+function drawGoblinKing(g: Phaser.GameObjects.Graphics) {
+  g.fillStyle(0x210f25).fillCircle(0, -5, 29);
+  g.lineStyle(3, 0xffba50).strokeCircle(0, -5, 27);
+  for (const side of [-1, 1]) {
+    g.fillStyle(0x99cd56).fillTriangle(
+      14 * side,
+      -13,
+      34 * side,
+      -19,
+      17 * side,
+      1,
+    );
+    g.fillStyle(0x43622d).fillTriangle(
+      17 * side,
+      -10,
+      28 * side,
+      -15,
+      18 * side,
+      -4,
+    );
+  }
+  g.fillStyle(0xffba50);
+  g.fillTriangle(-19, -19, -24, -37, -5, -20);
+  g.fillTriangle(19, -19, 24, -37, 5, -20);
+  g.fillTriangle(-11, -21, 0, -40, 11, -21);
+  g.fillRect(-19, -23, 38, 5);
+  g.fillStyle(0xff475b).fillCircle(0, -25, 4);
+}
+
 class Courtyard extends Phaser.Scene {
   snapshot: GameView;
   preferences: Preferences;
@@ -248,11 +298,13 @@ class Courtyard extends Phaser.Scene {
       const marker = fallback?.getByName(
         "facing",
       ) as Phaser.GameObjects.Text | null;
+      const fill = body?.fillColor;
+      const stroke = body?.strokeColor;
       body?.setFillStyle(0xff0000).setStrokeStyle(2, 0xff0000);
       symbol?.setColor("#ff0000");
       marker?.setColor("#ff0000");
       restoreColor = () => {
-        body?.setFillStyle(0x943e43).setStrokeStyle(2, 0xe9a49a);
+        body?.setFillStyle(fill).setStrokeStyle(2, stroke);
         symbol?.setColor("#ffe3ca");
         marker?.setColor("#ffe3ca");
       };
@@ -691,10 +743,15 @@ class Courtyard extends Phaser.Scene {
         this.decor!.add(g);
       }
       for (const object of state.interactables) {
-        if (object.used) continue;
+        if (object.used && object.kind !== "pillar") continue;
         const x = OFFSET + object.x * TILE + 35;
         const y = OFFSET + object.y * TILE + 35;
         const g = this.add.graphics();
+        if (object.kind === "pillar") {
+          drawPillar(g.setPosition(x, y), object.used);
+          this.decor!.add(g);
+          continue;
+        }
         g.fillStyle(
           object.kind === "plant"
             ? 0x7dbb68
@@ -788,18 +845,42 @@ class Courtyard extends Phaser.Scene {
           );
         } else {
           const visual = this.add.container(0, 0).setName("impact-visual");
+          const boss = entity.archetypeId === "final-boss";
+          if (boss) {
+            const crown = this.add.graphics();
+            drawGoblinKing(crown);
+            visual.add(crown);
+          }
           visual.add(
             this.add
-              .circle(0, -5, 19, 0x943e43)
-              .setStrokeStyle(2, 0xe9a49a)
+              .circle(0, -5, 19, boss ? 0x77a83a : 0x943e43)
+              .setStrokeStyle(2, boss ? 0xb5d968 : 0xe9a49a)
               .setName("fallback-body"),
           );
-          visual.add(
-            this.add
-              .text(0, -5, "✦", { fontSize: "25px", color: "#ffe3ca" })
-              .setName("fallback-symbol")
-              .setOrigin(0.5),
-          );
+          if (boss) {
+            const face = this.add.graphics();
+            face.fillStyle(0x262119).fillRoundedRect(-12, 0, 24, 7, 3);
+            for (const side of [-1, 1]) {
+              face.fillStyle(0xffdc53).fillCircle(side * 8, -8, 5);
+              face.fillStyle(0x262119).fillCircle(side * 7, -8, 2);
+              face
+                .lineStyle(4, 0x262119)
+                .lineBetween(side * 14, -15, side * 2, -10);
+              face
+                .fillStyle(0xfff8dc)
+                .fillTriangle(side * 11, 6, side * 6, 6, side * 10, -4);
+            }
+            visual.add(face);
+          } else
+            visual.add(
+              this.add
+                .text(0, -5, "✦", {
+                  fontSize: "25px",
+                  color: "#ffe3ca",
+                })
+                .setName("fallback-symbol")
+                .setOrigin(0.5),
+            );
           visual.add(
             this.add
               .text(0, 12, "▶", { fontSize: "12px", color: "#ffe3ca" })
