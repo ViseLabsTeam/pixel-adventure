@@ -1,14 +1,16 @@
 import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-// Persistence cases below exercise successful attacks, not hit probability
-// (covered by the deterministic core tests). Keep IDs and loot draws real.
+import { talentTrees } from "@umbral/content";
+// Default to successful attacks. A dodge fixture overrides only the D100.
+// Keep IDs and loot draws real.
+const combatRoll = vi.hoisted(() => ({ d100: 1 }));
 vi.mock("node:crypto", async (importOriginal) => {
   const crypto = await importOriginal<typeof import("node:crypto")>();
   return {
     ...crypto,
     randomInt: (min: number, max?: number) =>
       min === 1 && max === 101
-        ? 1
+        ? combatRoll.d100
         : max === undefined
           ? crypto.randomInt(min)
           : crypto.randomInt(min, max),
@@ -665,14 +667,14 @@ afterAll(async () => {
     );
   await pool.end();
 });
-async function setup() {
+async function setup(firstClass: "paladin" | "archer" = "paladin") {
   const host = await api.createCampaign();
   campaigns.push(host.session.campaignId);
   const one = (
     await api.joinCampaign({
       code: host.session.code,
       name: "Ada",
-      classId: "paladin",
+      classId: firstClass,
     })
   ).session;
   const two = (
@@ -709,6 +711,102 @@ const command = (revision: number, type: string) => ({
   action: { type },
 });
 describe("PostgreSQL real: integridad y recuperación", () => {
+  it("al reintentar el cierre de ronda devuelve la esquiva y el contraataque sin volver a dañar", async () => {
+    const { f, g } = await archerEncounter();
+    const archer = g.players[0];
+    const foe = g.enemies.find((e) => e.id === "combat-fixture")!;
+    Object.assign(foe, { accuracy: 4, range: 1, archetypeId: "goblin" });
+    g.enemies = [foe];
+    g.activePlayerId = f.two.playerId!;
+    await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+      JSON.stringify(g),
+      g.id,
+    ]);
+    const request = command(g.revision, "END_TURN");
+    const execute = () => api.execute(f.two.token, request, f.online);
+    const receipt = await (async () => {
+      combatRoll.d100 = 90;
+      try {
+        return await execute();
+      } finally {
+        combatRoll.d100 = 1;
+      }
+    })();
+    const next = await api.readGame(g.id);
+    for (const { events } of [receipt, next]) {
+      expect(
+        events.filter((e) => e.kind === "MISS" || e.kind === "COUNTER"),
+      ).toMatchObject([
+        {
+          kind: "MISS",
+          outcome: "dodge",
+          actorId: foe.id,
+          targetId: archer.id,
+          amount: 0,
+        },
+        {
+          kind: "COUNTER",
+          actorId: archer.id,
+          targetId: foe.id,
+          ability: "basic",
+          amount: 9,
+        },
+      ]);
+    }
+    expect(next.players[0].hp).toBe(archer.hp);
+    expect(next.players[0].resource).toBe(archer.resource);
+    expect(next.players[0].battleStats?.damageDealt).toBe(9);
+    expect(next.enemies[0].hp).toBe(foe.hp - 9);
+    expect(next.animationPending).toBe(true);
+    expect(await execute()).toEqual(receipt);
+    expect(await api.readGame(g.id)).toEqual(next);
+  });
+  it("persiste y proyecta un único pulso de veneno al reintentar END_TURN", async () => {
+    const f = await setup();
+    const game = await api.readGame(f.host.session.campaignId);
+    const player = game.players[0];
+    const snake = game.enemies.find((enemy) => enemy.id === "combat-fixture")!;
+    snake.archetypeId = "snake";
+    player.effects = [{ kind: "poison", remaining: 2, sourceId: snake.id }];
+    await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+      JSON.stringify(game),
+      game.id,
+    ]);
+    const restored = await api.readGame(game.id);
+    expect(restored.players[0].effects).toEqual(player.effects);
+    const request = command(restored.revision, "END_TURN");
+    const receipt = await api.execute(f.one.token, request, f.online);
+    const after = await api.readGame(game.id);
+    expect(after.activePlayerId).toBe(f.two.playerId);
+    expect(after.players[0]).toMatchObject({
+      hp: player.hp - 2,
+      effects: [{ kind: "poison", remaining: 1, sourceId: snake.id }],
+      battleStats: { damageTaken: 2 },
+    });
+    expect(
+      after.events
+        .filter(
+          (event) =>
+            event.kind === "STATUS_DAMAGE" && event.targetId === player.id,
+        )
+        .map((event) => event.amount),
+    ).toEqual([2]);
+    expect(await api.execute(f.one.token, request, f.online)).toEqual(receipt);
+    const retried = await api.readGame(game.id);
+    expect(retried).toEqual(after);
+    const view = api.projectView(
+      retried,
+      await api.authenticate(f.one.token),
+      f.online,
+      null,
+    );
+    expect(view.players[0]).toMatchObject({
+      id: player.id,
+      hp: after.players[0].hp,
+      effects: after.players[0].effects,
+    });
+  });
+
   it("guarda una planta recolectada y recupera el recibo sin duplicar su objeto", async () => {
     const fixture = await setup();
     const game = await api.readGame(fixture.host.session.campaignId);
@@ -1016,19 +1114,306 @@ describe("PostgreSQL real: integridad y recuperación", () => {
   });
 });
 
-it("reintento de especial no vuelve a consumir recurso", async () => {
+it("reintentar la protección del paladín conserva costo, área y duración", async () => {
   const f = await setup();
   const g = await api.readGame(f.host.session.campaignId);
-  g.players[0].x = 3;
-  g.players[0].y = 6;
+  g.players[1].x = g.players[0].x + 1;
+  g.players[1].y = g.players[0].y;
   await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
     JSON.stringify(g),
     g.id,
   ]);
+  const request = {
+    commandId: randomUUID(),
+    expectedRevision: g.revision,
+    action: { type: "CAST_PALADIN", ability: "special" },
+  };
+  const receipt = await api.execute(f.one.token, request, f.online);
+  const after = await api.readGame(g.id);
+  expect(after.players[0].resource).toBe(0);
+  expect(after.players.map((p) => p.consecratedBuff?.percent)).toEqual([
+    75, 25,
+  ]);
+  expect(after.animationPending).toBe(true);
+  expect(after.pendingAttack).toBeFalsy();
+  expect(await api.execute(f.one.token, request, f.online)).toEqual(receipt);
+  expect(await api.readGame(g.id)).toEqual(after);
+});
+
+async function archerEncounter() {
+  const f = await setup("archer");
+  const g = await api.readGame(f.host.session.campaignId);
+  const enemy = g.enemies.find((e) => e.id === "combat-fixture")!;
+  Object.assign(enemy, {
+    x: g.players[0].x + 1,
+    y: g.players[0].y,
+    defense: 0,
+    hp: 100,
+    maxHp: 100,
+  });
+  await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+    JSON.stringify(g),
+    g.id,
+  ]);
+  return { f, g };
+}
+it("confirma una única pieza por nivel y conserva el recibo después de recargar y vencer el turno", async () => {
+  const { f, g } = await archerEncounter();
+  const enemy = g.enemies.find((e) => e.id === "combat-fixture")!;
+  Object.assign(enemy, { archetypeId: "goblin", hp: 1 });
+  const hero = g.players[0];
+  hero.progress = { xp: 25, talents: [] };
+  delete hero.claimedGearLevel;
+  g.phase = "ACTION";
+  g.actionUsed = true;
+  g.pendingAttack = {
+    actorId: hero.id,
+    ability: "basic",
+    targetId: enemy.id,
+    d20: 20,
+  };
+  await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+    JSON.stringify(g),
+    g.id,
+  ]);
+  await api.execute(
+    f.one.token,
+    command(g.revision, "ROLL_ATTACK_D6"),
+    f.online,
+  );
+  const leveled = await api.readGame(g.id);
+  const clock = vi
+    .spyOn(Date, "now")
+    .mockReturnValue(leveled.animationUntil! + 1);
+  try {
+    await api.finishAnimation(f.host.session.token, leveled.revision);
+    const before = await api.readGame(g.id);
+    const auth = await api.authenticate(f.one.token);
+    const reward = api.projectView(before, auth, f.online, null).players[0]
+      .gearReward;
+    expect(reward).toMatchObject({
+      level: 2,
+      gear: { rarity: "rare", set: { id: "archer" } },
+    });
+    const request = {
+      commandId: randomUUID(),
+      expectedRevision: before.revision,
+      action: { type: "CLAIM_GEAR", level: 2 },
+    };
+    await expect(
+      api.execute(f.two.token, request, f.online),
+    ).rejects.toMatchObject({ code: "NOT_YOUR_TURN" });
+    await expect(
+      api.execute(f.host.session.token, request, f.online),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await api.readGame(g.id)).toEqual(before);
+    clock.mockReturnValue(before.turnDeadlineAt! - 1);
+    const receipt = await api.execute(f.one.token, request, f.online);
+    const after = await api.readGame(g.id);
+    expect(after).toMatchObject({
+      revision: before.revision + 1,
+      actionUsed: true,
+      turnDeadlineAt: before.turnDeadlineAt,
+      turnRemainingMs: 1,
+    });
+    expect(after.players[0].claimedGearLevel).toBe(2);
+    const ids = Object.keys(after.items).filter(
+      (id) => !Object.hasOwn(before.items, id),
+    );
+    expect(ids).toHaveLength(1);
+    expect(after.players[0].inventory).toContain(ids[0]);
+    expect(after.items[ids[0]]).toMatchObject({
+      ownerId: hero.id,
+      slot: "helmet",
+      name: reward!.name,
+      gear: reward!.gear,
+    });
+    expect(
+      api.projectView(after, auth, f.online, null).players[0].gearReward,
+    ).toBeUndefined();
+    await expect(
+      api.execute(
+        f.one.token,
+        {
+          ...request,
+          commandId: randomUUID(),
+          expectedRevision: after.revision,
+        },
+        f.online,
+      ),
+    ).rejects.toThrow();
+    clock.mockReturnValue(before.turnDeadlineAt! + 1);
+    expect(await api.execute(f.one.token, request, f.online)).toEqual(receipt);
+    expect(await api.readGame(g.id)).toEqual(after);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("recupera experiencia y talento en PostgreSQL sin duplicar el premio ni el gasto al reintentar", async () => {
+  const { f, g } = await archerEncounter();
+  const enemy = g.enemies.find((e) => e.id === "combat-fixture")!;
+  Object.assign(enemy, { archetypeId: "goblin", hp: 1 });
+  for (const p of g.players) p.progress = { xp: 25, talents: [] };
+  const actorId = g.players[0].id;
+  g.phase = "ACTION";
+  g.actionUsed = true;
+  g.pendingAttack = { actorId, ability: "basic", targetId: enemy.id, d20: 20 };
+  await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+    JSON.stringify(g),
+    g.id,
+  ]);
+  const d6 = command(g.revision, "ROLL_ATTACK_D6");
+  const damage = await api.execute(f.one.token, d6, f.online);
+  const leveled = await api.readGame(g.id);
+  expect(leveled.players.map((p) => p.progress?.xp)).toEqual([50, 50]);
+  expect(damage.events.filter((e) => e.kind === "XP_GAINED")).toHaveLength(1);
+  expect(damage.events.filter((e) => e.kind === "LEVEL_UP")).toHaveLength(2);
+  const clock = vi
+    .spyOn(Date, "now")
+    .mockReturnValue(leveled.animationUntil! + 1);
+  try {
+    await api.finishAnimation(f.host.session.token, leveled.revision);
+    const before = await api.readGame(g.id);
+    expect(before.turnDeadlineAt).toBeGreaterThan(Date.now());
+    const deadline = before.turnDeadlineAt!;
+    clock.mockReturnValue(deadline - 1);
+    const talentId = talentTrees.archer[0].nodes[0].id;
+    const learn = {
+      commandId: randomUUID(),
+      expectedRevision: before.revision,
+      action: { type: "LEARN_TALENT", talentId },
+    };
+    await expect(
+      api.execute(f.two.token, learn, f.online),
+    ).rejects.toMatchObject({ code: "NOT_YOUR_TURN" });
+    await expect(
+      api.execute(f.host.session.token, learn, f.online),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await api.readGame(g.id)).toEqual(before);
+    const learned = await api.execute(f.one.token, learn, f.online);
+    expect(
+      learned.events.filter((e) => e.kind === "TALENT_LEARNED"),
+    ).toHaveLength(1);
+    const after = await api.readGame(g.id);
+    expect(after.revision).toBe(before.revision + 1);
+    expect(after).toMatchObject({
+      activePlayerId: actorId,
+      actionUsed: true,
+      animationPending: false,
+      turnDeadlineAt: deadline,
+      turnRemainingMs: 1,
+    });
+    expect(after.players.map((p) => p.progress)).toEqual([
+      { xp: 50, talents: [talentId] },
+      { xp: 50, talents: [] },
+    ]);
+    const view = api.projectView(
+      after,
+      await api.authenticate(f.one.token),
+      f.online,
+      null,
+    );
+    expect(view.players[0].progress).toEqual({
+      level: 2,
+      points: 0,
+      xp: 50,
+      talents: [talentId],
+    });
+    expect(view.players[1].progress).toEqual({
+      level: 2,
+      points: 1,
+      xp: 50,
+      talents: [],
+    });
+    clock.mockReturnValue(deadline);
+    expect(await api.execute(f.one.token, d6, f.online)).toEqual(damage);
+    expect(await api.execute(f.one.token, learn, f.online)).toEqual(learned);
+    expect(await api.readGame(g.id)).toEqual(after);
+    await expect(
+      api.execute(
+        f.one.token,
+        {
+          ...learn,
+          commandId: randomUUID(),
+          expectedRevision: after.revision,
+        },
+        f.online,
+      ),
+    ).rejects.toMatchObject({ code: "TURN_EXPIRED" });
+    const expired = await api.readGame(g.id);
+    expect(expired.activePlayerId).toBe(f.two.playerId);
+    expect(expired.players[0].progress).toEqual(after.players[0].progress);
+  } finally {
+    clock.mockRestore();
+  }
+});
+it("recupera la trayectoria de la ulti entre D20 y D6 y no repite impactos al reintentar", async () => {
+  const { f, g } = await archerEncounter();
+  const archer = g.players[0];
+  archer.resource = 300;
+  const near = g.enemies.find((e) => e.id === "combat-fixture")!;
+  near.hp = near.maxHp = 500;
+  const far = { ...near, id: "second-fixture", x: near.x + 1 };
+  g.enemies.push(far);
+  await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+    JSON.stringify(g),
+    g.id,
+  ]);
+  const d20 = {
+    commandId: randomUUID(),
+    expectedRevision: g.revision,
+    action: { type: "ATTACK", targetId: far.id, ability: "ultimate" },
+  };
+  const aimReceipt = await api.execute(f.one.token, d20, f.online);
+  const rolled = await api.readGame(g.id);
+  const ids = [far.id, near.id];
+  expect(rolled.pendingAttack).toMatchObject({
+    actorId: archer.id,
+    ability: "ultimate",
+    targetId: far.id,
+    targetIds: ids,
+  });
+  expect(rolled.pendingAttack?.path?.slice(0, 2)).toEqual(
+    [near, far].map(({ x, y }) => ({ x, y })),
+  );
+  expect(rolled.players[0].resource).toBe(0);
+  expect(rolled.enemies).toEqual(g.enemies);
+  const clock = vi
+    .spyOn(Date, "now")
+    .mockReturnValue(rolled.animationUntil! + 1);
+  try {
+    await api.finishAnimation(f.host.session.token, rolled.revision);
+    const restored = await api.readGame(g.id);
+    expect(restored.pendingAttack).toEqual(rolled.pendingAttack);
+    const d6 = command(restored.revision, "ROLL_ATTACK_D6");
+    const damageReceipt = await api.execute(f.one.token, d6, f.online);
+    const after = await api.readGame(g.id);
+    expect(after.pendingAttack).toBeNull();
+    expect(after.events.filter((e) => e.kind === "ATTACK_D6")).toHaveLength(1);
+    const hits = after.events.filter((e) => e.kind === "ATTACK");
+    expect(hits.map((e) => e.targetId)).toEqual(ids);
+    expect(hits[0].path).toEqual(rolled.pendingAttack?.path);
+    for (const hit of hits) {
+      expect(hit.amount).toBeGreaterThan(0);
+      expect(after.enemies.find((e) => e.id === hit.targetId)).toMatchObject({
+        hp: near.hp - hit.amount!,
+        effects: [{ kind: "bleed", sourceId: archer.id, remaining: 2 }],
+      });
+    }
+    expect(await api.execute(f.one.token, d20, f.online)).toEqual(aimReceipt);
+    expect(await api.execute(f.one.token, d6, f.online)).toEqual(damageReceipt);
+    expect(await api.readGame(g.id)).toEqual(after);
+  } finally {
+    clock.mockRestore();
+  }
+});
+it("reintento de especial no vuelve a consumir recurso", async () => {
+  const { f, g } = await archerEncounter();
   const cmd = {
     commandId: randomUUID(),
     expectedRevision: g.revision,
-    action: { type: "ATTACK", targetId: "sentinel", ability: "special" },
+    action: { type: "ATTACK", targetId: "combat-fixture", ability: "special" },
   };
   const receipt = await api.execute(f.one.token, cmd, f.online);
   const after = await api.readGame(g.id);
@@ -1044,6 +1429,9 @@ it("reintento de especial no vuelve a consumir recurso", async () => {
     const damageReceipt = await api.execute(f.one.token, d6, f.online);
     const damaged = await api.readGame(g.id);
     expect(damaged.pendingAttack).toBeNull();
+    expect(
+      damaged.enemies.find((e) => e.id === "combat-fixture")?.effects,
+    ).toEqual([{ kind: "mark", remaining: 2, sourceId: g.players[0].id }]);
     expect(await api.execute(f.one.token, d6, f.online)).toEqual(damageReceipt);
     expect(await api.readGame(g.id)).toEqual(damaged);
   } finally {
@@ -1122,18 +1510,11 @@ it("recupera posiciones con coordenadas negativas del mapa ampliado", async () =
 });
 
 it("espera el GIF y acepta la confirmación autorizada de la mesa", async () => {
-  const f = await setup();
-  const g = await api.readGame(f.host.session.campaignId);
-  g.players[0].x = 3;
-  g.players[0].y = 6;
-  await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
-    JSON.stringify(g),
-    g.id,
-  ]);
+  const { f, g } = await archerEncounter();
   const cmd = {
     commandId: randomUUID(),
     expectedRevision: g.revision,
-    action: { type: "ATTACK", targetId: "sentinel", ability: "special" },
+    action: { type: "ATTACK", targetId: "combat-fixture", ability: "special" },
   };
   const receipt = await api.execute(f.one.token, cmd, f.online);
   const after = await api.readGame(g.id);
@@ -1456,6 +1837,63 @@ it("inicializa una sola vez el reloj de una campaña guardada sin temporizador",
   } finally {
     clock.mockRestore();
   }
+});
+
+it("el único sobreviviente recupera los 20 segundos al vencer su turno aunque repita como actor", async () => {
+  const f = await setup();
+  const game = await api.readGame(f.host.session.campaignId);
+  game.players[0].hp = 0;
+  game.activePlayerId = f.two.playerId!;
+  game.enemies = [];
+  game.turnDeadlineAt = Date.now() + 100;
+  await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+    JSON.stringify(game),
+    game.id,
+  ]);
+  const now = game.turnDeadlineAt + 1;
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    await api.tickTurn(game.id);
+    await api.tickTurn(game.id);
+    const next = await api.readGame(game.id);
+    expect(next.round).toBe(game.round + 1);
+    expect(next.activePlayerId).toBe(game.activePlayerId);
+    expect(next.turnRemainingMs).toBe(20_000);
+    expect(next.turnDeadlineAt).toBe(now + 20_000);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("guarda la fase enemiga completa si supera los 40 eventos y no la duplica al reintentar", async () => {
+  const f = await setup();
+  const game = await api.readGame(f.host.session.campaignId);
+  game.activePlayerId = f.two.playerId!;
+  game.chests = [];
+  game.enemies = Array.from({ length: 41 }, (_, index) => ({
+    ...game.enemies[0],
+    id: `burning-${index}`,
+    hp: 1,
+    effects: [{ kind: "burn", remaining: 1, sourceId: f.one.playerId! }],
+  }));
+  await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+    JSON.stringify(game),
+    game.id,
+  ]);
+  const request = command(game.revision, "END_TURN");
+  const receipt = await api.execute(f.two.token, request, f.online);
+  expect(receipt.events.filter((e) => e.kind === "STATUS_DAMAGE")).toHaveLength(
+    41,
+  );
+  expect(await api.execute(f.two.token, request, f.online)).toEqual(receipt);
+  expect((await api.readGame(game.id)).events).toEqual(receipt.events);
+  const stored = await pool.query(
+    "SELECT event_id FROM campaign_events WHERE campaign_id=$1 AND revision=$2",
+    [game.id, receipt.revision],
+  );
+  expect(stored.rows.map((row) => row.event_id).sort()).toEqual(
+    receipt.events.map((event) => event.id).sort(),
+  );
 });
 
 it("el vencimiento del último jugador cierra la ronda y reinicia los 20 segundos", async () => {

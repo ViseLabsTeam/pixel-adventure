@@ -8,7 +8,7 @@ import { Recovery } from "./recovery";
 import type { CampaignConnection } from "../connection/use-campaign";
 import { useImpactPresentation } from "../ui/use-impact-presentation";
 import { TableDiceSpotlight } from "./table-dice-spotlight";
-import { recentActionEvents } from "./table-chronicle";
+import { actionIcon, recentActionEvents } from "./table-chronicle";
 import { expeditionObjective } from "./expedition-objective";
 import {
   configureTableSounds,
@@ -202,11 +202,14 @@ export function Table({
 
         <section className="party-bar" aria-label="Personajes de la partida">
           {game.players.map((player) => {
-            const hp =
+            const shownPlayer =
               attackInFlight && prior
-                ? (prior.players.find((old) => old.id === player.id)?.hp ??
-                  player.hp)
-                : player.hp;
+                ? (prior.players.find((old) => old.id === player.id) ?? player)
+                : player;
+            const {
+              hp,
+              stats: { maxHp },
+            } = shownPlayer;
             const playerState =
               player.id === active?.id
                 ? "SU TURNO"
@@ -218,7 +221,7 @@ export function Table({
                 key={player.id}
                 className={player.id === active?.id ? "active" : ""}
                 data-player-id={player.id}
-                aria-label={`${player.name}, ${playerState}, ${hp} de ${player.stats.maxHp} de vida`}
+                aria-label={`${player.name}, ${playerState}, ${hp} de ${maxHp} de vida`}
               >
                 <img src={classes[player.classId].portrait} alt="" />
                 <div className="table-player-details">
@@ -226,13 +229,21 @@ export function Table({
                     <h2 title={player.name}>{player.name}</h2>
                     <span title={playerState}>{playerState}</span>
                   </div>
-                  <Health hp={hp} max={player.stats.maxHp} />
-                  <small>
-                    {hp} / {player.stats.maxHp} VIDA
-                  </small>
+                  <Health hp={hp} max={maxHp} />
+                  <div className="party-vitals">
+                    <small>
+                      {hp} / {maxHp} VIDA
+                    </small>
+                    <small
+                      className="party-level"
+                      title={`${shownPlayer.progress?.xp ?? 0} XP`}
+                    >
+                      Nv. {shownPlayer.progress?.level ?? 1}
+                    </small>
+                  </div>
                   <ResourceBar
                     classId={player.classId}
-                    value={player.resource}
+                    value={shownPlayer.resource}
                     compact
                   />
                 </div>
@@ -272,13 +283,7 @@ export function Table({
           <ol className="event-log" aria-live="polite">
             {actionEvents.map((event) => (
               <li key={event.id}>
-                <span aria-hidden="true">
-                  {event.kind === "DICE"
-                    ? "⚄"
-                    : event.kind.startsWith("ATTACK") || event.kind === "ENEMY"
-                      ? "⚔"
-                      : "✦"}
-                </span>
+                <span aria-hidden="true">{actionIcon(event)}</span>
                 <p>
                   {event.text}
                   {event.dice && (

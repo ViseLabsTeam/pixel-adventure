@@ -12,4 +12,10 @@ Inventario revisado el **19 de octubre de 2026**. Se recibieron siete GIF origin
 | [especial.gif](especial.gif) | 96 | 3,95 s | Especial visual. |
 | [ulti.gif](ulti.gif) | 192 | 7,95 s | Ulti visual. |
 
+## Tablero y visor
+
+El tablero usa las siete animaciones aprobadas de la arquera. En el [visor de la arquera](http://127.0.0.1:8088/animaciones?personaje=archer) compará **Original** y **En juego** para el reposo, las tres caminatas, el básico, el especial y la ulti. Podés activar o desactivar los efectos añadidos en cada ataque. Los siete GIF originales se conservan intactos. La asignación de los ataques a las habilidades sigue siendo provisional.
+
+## Integración de demo
+
 La pasiva `animacion_pasiva.gif` se usa para el retrato animado de la ficha y del tablero; el retrato estático de selección se deriva de su primer fotograma. Las caminatas conservan todos sus fotogramas con retardos redistribuidos para durar **2 s por casilla**; las acciones mantienen sus retardos. Los originales no se modifican. El alcance 3, la poca vida y el daño alto de la arquera se implementan con valores de prueba, no como balance definitivo.

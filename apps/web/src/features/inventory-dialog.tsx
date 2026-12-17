@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Command, GameView } from "@umbral/protocol";
+import { GearDetails } from "./gear-info";
 
 type Slot = keyof GameView["players"][number]["equipment"];
 export type InventorySelection = {
@@ -20,6 +21,8 @@ const labels = {
 export function InventoryDialog({
   selection,
   item,
+  equipment,
+  items,
   replacedItem,
   bagPosition,
   hasSpace,
@@ -29,6 +32,8 @@ export function InventoryDialog({
 }: {
   selection: InventorySelection;
   item: GameView["items"][string];
+  equipment: GameView["players"][number]["equipment"];
+  items: GameView["items"];
   replacedItem?: GameView["items"][string];
   bagPosition: number;
   hasSpace: boolean;
@@ -75,7 +80,7 @@ export function InventoryDialog({
   }
   return (
     <dialog
-      className="inventory-dialog"
+      className="inventory-dialog gear-dialog"
       ref={dialog}
       aria-labelledby="inventory-dialog-title"
       aria-describedby="inventory-dialog-description"
@@ -84,9 +89,14 @@ export function InventoryDialog({
         onCancel();
       }}
     >
-      <span className="eyebrow">ACCIÓN DE INVENTARIO</span>
+      <span className="eyebrow">
+        {enabled ? "ACCIÓN DE INVENTARIO" : "DETALLE DEL OBJETO"}
+      </span>
       <h2 id="inventory-dialog-title">{item.name}</h2>
-      {selection.origin !== "equipment" && (
+      {item.slot && (
+        <GearDetails item={item} equipment={equipment} items={items} />
+      )}
+      {enabled && selection.origin !== "equipment" && (
         <div
           className="inventory-dialog-options"
           aria-label="Acción del objeto"
@@ -115,8 +125,12 @@ export function InventoryDialog({
           </button>
         </div>
       )}
-      <p id="inventory-dialog-description">{description}</p>
-      {!blocked && (
+      <p id="inventory-dialog-description">
+        {enabled
+          ? description
+          : "Podés modificar el equipo en tu turno si tenés una acción disponible."}
+      </p>
+      {enabled && !blocked && (
         <p className="inventory-dialog-cost">
           Esta acción consume la acción de tu turno y cierra el movimiento.
         </p>
@@ -128,16 +142,18 @@ export function InventoryDialog({
           ref={cancel}
           onClick={onCancel}
         >
-          Cancelar
+          {enabled ? "Cancelar" : "Cerrar"}
         </button>
-        <button
-          type="button"
-          className={`button ${operation === "DISCARD_ITEM" ? "inventory-discard" : "gold"}`}
-          disabled={!enabled || blocked}
-          onClick={confirm}
-        >
-          Confirmar {labels[operation]}
-        </button>
+        {enabled && (
+          <button
+            type="button"
+            className={`button ${operation === "DISCARD_ITEM" ? "inventory-discard" : "gold"}`}
+            disabled={!enabled || blocked}
+            onClick={confirm}
+          >
+            Confirmar {labels[operation]}
+          </button>
+        )}
       </div>
     </dialog>
   );

@@ -49,7 +49,15 @@
     }
   },
   "enemies": {
+    "wisp": {
+      "source": "enemigos/wisp/idle.gif",
+      "attackSource": "enemigos/wisp/basic.gif",
+      "portrait": "enemigos/wisp/generated/portrait.png",
+      "clips": "enemigos/wisp/generated/animations.json"
+    },
     "goblin-archer": {
+      "projectile": "enemigos/goblin_archer/generated/projectile.png",
+      "projectileSource": "enemigos/goblin_archer/64x64 Goblin Archer Bow_arrow_east.gif",
       "source": "enemigos/goblin_archer/64x64 Goblin Archer Bow_idle_east.gif",
       "attackSource": "enemigos/goblin_archer/64x64 Goblin Archer Bow_attack_east.gif",
       "portrait": "enemigos/goblin_archer/generated/portrait.png",

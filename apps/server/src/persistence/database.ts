@@ -1,7 +1,13 @@
 import { saveSchema } from "./save-schema.js";
 import { Pool, type PoolClient } from "pg";
 import { createHash } from "node:crypto";
-import { assertInventory, RuleError, type Game } from "@umbral/core";
+import {
+  assertInventory,
+  validPendingAttack,
+  validProgress,
+  RuleError,
+  type Game,
+} from "@umbral/core";
 import { prototype } from "@umbral/content/prototype";
 export const pool = new Pool({
   connectionString:
@@ -46,6 +52,7 @@ export function validateSave(input: unknown): Game {
     paladinShieldVersion: 1,
     players: parsed.data.players.map((player) => ({
       ...player,
+      progress: player.progress ?? { xp: 0, talents: [] },
       potions: player.potions ?? [null, null, null, null],
     })),
   };
@@ -105,6 +112,16 @@ export function validateSave(input: unknown): Game {
       "Faltan las casillas de pociones del guardado.",
     );
   }
+  if (value.players.some((player) => !validProgress(player, prototype)))
+    throw new RuleError(
+      "INCOMPATIBLE_SAVE",
+      "La experiencia o los talentos del guardado son incompatibles.",
+    );
+  if (!validPendingAttack(value))
+    throw new RuleError(
+      "INCOMPATIBLE_SAVE",
+      "El ataque pendiente tiene objetivos o un recorrido incompatibles.",
+    );
   assertInventory(value, prototype);
   return value;
 }
@@ -123,7 +140,12 @@ export async function writeGame(
   next: Game,
 ) {
   assertInventory(next, prototype);
-  next.events = next.events.slice(-40);
+  const previousIds = new Set(previous.events.map((event) => event.id));
+  const added = next.events.filter((event) => !previousIds.has(event.id));
+  // Keep a complete batch for presentation, even when a single enemy phase
+  // exceeds the history window. Clock updates preserve that same revision.
+  if (added.length)
+    next.events = next.events.slice(-Math.max(40, added.length));
   const result = await client.query(
     "UPDATE campaigns SET snapshot=$1,revision=$2,updated_at=now() WHERE id=$3 AND revision=$4",
     [JSON.stringify(next), next.revision, next.id, previous.revision],
@@ -133,8 +155,7 @@ export async function writeGame(
       "STALE_REVISION",
       "La mesa cambió. Actualizá tu vista.",
     );
-  const previousIds = new Set(previous.events.map((e) => e.id));
-  for (const event of next.events.filter((e) => !previousIds.has(e.id)))
+  for (const event of added)
     await client.query(
       "INSERT INTO campaign_events(event_id,campaign_id,revision,event) VALUES($1,$2,$3,$4)",
       [event.id, next.id, next.revision, JSON.stringify(event)],

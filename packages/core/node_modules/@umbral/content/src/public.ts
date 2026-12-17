@@ -1,5 +1,6 @@
 import actorRecipes from "../actor-recipes.json";
 export { actorRecipes };
+export { levelThresholds, talentTrees } from "./progression";
 export const classes = {
   paladin: {
     name: "Paladín",
@@ -69,7 +70,7 @@ export const abilities = {
   paladin: { special: "Impacto consagrado", ultimate: "Juicio del guardián" },
   warrior: { special: "Corte furioso", ultimate: "Furia desatada" },
   mage: { special: "Lanza de hielo", ultimate: "Sobrecarga arcana" },
-  archer: { special: "Flecha concentrada", ultimate: "Lluvia de flechas" },
+  archer: { special: "Disparo triple", ultimate: "Flecha del firmamento" },
 } as const;
 
 export { animationTimings, movementStepMs } from "./animation-timings";
@@ -77,6 +78,9 @@ export { diceTimings } from "./dice-timings";
 export { courtyardSpawns } from "./courtyard-placements";
 export const animationGraceMs = 300;
 export const combatPresentation = {
+  rollResultMs: 1250,
+  counterMs: 900,
+  counterImpactMs: 300,
   resultMs: 650,
   lingerMs: 450,
   get totalMs() {

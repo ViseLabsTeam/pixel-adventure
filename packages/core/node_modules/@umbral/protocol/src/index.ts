@@ -7,6 +7,106 @@ export const createCampaignSchema = z
   .object({ mode: campaignModeSchema.default("LOCAL") })
   .strict();
 export const classSchema = z.enum(["paladin", "warrior", "mage", "archer"]);
+const gearLevel = z.number().int().min(2).max(6);
+const gearValue = z.number().int().positive().max(10);
+const setBonusSchema = z.strictObject({
+  stat: z.enum([
+    "defense",
+    "resistance",
+    "physicalDamage",
+    "magicDamage",
+    "accuracy",
+    "dodge",
+    "agility",
+  ]),
+  value: gearValue,
+});
+export const gearSchema = z.strictObject({
+  rarity: z.enum(["rare", "epic", "legendary"]),
+  affix: z.strictObject({
+    stat: z.enum(["accuracy", "dodge", "agility"]),
+    value: gearValue,
+  }),
+  set: z.strictObject({
+    id: classSchema,
+    name: z.string().min(1),
+    two: setBonusSchema,
+    four: setBonusSchema,
+  }),
+});
+const rewardSchema = z.strictObject({
+  level: gearLevel,
+  name: z.string().min(1),
+  gear: gearSchema,
+  defense: z.number().int().nonnegative(),
+  resistance: z.number().int().nonnegative(),
+  physicalDamage: gearValue.optional(),
+  magicDamage: gearValue.optional(),
+});
+// Existing saves can still contain the previous 15% and 45% bonuses.
+export const consecratedPercentSchema = z.literal([25, 75, 15, 45]);
+const passiveSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("paladin"),
+    allyIds: z.array(z.string().min(1)).max(3),
+    faithUsed: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal("warrior"),
+    damagePercent: z.number().int().min(0).max(45).multipleOf(5),
+  }),
+  z.object({ kind: z.literal("archer"), focused: z.boolean() }),
+  z.object({
+    kind: z.literal("mage"),
+    reactions: z.array(
+      z.object({
+        targetId: z.string().min(1),
+        ability: z.enum(["basic", "special", "ultimate"]),
+        name: z.enum([
+          "Choque térmico",
+          "Superconducción",
+          "Combustión",
+          "Explosión tóxica",
+        ]),
+      }),
+    ),
+  }),
+]);
+const statusEffectSchema = z
+  .strictObject({
+    kind: z.enum([
+      "burn",
+      "blaze",
+      "frost",
+      "freeze",
+      "slow",
+      "stun",
+      "poison",
+      "bleed",
+      "mark",
+      "taunt",
+      "sunder",
+    ]),
+    remaining: z.number().int().min(1).max(2),
+    sourceId: z.string().regex(/\S/),
+  })
+  .refine(
+    ({ kind, remaining }) =>
+      remaining === 1 || !["freeze", "taunt", "frost", "slow"].includes(kind),
+  );
+export type StatusEffectView = z.infer<typeof statusEffectSchema>;
+const effectsSchema = z
+  .array(statusEffectSchema)
+  .refine(
+    (effects) =>
+      new Set(effects.map(({ kind }) => kind)).size === effects.length,
+  );
+export const playerEffectsSchema = effectsSchema.refine((effects) =>
+  effects.every(({ kind }) => kind === "poison"),
+);
+export const enemyEffectsSchema = effectsSchema.refine((effects) =>
+  effects.every(({ kind }) => kind !== "poison"),
+);
 export const reservationTokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const availabilitySchema = z.object({
   code: z
@@ -35,42 +135,71 @@ export const joinSchema = z.object({
   classId: classSchema,
   reservationToken: reservationTokenSchema.optional(),
 });
-export const commandSchema = z.object({
+const talentIdSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[a-z][a-z0-9-]*$/);
+const learnedSchema = z
+  .array(talentIdSchema)
+  .max(5)
+  .refine((ids) => new Set(ids).size === ids.length);
+const progressFields = {
+  xp: z.number().int().min(0).max(500),
+  talents: learnedSchema,
+};
+export const progressSchema = z.strictObject(progressFields);
+const progressViewSchema = z
+  .strictObject({
+    ...progressFields,
+    level: z.number().int().min(1).max(6),
+    points: z.number().int().min(0).max(5),
+  })
+  .refine((p) => p.level === p.points + p.talents.length + 1);
+export const commandSchema = z.strictObject({
   commandId: z.uuid(),
   expectedRevision: z.number().int().nonnegative(),
   action: z.discriminatedUnion("type", [
-    z.object({ type: z.literal("START") }),
-    z.object({ type: z.literal("ROLL_MOVEMENT") }),
-    z.object({
+    z.strictObject({ type: z.literal("START") }),
+    z.strictObject({ type: z.literal("ROLL_MOVEMENT") }),
+    z.strictObject({
       type: z.literal("MOVE_STEP"),
       direction: z.enum(["UP", "DOWN", "LEFT", "RIGHT"]),
     }),
-    z.object({ type: z.literal("FINISH_MOVEMENT") }),
-    z.object({ type: z.literal("END_TURN") }),
-    z.object({
+    z.strictObject({ type: z.literal("FINISH_MOVEMENT") }),
+    z.strictObject({ type: z.literal("END_TURN") }),
+    z.strictObject({ type: z.literal("CLAIM_GEAR"), level: gearLevel }),
+    z.strictObject({
+      type: z.literal("LEARN_TALENT"),
+      talentId: talentIdSchema,
+    }),
+    z.strictObject({
       type: z.literal("ATTACK"),
       ability: z.enum(["basic", "special", "ultimate"]).optional(),
       targetId: z.string().min(1).max(80),
     }),
-    z.object({
+    z.strictObject({
       type: z.literal("CAST_PALADIN"),
       ability: z.enum(["special", "ultimate"]),
     }),
-    z.object({ type: z.literal("ROLL_ATTACK_D6") }),
-    z.object({
+    z.strictObject({ type: z.literal("ROLL_ATTACK_D6") }),
+    z.strictObject({
       type: z.literal("INTERACT"),
       targetId: z.string().min(1).max(80),
     }),
-    z.object({ type: z.literal("EQUIP"), itemId: z.string().min(1).max(100) }),
-    z.object({
+    z.strictObject({
+      type: z.literal("EQUIP"),
+      itemId: z.string().min(1).max(100),
+    }),
+    z.strictObject({
       type: z.literal("DISCARD_ITEM"),
       itemId: z.string().min(1).max(100),
     }),
-    z.object({
+    z.strictObject({
       type: z.literal("UNEQUIP"),
       slot: z.enum(["helmet", "chest", "weapon", "boots", "gloves", "pants"]),
     }),
-    z.object({
+    z.strictObject({
       type: z.literal("USE_ITEM"),
       itemId: z.string().min(1).max(100),
     }),
@@ -99,6 +228,10 @@ export interface Stats {
   damageMultiplier?: number;
 }
 export interface PlayerView {
+  gearReward?: z.infer<typeof rewardSchema>;
+  progress?: z.infer<typeof progressViewSchema>;
+  passive?: z.infer<typeof passiveSchema>;
+  effects?: StatusEffectView[];
   resource: number;
   id: string;
   name: string;
@@ -108,7 +241,7 @@ export interface PlayerView {
   stats: Stats;
   battleStats?: { damageDealt: number; damageTaken: number; kills: number };
   consecratedBuff?: {
-    percent: 15 | 45;
+    percent: z.infer<typeof consecratedPercentSchema>;
     sourcePlayerId: string;
     appliedRound: number;
   };
@@ -122,6 +255,7 @@ export interface PlayerView {
   >;
 }
 export interface ItemView {
+  gear?: z.infer<typeof gearSchema>;
   allowedClasses: z.infer<typeof classSchema>[];
   id: string;
   definitionId: string;
@@ -136,6 +270,7 @@ export interface ItemView {
   magicDamage?: number;
 }
 export interface EnemyView {
+  effects?: StatusEffectView[];
   id: string;
   archetypeId: string;
   name: string;
@@ -163,17 +298,25 @@ export interface GameView {
   movementRoll: number | null;
   movementLeft: number;
   actionUsed: boolean;
+  fissure?: z.infer<typeof fissureSchema>;
   pendingAttack?: {
     actorId: string;
     targetId: string;
     targetIds?: string[];
+    path?: { x: number; y: number }[];
     ability: "basic" | "special" | "ultimate";
     d20: number;
   } | null;
   players: PlayerView[];
   enemies: EnemyView[];
   items: Record<string, ItemView>;
-  chests: { id: string; x: number; y: number; opened: boolean }[];
+  chests: {
+    id: string;
+    x: number;
+    y: number;
+    opened: boolean;
+    lootId?: string;
+  }[];
   interactables: {
     id: string;
     kind: string;
@@ -205,11 +348,21 @@ export interface GameView {
     targetId?: string;
     ability?: "basic" | "special" | "ultimate";
     amount?: number;
+    hits?: number[];
+    outcome?: "critical" | "dodge";
+    path?: { x: number; y: number }[];
     source?: "POTION" | "FOUNTAIN";
   }[];
   onlinePlayerIds: string[];
   paused: boolean;
-  targets: Record<string, { chance: number; valid: boolean }>;
+  targets: Record<
+    string,
+    {
+      chance: number;
+      valid: boolean;
+      ultimate?: z.infer<typeof ultimateSchema>;
+    }
+  >;
   selectedTarget: string | null;
   storageError: boolean;
 }
@@ -221,6 +374,19 @@ export interface Receipt {
 
 const nonnegative = z.number().int().nonnegative();
 const pointSchema = z.object({ x: z.number().int(), y: z.number().int() });
+export const attackPathSchema = z.array(pointSchema).min(1).max(6);
+export const hitPartsSchema = z.array(z.number().int().nonnegative()).length(3);
+export const fissureSchema = z.object({
+  cells: attackPathSchema.max(5),
+  remaining: z.literal([1, 2]),
+  sourceId: z.string().min(1),
+});
+const ultimateSchema = z.object({
+  valid: z.boolean(),
+  chance: z.number().min(0).max(100),
+  targetIds: z.array(z.string().min(1)).max(6),
+  cells: z.array(pointSchema).max(6),
+});
 const equipmentSlotSchema = z.enum([
   "helmet",
   "chest",
@@ -230,17 +396,47 @@ const equipmentSlotSchema = z.enum([
   "pants",
 ]);
 const gameStatusSchema = z.enum(["LOBBY", "ACTIVE", "WON", "LOST"]);
-const eventSchema = z.object({
-  id: z.string(),
-  text: z.string(),
-  kind: z.string(),
-  dice: z.array(z.number().int().positive()).optional(),
-  actorId: z.string().optional(),
-  targetId: z.string().optional(),
-  ability: z.enum(["basic", "special", "ultimate"]).optional(),
-  amount: z.number().optional(),
-  source: z.enum(["POTION", "FOUNTAIN"]).optional(),
-});
+export const eventSchema = z
+  .object({
+    id: z.string(),
+    text: z.string(),
+    kind: z.string(),
+    dice: z.array(z.number().int().positive()).optional(),
+    actorId: z.string().optional(),
+    targetId: z.string().optional(),
+    ability: z.enum(["basic", "special", "ultimate"]).optional(),
+    amount: nonnegative.optional(),
+    outcome: z.enum(["critical", "dodge"]).optional(),
+    hits: hitPartsSchema.optional(),
+    path: attackPathSchema.optional(),
+    source: z.enum(["POTION", "FOUNTAIN"]).optional(),
+  })
+  .refine((event) => {
+    const { kind, dice, amount } = event;
+    if (event.outcome === "critical") {
+      if (!amount || dice?.at(-1) !== 6) return false;
+      if (kind === "ATTACK_D6") return dice.length === 1;
+      return (
+        (kind === "ATTACK" || kind === "ENEMY") &&
+        dice.length === 2 &&
+        dice[0] <= 20
+      );
+    }
+    if (event.outcome === "dodge") {
+      if (amount !== 0) return false;
+      if (kind === "MISS") return !dice;
+      return kind === "ATTACK_MISS_ROLL" && dice?.length === 1 && dice[0] <= 20;
+    }
+    if (event.kind === "COUNTER")
+      return (
+        !!event.actorId &&
+        !!event.targetId &&
+        event.ability === "basic" &&
+        event.amount !== undefined &&
+        !event.dice
+      );
+    return true;
+  });
 
 export const sessionSchema: z.ZodType<Session> = z.object({
   campaignId: z.uuid(),
@@ -275,11 +471,13 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
   movementRoll: z.number().int().min(1).max(6).nullable(),
   movementLeft: nonnegative,
   actionUsed: z.boolean(),
+  fissure: fissureSchema.optional(),
   pendingAttack: z
     .object({
       actorId: z.string(),
       targetId: z.string(),
-      targetIds: z.array(z.string()).min(1).optional(),
+      targetIds: z.array(z.string()).min(1).max(8).optional(),
+      path: attackPathSchema.optional(),
       ability: z.enum(["basic", "special", "ultimate"]),
       d20: z.number().int().min(1).max(20),
     })
@@ -287,10 +485,14 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
     .optional(),
   players: z.array(
     pointSchema.extend({
+      effects: playerEffectsSchema.optional(),
+      passive: passiveSchema.optional(),
       resource: nonnegative,
       id: z.uuid(),
       name: z.string(),
       classId: classSchema,
+      progress: progressViewSchema.optional(),
+      gearReward: rewardSchema.optional(),
       slot: nonnegative,
       hp: nonnegative,
       battleStats: z
@@ -315,7 +517,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
       }),
       consecratedBuff: z
         .object({
-          percent: z.union([z.literal(15), z.literal(45)]),
+          percent: consecratedPercentSchema,
           sourcePlayerId: z.string(),
           appliedRound: nonnegative,
         })
@@ -334,6 +536,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
   ),
   enemies: z.array(
     pointSchema.extend({
+      effects: enemyEffectsSchema.optional(),
       id: z.string(),
       archetypeId: z.string(),
       name: z.string(),
@@ -346,6 +549,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
     z.object({
       id: z.string(),
       definitionId: z.string(),
+      gear: gearSchema.optional(),
       ownerId: z.string(),
       name: z.string(),
       slot: equipmentSlotSchema.nullable(),
@@ -358,7 +562,13 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
       allowedClasses: z.array(classSchema).min(1),
     }),
   ),
-  chests: z.array(pointSchema.extend({ id: z.string(), opened: z.boolean() })),
+  chests: z.array(
+    pointSchema.extend({
+      id: z.string(),
+      opened: z.boolean(),
+      lootId: z.string().min(1).optional(),
+    }),
+  ),
   interactables: z.array(
     pointSchema.extend({
       id: z.string(),
@@ -386,7 +596,11 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
   paused: z.boolean(),
   targets: z.record(
     z.string(),
-    z.object({ chance: z.number(), valid: z.boolean() }),
+    z.object({
+      chance: z.number(),
+      valid: z.boolean(),
+      ultimate: ultimateSchema.optional(),
+    }),
   ),
   selectedTarget: z.string().nullable(),
   storageError: z.boolean(),

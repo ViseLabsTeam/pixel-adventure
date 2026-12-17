@@ -7,7 +7,9 @@ type ImpactEvent = Pick<GameView["events"][number], "kind" | "amount">;
 export function isDamagingImpact(event: ImpactEvent, reducedMotion = false) {
   return (
     !reducedMotion &&
-    (event.kind === "ATTACK" || event.kind === "ENEMY") &&
+    (event.kind === "ATTACK" ||
+      event.kind === "ENEMY" ||
+      event.kind === "COUNTER") &&
     typeof event.amount === "number" &&
     event.amount > 0
   );

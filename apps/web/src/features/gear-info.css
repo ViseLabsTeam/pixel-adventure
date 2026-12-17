@@ -1,0 +1,126 @@
+[data-rarity="common"] {
+  --gear-color: #cedeae;
+}
+[data-rarity="rare"] {
+  --gear-color: #83d7ff;
+}
+[data-rarity="epic"] {
+  --gear-color: #d8abff;
+}
+[data-rarity="legendary"] {
+  --gear-color: #ffd66a;
+}
+.inventory-screen button[data-rarity] {
+  border-color: var(--gear-color);
+  background: linear-gradient(155deg, #283629, #101c16);
+}
+.inventory-screen button[data-rarity] > small,
+.inventory-screen button[data-rarity] > svg,
+.gear-details > strong {
+  color: var(--gear-color);
+}
+.gear-reward,
+.gear-details > strong,
+.gear-details section > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.gear-gift,
+.inventory-screen .gear-reward {
+  color: #ffe28d;
+}
+.gear-reward {
+  padding: 6px 8px;
+  min-height: 34px;
+  font-size: 12px;
+  background: #39331b;
+  border: 1px solid #bc984d;
+  border-radius: 5px;
+}
+.gear-details {
+  background: #0e1b15;
+  border-left: 3px solid var(--gear-color);
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  font:
+    13px/1.5 system-ui,
+    sans-serif;
+}
+.gear-details > strong {
+  margin-bottom: 5px;
+}
+.gear-details > div {
+  display: flex;
+  justify-content: space-between;
+}
+.gear-details b {
+  color: #bce9a1;
+}
+.gear-details section {
+  border-top: 1px solid #40523b;
+  margin-top: 7px;
+  padding-top: 7px;
+  color: #bcc5b3;
+}
+.gear-details h3 {
+  font-size: 14px;
+  color: #f1dc9d;
+  margin-bottom: 3px;
+}
+.gear-details [data-active="true"] {
+  color: #a9e793;
+  font-weight: 600;
+}
+.gear-dialog p {
+  margin-top: 9px;
+  font:
+    13px/1.45 system-ui,
+    sans-serif;
+}
+.gear-dialog .inventory-dialog-buttons {
+  margin-top: 12px;
+}
+@media (max-width: 700px) {
+  .inventory-screen .gear-reward {
+    font-size: 10px;
+  }
+  .controller .inventory-screen .inventory {
+    overflow-y: auto;
+  }
+  .controller .inventory-screen .equipment-stage {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    min-height: 172px;
+  }
+  .equipment-stage .equipment-slot.filled {
+    justify-content: center;
+    padding: 3px;
+    gap: 2px;
+  }
+  .equipment-stage .equipment-slot.filled > svg {
+    display: none;
+  }
+  .equipment-stage .equipment-slot.filled > b {
+    font-size: 10px;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+  .inventory-screen button[data-rarity] > small {
+    font-size: 9px;
+  }
+  .inventory-dialog.gear-dialog {
+    padding: 15px;
+  }
+  .controller .gear-dialog h2 {
+    font-size: 21px;
+    margin: 7px 0;
+  }
+  .gear-dialog .button {
+    padding-inline: 6px;
+  }
+  .attack-panel .nearby-actions .button {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

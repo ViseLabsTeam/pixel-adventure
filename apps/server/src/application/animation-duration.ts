@@ -15,22 +15,30 @@ export function animationDuration(
   const player = previous.players.find((p) => p.id === playerId);
   if (player && action.type === "ROLL_MOVEMENT") return diceTimings.d6;
   if (player && action.type === "MOVE_STEP") return movementStepMs;
-  if (player && action.type === "ATTACK") return diceTimings.d20 + 1250;
-  if (player && action.type === "CAST_PALADIN" && action.ability === "ultimate")
-    return diceTimings.d20 + 1250;
+  if (player && action.type === "ATTACK")
+    return diceTimings.d20 + combatPresentation.rollResultMs;
+  if (player && action.type === "CAST_PALADIN")
+    return action.ability === "special"
+      ? animationTimings.paladin.special
+      : diceTimings.d20 + combatPresentation.rollResultMs;
   if (player && action.type === "ROLL_ATTACK_D6")
     return (
       diceTimings.d6 +
-      1250 +
-      (animationTimings[player.classId][
+      combatPresentation.rollResultMs +
+      animationTimings[player.classId][
         previous.pendingAttack?.ability ?? "basic"
       ] +
-        combatPresentation.totalMs) *
-        (previous.pendingAttack?.targetIds?.length ?? 1)
+      combatPresentation.totalMs
     );
   const oldIds = new Set(previous.events.map((e) => e.id));
   const attacks = next.events.filter(
-    (event) => !oldIds.has(event.id) && event.actorId && event.targetId,
+    (event) =>
+      !oldIds.has(event.id) &&
+      event.actorId &&
+      event.targetId &&
+      (event.kind === "ENEMY" ||
+        event.kind === "MISS" ||
+        event.kind === "COUNTER"),
   );
   const enemiesMoved = next.enemies.some((enemy) => {
     const old = previous.enemies.find((candidate) => candidate.id === enemy.id);
@@ -40,6 +48,8 @@ export function animationDuration(
     return (
       (enemiesMoved ? movementStepMs : 0) +
       attacks.reduce((total, event) => {
+        if (event.kind === "COUNTER")
+          return total + combatPresentation.counterMs;
         const enemy = previous.enemies.find(
           (item) => item.id === event.actorId,
         );

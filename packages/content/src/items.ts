@@ -1,4 +1,5 @@
-type ClassId = "paladin" | "warrior" | "mage" | "archer";
+import { classGear, type Gear } from "./gear";
+import type { ClassId } from "./public";
 type Slot = "helmet" | "chest" | "weapon" | "boots" | "gloves" | "pants";
 const classIds: ClassId[] = ["paladin", "warrior", "mage", "archer"];
 const labels = {
@@ -8,6 +9,7 @@ const labels = {
   archer: "arquera",
 };
 interface Definition {
+  gear?: Gear;
   name: string;
   slot: Slot | null;
   allowedClasses: ClassId[];
@@ -109,6 +111,13 @@ export const itemDefinitions: Record<string, Definition> = {
 export const legacyClassItems = Object.fromEntries(
   classIds.map((id) => [id, {}]),
 ) as Record<ClassId, Record<string, string>>;
+export const levelGear = {} as Record<ClassId, string[]>;
+for (const id of classIds) {
+  const { items, rewards } = classGear(id);
+  for (const { definitionId, definition } of items)
+    itemDefinitions[definitionId] = definition;
+  levelGear[id] = rewards;
+}
 for (const base of bases)
   for (const classId of classIds) {
     const id =

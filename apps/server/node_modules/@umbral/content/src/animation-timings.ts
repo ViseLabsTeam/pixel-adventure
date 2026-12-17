@@ -37,9 +37,15 @@ export const animationTimings = {
     special: 4050,
     ultimate: 8050,
   },
+  wisp: {
+    idle: 1200,
+    basic: 800,
+  },
   "goblin-archer": {
     idle: 480,
     basic: 750,
+    basicUp: 750,
+    basicDown: 750,
     walk: 2000,
     walkUp: 2000,
     walkDown: 2000,

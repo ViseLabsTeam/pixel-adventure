@@ -2,23 +2,24 @@
 
 La interfaz usa [Pixel Operator](../assets/fuentes/pixel-operator/README.md), una fuente bitmap con variantes regular y negrita y licencia CC0 incluida. Es un recurso de UI separado de las imágenes de personajes y escenario contabilizadas abajo. La mesa usa además [cuatro sonidos originales](../assets/audio/README.md) generados para este proyecto.
 
-Revisión: **6 de noviembre de 2026**. Alcance: archivos de imagen y audio presentes en el repositorio, metadatos e integración de demo. El **paladín es el conjunto completo de referencia**, según la indicación del responsable. Completo describe su catálogo recibido, no el balance definitivo.
+Revisión de enemigos del **16 de diciembre de 2026**. Este inventario cubre las imágenes, el audio, los metadatos y su uso en la demo. El **paladín es el conjunto completo de referencia**, según la indicación del responsable. Completo describe su catálogo recibido, no el balance definitivo.
 
 ## Resumen actual
 
-| Conjunto  | Imágenes recibidas | Dimensiones de origen      | Inventario y estado                                                                          |
+| Conjunto  | Imágenes fuente    | Dimensiones de origen      | Inventario y estado                                                                          |
 | --------- | -----------------: | -------------------------- | -------------------------------------------------------------------------------------------- |
 | Paladín   |              7 GIF | 720 × 480                  | [Completo como referencia](../assets/paladin/README.md).                                     |
 | Guerrero  |              7 GIF | 720 × 486                  | [Pasiva duplicada recibida; W/S integradas, lateral temporal](../assets/guerrero/README.md). |
-| Mago      |              8 GIF | 720 × 486                  | [Reposo integrado; caminatas W/S y acciones por asignar](../assets/mago/README.md).          |
+| Mago      |              8 GIF | 720 × 486                  | [Reposo, tres caminatas y tres lanzamientos temporales en juego](../assets/mago/README.md). |
 | Arquera   |              7 GIF | 720 px de ancho            | [Jugable; reposo integrado](../assets/arquera/README.md).                                    |
 | Escenario |              1 PNG | 1200 × 1200                | [Fondo recibido; grilla de demo implementada aparte](../assets/mapas/README.md).             |
 | Maestro   |              3 PNG | 1920 × 1080 (2) y 75 × 111 | [Guía integrado en las pantallas](../assets/maestro/README.md).                              |
-| Goblin    |              2 GIF | 32 × 32                    | [Reposo y ataque integrados](../assets/enemigos/goblin/README.md).                           |
-| Goblin arquero |         16 GIF | 320 × 320                  | [Reposo, movimiento y ataque preparados; proyectiles por asignar](../assets/enemigos/goblin_archer/README.md). |
+| Goblin    |              2 GIF | 160 × 160                  | [Reposo, caminata lateral y ataque en cuatro direcciones en juego](../assets/enemigos/goblin/README.md). |
+| Goblin arquero |         16 GIF | 320 × 320                  | [Nueve animaciones refinadas en juego y flecha independiente](../assets/enemigos/goblin_archer/README.md). |
+| Eco errante |            2 GIF | 32 × 32                    | [GIF de referencia y animaciones en juego de reposo, vuelo y orbe espectral](../assets/enemigos/wisp/README.md). |
 | Dados     |              2 GIF | 320 × 320                  | [D6 y D20 integrados en el control y la mesa](../assets/dados/README.md).                    |
 
-Total: **53 imágenes: 49 GIF y 4 PNG**, con **111.945.917 bytes, aproximadamente 106,76 MiB**, de archivos fuente. El tamaño corresponde a los originales, no a una descarga optimizada del juego.
+Las **55 imágenes fuente** incluyen 53 archivos recibidos (49 GIF y 4 PNG, 111.945.917 bytes en total) y dos GIF creados para el Eco errante. El recuento excluye los derivados de `generated/` y las [animaciones de enemigos dibujadas por código](#animaciones-de-enemigos-en-juego).
 
 El [audio de la mesa](../assets/audio/README.md) consta de cuatro WAV mono de menos de un segundo: daño, equipar, desequipar y curarse. Proceden de un generador determinista propio, sin muestras de terceros; no forman parte del conteo de imágenes. Las partículas y los brillos de daño, equipo y poción se dibujan en Phaser y no requieren imágenes adicionales.
 
@@ -52,7 +53,7 @@ La corrección vigente asigna **`W → arriba (−Y)`** y **`S → abajo (+Y)`**
 | Especial         | Disponible | Disponible: `especial_.gif`                                  | Mapeo temporal: `ice.gif`                                                      | Disponible: `especial.gif`         |
 | Ulti             | Disponible | Disponible: `ultimate.gif`                                   | Mapeo temporal: `zaaaaap.gif`; `ice_storm.gif` sigue como efecto independiente | Disponible: `ulti.gif`             |
 
-El mago dispone de `bola_de_fuego_.gif`, `ice.gif` y `zaaaaap.gif`, que muestran al personaje lanzando magia. `ice_storm.gif` contiene un efecto de tornado de hielo independiente. No se cuentan las tres acciones como archivos necesariamente ausentes: primero se debe asignar el material recibido a básico, especial y ulti y decidir si necesitan una composición de personaje y efecto.
+Los tres GIF de lanzamiento del mago se conservan para comparar las secuencias originales. En el tablero, los tres ataques usan el gesto de `bola_de_fuego_.gif` y efectos independientes. El tornado `ice_storm.gif` sigue sin asignar.
 
 ## Recursos que faltan o requieren definición
 
@@ -66,13 +67,53 @@ El mago dispone de `bola_de_fuego_.gif`, `ice.gif` y `zaaaaap.gif`, que muestran
 | Escenario                | Mundo 58 × 70 con silueta transitable provisional, trazado manual de muros/troncos y seis copas separadas; la silueta noroeste quedó vacía para redibujarla. Falta revisar objetos menores y diseño final. | Demo implementada; una copa y el diseño final pendientes.                           |
 | Escenario                | Capas, tileset o fuente editable si se necesita animar, separar o reutilizar elementos de la imagen.                                                                                                       | Material separado no recibido; no es imprescindible para usar la imagen como fondo. |
 | Maestro                  | Sprite e ilustraciones recibidos; falta animación dedicada.                                                                                                                                                | Sprite estático integrado.                                                          |
-| Enemigos, cofres y zonas | Goblin: reposo y ataque recibidos e integrados. Otros enemigos, cofres y zonas siguen con marcadores Phaser.                                                                                               | Integración parcial de demo.                                                        |
+| Enemigos, cofres y zonas | Los cofres y las zonas siguen con marcadores Phaser. El [goblin](../assets/enemigos/goblin/README.md#tablero-y-visor) reutiliza el paso lateral al subir y bajar porque falta arte vertical propio. | Integración parcial de demo. |
 
-El [inventario del goblin](../assets/enemigos/goblin/README.md) registra los dos GIF recibidos y los derivados. El [goblin arquero](../assets/enemigos/goblin_archer/README.md) añade reposo, ataque y caminatas en tres ejes visuales; los proyectiles y variantes direccionales restantes están disponibles por asignar. La serpiente de los cofres usa un marcador provisional: no tiene arte propio recibido. Los [dados D6/D20](../assets/dados/README.md) están integrados en las tiradas móviles y en la presentación compartida de la mesa, con una pasada de 1,6 s y vistas estáticas derivadas para los botones.
+El [goblin arquero](../assets/enemigos/goblin_archer/README.md) usa una flecha derivada de `arrow_east`. El [Eco errante](../assets/enemigos/wisp/README.md) lanza un orbe. En ambos casos, el enemigo hace el gesto en su casilla mientras el proyectil viaja hacia la casilla del objetivo elegido por el servidor. El vuelo forma parte del tiempo del ataque. Con «Reducir movimiento» se omite el vuelo.
 
-El editor de mapas permite colocar y mover apariciones del [catálogo de enemigos](../packages/content/enemy-recipes.json), incluidos tipos con marcador provisional. Las ubicaciones se guardan en `collision.json` y se generan para las partidas nuevas; colocar un enemigo no agrega archivos de arte ni aprueba habilidades. El [tutorial](tutorial-editor-mapas.md) describe la edición y la incorporación al juego.
+Para comprobarlo en la mesa, observá disparos horizontales, verticales y diagonales. Comprobá que el proyectil llegue al objetivo antes de revelar el resultado y que un fallo no muestre el destello de acierto. Repetí con «Reducir movimiento» y verificá que el resultado se muestre sin proyectil.
+
+Los [dados D6/D20](../assets/dados/README.md) están integrados en las tiradas móviles y en la presentación compartida de la mesa, con una pasada de 1,6 s y vistas estáticas derivadas para los botones.
+
+El editor de mapas permite colocar y mover apariciones del [catálogo de enemigos](../packages/content/enemy-recipes.json). Las ubicaciones se guardan en `collision.json` y se generan para las partidas nuevas. El [tutorial](tutorial-editor-mapas.md) describe la edición y la incorporación al juego.
 
 Los cofres, árboles, escaleras y otros elementos visibles en el PNG llegaron integrados en una sola imagen. Siete árboles grandes tienen ahora recortes transparentes derivados del PNG para ordenar su copa frente a los personajes; no son objetos interactivos. Cofres y zonas mantienen marcadores de demo. No se encontraron archivos separados de iconos de inventario o interfaz; su necesidad y alcance se evalúan en la iteración correspondiente. Los cuatro sonidos de acción fueron creados en este proyecto y no provienen de los recursos gráficos recibidos.
+
+## Comparar animaciones
+
+1. Abrí [Animaciones](http://127.0.0.1:8088/animaciones) en otra pestaña con la demo de Docker en ejecución. Elegí un personaje y una animación del catálogo.
+2. Pausá, reiniciá, cambiá la velocidad o mové la línea de tiempo para revisar el gesto. En el ataque básico del goblin arquero o del Eco errante, apuntá a distintas casillas y activá o desactivá los efectos para aislar el gesto del proyectil.
+3. Con el [goblin arquero](../assets/enemigos/goblin_archer/README.md#comparación-en-el-visor), compará **Original** y **En juego**. Las vistas sincronizadas muestran las poses originales y las refinadas en Canvas para la partida. Revisá el reposo y la caminata de perfil, hacia arriba y hacia abajo. Usá el control de reflejo para mirar a la izquierda en las vistas laterales.
+4. Probá el ataque básico del arquero sobre una casilla vecina y otra lejana. Comprobá en la vista **En juego** que la punta de la flecha llegue al centro de la casilla elegida.
+5. Abrí el [goblin de las ruinas](http://127.0.0.1:8088/animaciones?personaje=goblin) y compará **Original** y **En juego** para el reposo y el ataque. La caminata lateral solo tiene la vista **En juego**. Elegí una de las cuatro casillas vecinas y pausá el ataque a los 250 ms para revisar el destello de acierto. El tablero muestra el resultado al terminar los 440 ms.
+6. También podés elegir un GIF local para verlo al lado. El GIF se reproduce en su propio bucle, independiente de los controles de las vistas sincronizadas.
+
+La vista previa descarta el GIF cuando cambiás la selección o salís. La comparación no guarda cambios en el catálogo ni en la partida. Para incorporar una variante al juego hace falta aprobación explícita.
+
+### Mago y guerrero en juego
+
+En el [visor del mago](http://127.0.0.1:8088/animaciones?personaje=mage) compará **Original** y **En juego** para revisar las [siete animaciones aprobadas](../assets/mago/README.md#tablero-y-visor). El tablero usa iluminación refinada y efectos de fuego, hielo y electricidad que parten de la mano hacia la casilla objetivo. La asignación a básico, especial y ulti sigue siendo temporal.
+
+En el [visor del guerrero](http://127.0.0.1:8088/animaciones?personaje=warrior) compará **Original** y **En juego** para revisar las [animaciones aprobadas](../assets/guerrero/README.md#tablero-y-visor). En la ulti, el guerrero gira la espada, la baja, la clava y la retira sin saltar. Un frente de fuego avanza desde la grieta hasta el objetivo, estalla y deja brasas. La caminata lateral sigue siendo provisional.
+
+### Paladín y arquera en juego
+
+El tablero incorpora las siete animaciones aprobadas de cada clase. Abrí el [paladín](http://127.0.0.1:8088/animaciones?personaje=paladin) o la [arquera](http://127.0.0.1:8088/animaciones?personaje=archer) y compará **Original** y **En juego** para revisar el reposo, las tres caminatas y los tres ataques. En el visor podés activar y desactivar los efectos añadidos. Los GIF originales se conservan intactos y la asignación a básico, especial y ulti sigue siendo provisional.
+
+En el [paladín](../assets/paladin/README.md#tablero-y-visor), solo el básico se dirige a una casilla. El especial y la ulti tienen áreas distintas centradas en el personaje, según las [reglas de la demo](demo.md#habilidades-del-paladín). La ulti conserva el gesto de `ulti.gif` y añade una carga eléctrica en el escudo, escombros al golpear el suelo y dos ondas expansivas doradas completas.
+
+### Animaciones de enemigos en juego
+
+El tablero y el visor comparten los [cuatro diseños aprobados](../apps/web/src/animation/enemy-designs.ts). La vista **En juego** permite revisar el reposo, el desplazamiento y el ataque de cada enemigo. Elegí distintas casillas para comprobar la dirección del efecto.
+
+| Enemigo en el visor | Desplazamiento | Ataque | Fuente de dibujo |
+| --- | --- | --- | --- |
+| [Centinela del umbral](http://127.0.0.1:8088/animaciones?personaje=sentinel) | Marcha | Golpe de escudo | [sentinel.ts](../apps/web/src/animation/sentinel.ts) |
+| [Serpiente del cofre](http://127.0.0.1:8088/animaciones?personaje=snake) | Deslizamiento | Mordida | [chest-snake.ts](../apps/web/src/animation/chest-snake.ts) |
+| [Eco errante](http://127.0.0.1:8088/animaciones?personaje=wisp) | Vuelo | Orbe espectral | [echo.ts](../apps/web/src/animation/echo.ts) |
+| [Rey de los Goblins](http://127.0.0.1:8088/animaciones?personaje=final-boss) | Marcha | Onda del cetro | [goblin-king.ts](../apps/web/src/animation/goblin-king.ts) |
+
+El Eco errante conserva la vista **Original** para comparar sus GIF de reposo y ataque con las animaciones del tablero. Los nombres de los ataques describen su presentación visual y las reglas de combate se mantienen.
 
 ## Preparación para integrar
 
@@ -98,7 +139,7 @@ Se comprobó la presentación estática y el desplazamiento entre casillas en Ph
 
 [Generador](../scripts/prepare-animations.mjs): todos los fotogramas de cada GIF, lienzos de 256 px, sin modificar originales. Las [recetas de actores](../packages/content/actor-recipes.json) describen carpeta, fuente de retrato, altura y clips de cada clase/tipo de enemigo; generador y tablero comparten el catálogo. Metadatos animations.json indican fuente, índices, retardos por fotograma, duración, origen y escala. Los retardos de ataque y reposo respetan el GIF; un retardo cero se presenta durante 100 ms. Los retardos de las caminatas se distribuyen proporcionalmente para que una pasada dure 2 s en cualquier dirección. El catálogo generado animation-timings.ts proporciona las mismas duraciones al servidor. Los bucles de reposo no bloquean turnos. Reducir movimiento conserva el estado sin reproducción; respeta el tiempo mínimo común. Eventos ya vistos no se reproducen al reconectar.
 
-Paladín: reposo, caminata genérica horizontal, W hacia −Y y S hacia +Y, básico, protección como especial visual y ulti. Guerrero: reposo, tres ataques, W y S; para X usa temporalmente los fotogramas de `caminata_s.gif` durante 2 s y para −X el mismo clip reflejado. Falta el recurso lateral propio. Mago y arquera: reposo animado desde `animacion_pasiva.gif`, caminata horizontal, W hacia −Y y S hacia +Y, y tres ataques visuales. Todas las caminatas disponibles reproducen todos sus fotogramas en 2 s. Goblin: reposo y ataque. Los sprites se reflejan horizontalmente para mirar a izquierda/derecha. Mapeo temporal del mago: bola*de_fuego* básico, ice especial, zaaaaap ulti; ice_storm sigue como efecto independiente pendiente. La aprobación de valores de demo no confirma estos mapeos como diseño final.
+Paladín: reposo, caminata genérica horizontal, W hacia −Y y S hacia +Y, básico, protección como especial visual y ulti. Guerrero: reposo, tres ataques, W y S; para X usa temporalmente los fotogramas de `caminata_s.gif` durante 2 s y para −X el mismo clip reflejado. Falta el recurso lateral propio. Mago y arquera: reposo animado desde `animacion_pasiva.gif`, caminata horizontal, W hacia −Y y S hacia +Y, y tres ataques visuales. Todas las caminatas disponibles reproducen todos sus fotogramas en 2 s. El goblin usa reposo, caminata lateral y ataque en cuatro direcciones. Los sprites se reflejan horizontalmente para mirar a izquierda/derecha. El mago usa temporalmente fuego para el básico, hielo para el especial y electricidad para la ulti. El tornado de hielo sigue pendiente. La aprobación de valores de demo no confirma estos mapeos como diseño final.
 
 El generador produce `idle-portrait.webp` animado y recortado para las cuatro clases a partir de sus GIF de reposo. Sus retratos de selección siguen siendo PNG estáticos.
 

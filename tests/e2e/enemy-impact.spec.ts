@@ -4,7 +4,7 @@ test("el ataque enemigo muestra el resultado antes de cambiar la vida", async ({
   browser,
   baseURL,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   const host = await browser.newPage();
   const paladin = await browser.newPage();
   const warrior = await browser.newPage();
@@ -27,21 +27,18 @@ test("el ataque enemigo muestra el resultado antes de cambiar la vida", async ({
     ).toBeVisible();
   }
   await host.getByRole("button", { name: "Comenzar la aventura" }).click();
+  const first = paladin.getByRole("button", { name: "Finalizar turno" });
+  const second = warrior.getByRole("button", { name: "Finalizar turno" });
+  // En el patio actual, sin moverse, los dos primeros goblins llegan en la ronda 13.
+  for (let round = 1; round < 13; round++) {
+    await first.click();
+    await second.click();
+  }
+  await first.click();
+  await expect(second).toBeEnabled();
   await expect(
     host.locator('.game-canvas[data-board-status="ready"]'),
   ).toBeVisible();
-  await paladin.getByRole("button", { name: "Finalizar turno" }).click();
-  await expect(
-    warrior.getByRole("button", { name: "Finalizar turno" }),
-  ).toBeEnabled();
-  await warrior.getByRole("button", { name: "Finalizar turno" }).click();
-  await expect(
-    paladin.getByRole("button", { name: "Finalizar turno" }),
-  ).toBeEnabled({ timeout: 15000 });
-  await paladin.getByRole("button", { name: "Finalizar turno" }).click();
-  await expect(
-    warrior.getByRole("button", { name: "Finalizar turno" }),
-  ).toBeEnabled();
 
   const warriorLife = host
     .locator("[data-player-id]")
@@ -70,7 +67,9 @@ test("el ataque enemigo muestra el resultado antes de cambiar la vida", async ({
         order.diceActors.push(actor);
       if (
         order.resultAt === null &&
-        /Centinela del umbral.*(?:inflige|falla su ataque)/.test(log)
+        /Goblin de las ruinas.*(?:inflige|falla su ataque)|esquiva el ataque de Goblin de las ruinas/.test(
+          log,
+        )
       )
         order.resultAt = performance.now();
       const life = document
@@ -102,12 +101,10 @@ test("el ataque enemigo muestra el resultado antes de cambiar la vida", async ({
       ).enemyCombatOrder,
   );
   expect(order.resultAt).not.toBeNull();
-  expect(order.diceActors).toContain("Centinela del umbral lanza los dados");
+  expect(order.diceActors).toContain("Goblin de las ruinas lanza los dados");
   if ((await warriorLife.innerText()) !== lifeBefore)
     expect(order.healthAt! - order.resultAt!).toBeGreaterThanOrEqual(500);
   else expect(order.healthAt).toBeNull();
   expect(errors).toEqual([]);
-  await host.close();
-  await paladin.close();
-  await warrior.close();
+  await Promise.all([host.close(), paladin.close(), warrior.close()]);
 });

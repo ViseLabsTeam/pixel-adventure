@@ -45,6 +45,58 @@
       6
     ]
   },
+  "basicUp": {
+    "count": 7,
+    "delays": [
+      100,
+      100,
+      200,
+      60,
+      90,
+      100,
+      100
+    ],
+    "duration": 750,
+    "originX": 0.5,
+    "originY": 0.90625,
+    "scale": 0.525,
+    "source": "64x64 Goblin Archer Bow_attack_north.gif",
+    "indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "basicDown": {
+    "count": 7,
+    "delays": [
+      100,
+      100,
+      200,
+      60,
+      90,
+      100,
+      100
+    ],
+    "duration": 750,
+    "originX": 0.5,
+    "originY": 0.90625,
+    "scale": 0.5833333333333334,
+    "source": "64x64 Goblin Archer Bow_attack_south.gif",
+    "indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
   "walk": {
     "count": 6,
     "delays": [

@@ -29,8 +29,22 @@ test("cuatro clases únicas y tablero que llena su contenedor", async ({
   }
   await expect(host.getByRole("heading", { name: "Dara" })).toBeVisible();
   await host.getByRole("button", { name: "Comenzar la aventura" }).click();
-  await expect(host.locator('[data-board-status="ready"]')).toBeVisible();
-  await expect(players[3].getByText("Arquera · NIVEL 1")).toBeVisible();
+  await expect(host.locator('[data-board-status="ready"]')).toBeVisible({
+    timeout: 45000,
+  });
+  await expect(players[3].locator(".hero-identity .eyebrow")).toHaveText(
+    "Arquera",
+  );
+  await players[3]
+    .getByRole("button", { name: /Árbol de talentos · Nivel 1 · 0\/50 XP/ })
+    .click();
+  const talents = players[3].getByRole("dialog", { name: "Árbol de talentos" });
+  await expect(talents.locator(".talent-paths button")).toHaveCount(6);
+  await talents.getByRole("button", { name: /Punta de acero/ }).click();
+  await expect(
+    talents.getByRole("button", { name: /Confirmar/ }),
+  ).toBeDisabled();
+  await talents.getByRole("button", { name: "Cerrar talentos" }).click();
   await expect(players[3].getByText("Enfoque")).toBeVisible();
   const fillsPanel = await host.locator(".board-panel").evaluate((panel) => {
     const canvas = panel.querySelector("canvas");
@@ -43,6 +57,5 @@ test("cuatro clases únicas y tablero que llena su contenedor", async ({
     );
   });
   expect(fillsPanel).toBe(true);
-  for (const page of players) await page.close();
-  await host.close();
+  await Promise.all([host, ...players].map((page) => page.close()));
 });

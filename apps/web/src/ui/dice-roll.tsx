@@ -4,6 +4,20 @@ import type { GameView } from "@umbral/protocol";
 
 type RollEvent = GameView["events"][number];
 
+export function rollResult(event: RollEvent, dice: number[], damage: boolean) {
+  if (event.outcome === "dodge") return "¡Ataque esquivado!";
+  if (event.kind === "ATTACK_MISS_ROLL" || event.kind === "MISS")
+    return "¡Falló el ataque!";
+  if (!event.dice?.length) return "Fallo";
+  const values = event.dice
+    .map((value, index) => `d${dice[index]}: ${value}`)
+    .join(" · ");
+  const critical = event.outcome === "critical" ? "¡Crítico! " : "";
+  return (
+    critical + values + (damage ? ` · ${event.amount ?? 0} de daño final` : "")
+  );
+}
+
 export function DiceRoll({
   event,
   kind,
@@ -83,11 +97,7 @@ export function DiceRoll({
       </div>
       <strong>
         {reveal && !playing
-          ? event.kind === "ATTACK_MISS_ROLL" || event.kind === "MISS"
-            ? "¡Falló el ataque!"
-            : event.dice?.length
-              ? `${event.dice.map((value, index) => `d${dice[index]}: ${value}`).join(" · ")}${kind === "d6" ? ` · ${event.amount ?? 0} de daño final` : ""}`
-              : "Fallo"
+          ? rollResult(event, dice, kind === "d6")
           : playing
             ? "Dados girando…"
             : kind === "movement"

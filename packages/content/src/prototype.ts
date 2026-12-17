@@ -8,7 +8,13 @@ import {
   courtyardEnemies,
 } from "./courtyard-placements";
 import enemyRecipes from "../enemy-recipes.json";
-import { itemDefinitions, starterItems, legacyClassItems } from "./items";
+import {
+  itemDefinitions,
+  starterItems,
+  legacyClassItems,
+  levelGear,
+} from "./items";
+import { levelThresholds, talentTrees } from "./progression";
 export { enemyRecipes };
 const enemyPlacements: readonly {
   id: string;
@@ -25,7 +31,7 @@ export function spawnEnemy(
   const recipe = enemyRecipes[archetypeId];
   return { id, archetypeId, ...recipe, x, y, hp: recipe.maxHp };
 }
-export const prototype = {
+const basePrototype = {
   version: "prototype-content-0.3.0",
   classes: {
     paladin: {
@@ -154,6 +160,7 @@ export const prototype = {
   ],
   items: itemDefinitions,
   starterItems,
+  levelGear,
   legacyClassItems,
   resource: {
     max: 300,
@@ -174,7 +181,7 @@ export const prototype = {
   } as const,
 };
 
-// Progresión provisional para cuando la campaña incorpore experiencia y niveles.
+// Curvas provisionales de la campaña. Los incrementos se aplican antes del equipo.
 // El nivel 1 usa exactamente las cifras del fixture actual.
 export const classGrowth = {
   paladin: {
@@ -220,12 +227,12 @@ export const classGrowth = {
 } as const;
 
 export function statsAtLevel(
-  classId: keyof typeof prototype.classes,
+  classId: keyof typeof basePrototype.classes,
   level: number,
 ) {
   if (!Number.isInteger(level) || level < 1)
     throw new RangeError("Nivel inválido");
-  const base = prototype.classes[classId];
+  const base = basePrototype.classes[classId];
   const growth = classGrowth[classId];
   const score = (key: Exclude<keyof typeof growth, "maxHp">) =>
     Math.min(10, base[key] + Math.floor((level - 1) * growth[key]));
@@ -245,3 +252,22 @@ export function statsAtLevel(
       (base.damageMultiplier * score(damageKey)) / base[damageKey],
   };
 }
+
+function levelsFor(id: keyof typeof basePrototype.classes) {
+  return levelThresholds.map((_, index) => statsAtLevel(id, index + 1));
+}
+
+export const prototype = {
+  ...basePrototype,
+  progression: {
+    levelThresholds,
+    talentTrees,
+    rewards: { enemy: 25, sentinel: 50, boss: 100, pillar: 25 },
+    levels: {
+      paladin: levelsFor("paladin"),
+      warrior: levelsFor("warrior"),
+      mage: levelsFor("mage"),
+      archer: levelsFor("archer"),
+    },
+  },
+};

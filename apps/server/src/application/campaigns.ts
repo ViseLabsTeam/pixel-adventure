@@ -7,7 +7,12 @@ import {
   createGame,
   resolve,
   effectiveStats,
+  canOwnItem,
+  nextGearReward,
+  passiveState,
+  progressView,
   attackPreview,
+  ultimatePreview,
   RuleError,
   type Game,
 } from "@umbral/core";
@@ -70,7 +75,9 @@ function clockAfterAction(
     next.turnDeadlineAt = null;
     return;
   }
-  const newTurn = next.activePlayerId !== previous.activePlayerId;
+  const newTurn =
+    next.activePlayerId !== previous.activePlayerId ||
+    next.round !== previous.round;
   const remaining = newTurn
     ? turnDurationMs
     : Math.max(0, (previous.turnDeadlineAt ?? now) - now);
@@ -582,6 +589,9 @@ export function projectView(
   storageError = false,
 ): GameView {
   const player = game.players.find((p) => p.id === auth.playerId);
+  const reward = player && nextGearReward(player, prototype);
+  const visibleLoot = (definitionId: string) =>
+    !!player && canOwnItem(prototype, definitionId, player.classId);
   return {
     mode: game.mode,
     animationPending: game.animationPending ?? false,
@@ -602,48 +612,84 @@ export function projectView(
     movementLeft: game.movementLeft,
     actionUsed: game.actionUsed,
     pendingAttack: game.pendingAttack ?? null,
-    players: game.players.map(({ battleStats, ...player }) => ({
-      ...player,
-      ...(game.status === "WON" || game.status === "LOST"
-        ? { battleStats }
-        : {}),
-      stats: effectiveStats(game, player),
-    })),
-    enemies: game.enemies.map(({ id, archetypeId, name, x, y, hp, maxHp }) => ({
+    ...(game.fissure && { fissure: game.fissure }),
+    players: game.players.map(
+      ({ battleStats, guardRound, claimedGearLevel, ...player }) => ({
+        ...player,
+        ...(reward && player.id === auth.playerId && { gearReward: reward }),
+        progress: progressView(player, prototype),
+        passive: passiveState(game, { ...player, guardRound }),
+        ...(game.status === "WON" || game.status === "LOST"
+          ? { battleStats }
+          : {}),
+        stats: effectiveStats(game, player),
+      }),
+    ),
+    enemies: game.enemies.map(
+      ({ id, archetypeId, name, x, y, hp, maxHp, effects }) => ({
+        id,
+        archetypeId: archetypeId ?? id,
+        ...(effects && { effects }),
+        name,
+        x,
+        y,
+        hp,
+        maxHp,
+      }),
+    ),
+    chests: game.chests.map(({ id, x, y, opened, lootId }) => ({
       id,
-      archetypeId: archetypeId ?? id,
-      name,
       x,
       y,
-      hp,
-      maxHp,
+      opened,
+      ...(opened &&
+        lootId &&
+        game.items[lootId]?.ownerId === "" &&
+        visibleLoot(game.items[lootId].definitionId) && { lootId }),
     })),
-    chests: game.chests.map(({ id, x, y, opened }) => ({ id, x, y, opened })),
-    interactables: game.interactables.map(({ id, kind, name, x, y, used }) => ({
-      id,
-      kind,
-      name,
-      x,
-      y,
-      used,
-    })),
+    interactables: game.interactables
+      .filter(
+        (entry) =>
+          !player ||
+          entry.kind === "pillar" ||
+          entry.kind === "reviver" ||
+          visibleLoot(entry.itemDefinition),
+      )
+      .map(({ id, kind, name, x, y, used }) => ({
+        id,
+        kind,
+        name,
+        x,
+        y,
+        used,
+      })),
     zones: game.zones,
     map: game.map,
     items: Object.fromEntries(
-      Object.entries(game.items).map(([id, item]) => [
-        id,
-        {
-          ...item,
-          allowedClasses: prototype.items[item.definitionId].allowedClasses,
-        },
-      ]),
+      Object.entries(game.items)
+        .filter(([, item]) => item.ownerId || visibleLoot(item.definitionId))
+        .map(([id, item]) => [
+          id,
+          {
+            ...item,
+            allowedClasses: prototype.items[item.definitionId].allowedClasses,
+          },
+        ]),
     ),
     events: game.events,
     onlinePlayerIds: onlineIds,
     paused: false,
     targets: player
       ? Object.fromEntries(
-          game.enemies.map((e) => [e.id, attackPreview(game, player, e)]),
+          game.enemies.map((e) => [
+            e.id,
+            {
+              ...attackPreview(game, player, e),
+              ...(player.classId !== "paladin" && {
+                ultimate: ultimatePreview(game, player, e),
+              }),
+            },
+          ]),
         )
       : {},
     selectedTarget,

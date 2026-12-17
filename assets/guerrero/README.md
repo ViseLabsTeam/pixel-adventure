@@ -1,6 +1,6 @@
 # Assets del guerrero
 
-Inventario revisado el **19 de octubre de 2026**. Siete GIFs disponibles; `animacion_pasiva.gif` y `indie.gif` tienen contenido binario idéntico. Referencia de completitud: las siete categorías del [paladín](../paladin/README.md). Ver también el [inventario general](../../docs/assets.md).
+Inventario revisado el **16 de diciembre de 2026**. Hay siete GIF disponibles. `animacion_pasiva.gif` y `indie.gif` tienen contenido binario idéntico. Las siete categorías del [paladín](../paladin/README.md) sirven de referencia. Ver también el [inventario general](../../docs/assets.md).
 
 ## Archivos disponibles
 
@@ -17,6 +17,14 @@ Todos tienen un lienzo de **720 × 486** y transparencia declarada. La duración
 | [caminata_s.gif](caminata_s.gif) | 40 | 1,62 s | Caminata S, asignada a bajada (+Y) en la demo. |
 
 Las equivalencias organizan los recursos observados. No fijan daño, costos, alcance ni efectos mecánicos de habilidades.
+
+## Tablero y visor
+
+En el [visor del guerrero](http://127.0.0.1:8088/animaciones?personaje=warrior) compará **Original** y **En juego** para revisar las siete animaciones aprobadas. La partida usa la iluminación refinada y los efectos dirigidos a la casilla objetivo. En el visor podés desactivar esos efectos para revisar el gesto de cada ataque.
+
+La ulti en juego enlaza las poses de `ultimate.gif` sin salto. El guerrero mantiene los pies en su casilla mientras gira la espada, la baja, la clava en el suelo y luego la retira. Desde la grieta avanza un frente de fuego hasta la casilla vecina elegida, donde estalla y deja brasas.
+
+La carga azul, el rayo y el fuego se dibujan por separado para evitar recortes. Los GIF originales se conservan intactos. El paso lateral sigue usando provisionalmente `caminata_s.gif`, reflejado hacia la izquierda.
 
 ## Recursos faltantes
 
@@ -38,4 +46,4 @@ Originales conservados en esta carpeta. El proceso `pnpm assets:prepare` genera 
 
 Spritesheets derivados y animations.json en generated, reproducibles con `pnpm assets:prepare`. Asignaciones, tiempos originales y fallbacks documentados en [inventario general](../../docs/assets.md#animaciones-de-demo). Originales conservados.
 
-La integración actual conserva todos los fotogramas de las acciones recibidas. El tamaño visual es 1,5 casillas (paladín 1,6) sin ampliar colisión. W y S se reproducen durante 2 s por casilla. Para X se reproduce provisionalmente `caminata_s.gif` durante 2 s y para −X se refleja ese clip. Sigue faltando un GIF lateral propio. La ficha móvil usa el derivado animado `generated/idle-portrait.webp` de `animacion_pasiva.gif`; los originales se conservan.
+Las hojas originales conservan todos los fotogramas. En juego se seleccionan poses limpias para separar los efectos de ataque. El tamaño visual es 1,5 casillas (paladín 1,6) sin ampliar colisión. W y S se reproducen durante 2 s por casilla. Para X se reproduce provisionalmente `caminata_s.gif` durante 2 s y para −X se refleja ese clip. Sigue faltando un GIF lateral propio. La ficha móvil usa el derivado animado `generated/idle-portrait.webp` de `animacion_pasiva.gif`; los originales se conservan.

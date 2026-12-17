@@ -1,0 +1,119 @@
+import type Phaser from "phaser";
+import { movementStepMs } from "@umbral/content";
+import { designs, type DesignId } from "../animation/enemy-designs";
+import { addPoseAtlas, type Clip } from "./pose-atlas";
+
+export function prepareEnemy(scene: Phaser.Scene, id: DesignId) {
+  const clips: Record<string, Clip> = {};
+  for (const [action, duration] of [
+    ["idle", 1200],
+    ["walk", movementStepMs],
+  ] as const) {
+    const delays = Array<number>(duration / 100).fill(100);
+    addPoseAtlas(
+      scene,
+      clips,
+      id,
+      action,
+      delays,
+      (ctx, ms) => designs[id].draw(ctx, action, ms, 70, 0, false),
+      200,
+    );
+  }
+  return clips;
+}
+
+type Point = { x: number; y: number };
+let serial = 0;
+export function playEnemyAttack(
+  scene: Phaser.Scene,
+  sprite: Phaser.GameObjects.Sprite,
+  id: DesignId,
+  from: Point,
+  to: Point,
+  depth: number,
+  duration: number,
+  hit: boolean,
+  reducedMotion: () => boolean,
+  impact: () => void,
+  done: () => void,
+) {
+  const key = "enemy-strike-" + ++serial;
+  const body = scene.textures.createCanvas(key, 240, 240);
+  const fx = scene.textures.createCanvas(key + "-fx", 420, 420);
+  if (!body || !fx) {
+    if (body) scene.textures.remove(key);
+    if (fx) scene.textures.remove(key + "-fx");
+    scene.time.delayedCall(duration, () => {
+      impact();
+      done();
+    });
+    return;
+  }
+  const actor = sprite.parentContainer;
+  const pose = scene.add.image(0, 0, key);
+  actor.addAt(pose, actor.getIndex(sprite));
+  const effect = scene.add.image(from.x, from.y, key + "-fx").setDepth(depth);
+  sprite.setVisible(false);
+  const dx = to.x - from.x,
+    dy = to.y - from.y;
+  const clock = { ms: 0 };
+  const render = (
+    surface: Phaser.Textures.CanvasTexture,
+    effectsOnly: boolean,
+  ) => {
+    const ctx = surface.getContext();
+    const size = surface.width;
+    ctx.clearRect(0, 0, size, size);
+    ctx.save();
+    ctx.translate(size / 2, size / 2);
+    designs[id].draw(
+      ctx,
+      "basic",
+      clock.ms,
+      dx,
+      dy,
+      effectsOnly,
+      hit,
+      effectsOnly,
+    );
+    ctx.restore();
+    surface.refresh();
+  };
+  let resolved = false;
+  const resolve = () => {
+    if (resolved) return;
+    resolved = true;
+    if (sprite.active) sprite.setVisible(true);
+    pose.destroy();
+    impact();
+  };
+  const update = () => {
+    if (reducedMotion()) {
+      effect.destroy();
+      return;
+    }
+    if (clock.ms >= duration) resolve();
+    else if (pose.active) render(body, false);
+    render(fx, true);
+  };
+  // El orbe deja una estela durante la pausa de resultado.
+  const end = duration + (id === "wisp" && hit ? 300 : 0);
+  const tween = scene.tweens.add({
+    targets: clock,
+    ms: end,
+    duration: end,
+    onUpdate: update,
+    onComplete: () => effect.destroy(),
+  });
+  effect.once("destroy", () => {
+    tween.stop();
+    if (scene.sys.isActive()) {
+      resolve();
+      done();
+    }
+    scene.textures.remove(key);
+    scene.textures.remove(key + "-fx");
+  });
+  update();
+}

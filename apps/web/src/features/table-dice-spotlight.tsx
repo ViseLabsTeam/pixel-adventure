@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { classes } from "@umbral/content";
+import { classes, combatPresentation } from "@umbral/content";
 import type { GameView } from "@umbral/protocol";
 import { DiceRoll } from "../ui/dice-roll";
 
@@ -14,7 +14,7 @@ type Roll = {
   result: string;
 };
 
-function isRoll(event: GameEvent) {
+export function isRoll(event: GameEvent) {
   return (
     ["DICE", "ATTACK_D20", "ATTACK_MISS_ROLL", "ATTACK_D6"].includes(
       event.kind,
@@ -22,6 +22,35 @@ function isRoll(event: GameEvent) {
     (Boolean(event.actorId && event.targetId) &&
       ["ENEMY", "MISS"].includes(event.kind))
   );
+}
+
+export function describeDamage(
+  game: Pick<GameView, "id" | "events">,
+  event: GameEvent,
+  targetName?: string,
+) {
+  const amount = event.amount ?? 0;
+  if (event.kind === "ATTACK_D6" && event.actorId) {
+    // IDs encode campaign, revision, sequence and kind. Reactions may appear
+    // between individual hits, and the D6 already carries the combined damage.
+    const prefix = event.id.slice(
+      0,
+      event.id.indexOf(":", game.id.length + 1) + 1,
+    );
+    const start = game.events.findIndex((item) => item.id === event.id);
+    const targets = new Set<string>();
+    if (start >= 0 && prefix) {
+      for (const item of game.events.slice(start + 1)) {
+        if (!item.id.startsWith(prefix) || item.actorId !== event.actorId)
+          continue;
+        if (item.kind === "ATTACK_D6") break;
+        if (item.kind === "ATTACK" && item.targetId) targets.add(item.targetId);
+      }
+    }
+    if (targets.size > 1)
+      return `${amount} de daño total · ${targets.size} enemigos`;
+  }
+  return `${amount} de daño a ${targetName ?? "su objetivo"}`;
 }
 
 function describeRoll(game: GameView, event: GameEvent): Roll {
@@ -48,11 +77,13 @@ function describeRoll(game: GameView, event: GameEvent): Roll {
     result:
       kind === "movement"
         ? event.text.split(": ").slice(1).join(": ") || event.text
-        : ["MISS", "ATTACK_MISS_ROLL"].includes(event.kind)
-          ? "El ataque falló"
-          : kind === "d20"
-            ? "Impactó. Ahora tirá el D6."
-            : `${event.amount ?? 0} de daño a ${target?.name ?? "su objetivo"}`,
+        : event.outcome === "dodge"
+          ? `${target?.name ?? "El objetivo"} esquivó el ataque.`
+          : ["MISS", "ATTACK_MISS_ROLL"].includes(event.kind)
+            ? "El ataque falló"
+            : kind === "d20"
+              ? "Impactó. Ahora tirá el D6."
+              : describeDamage(game, event, target?.name),
   };
 }
 
@@ -74,7 +105,10 @@ function RollCard({
   useEffect(() => {
     if (!resolved) return;
     const leaveTimer = window.setTimeout(() => setLeaving(true), 900);
-    const finishTimer = window.setTimeout(onFinished, 1250);
+    const finishTimer = window.setTimeout(
+      onFinished,
+      combatPresentation.rollResultMs,
+    );
     return () => {
       window.clearTimeout(leaveTimer);
       window.clearTimeout(finishTimer);

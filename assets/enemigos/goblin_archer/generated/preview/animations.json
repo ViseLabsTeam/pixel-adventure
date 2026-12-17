@@ -1,0 +1,28 @@
+{
+  "idleUp": {
+    "source": "64x64 Goblin Archer Bow_idle_north.gif",
+    "delays": [
+      120,
+      120,
+      120,
+      120
+    ],
+    "duration": 480,
+    "originX": 0.5,
+    "originY": 0.90625,
+    "scale": 0.5833333333333334
+  },
+  "idleDown": {
+    "source": "64x64 Goblin Archer Bow_idle_south.gif",
+    "delays": [
+      120,
+      120,
+      120,
+      120
+    ],
+    "duration": 480,
+    "originX": 0.5,
+    "originY": 0.90625,
+    "scale": 0.5833333333333334
+  }
+}

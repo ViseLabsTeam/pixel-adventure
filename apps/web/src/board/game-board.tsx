@@ -13,6 +13,17 @@ import type { GameView } from "@umbral/protocol";
 import type { Preferences } from "../ui/shared";
 import { playTableSound } from "../ui/table-sound";
 import { facingOriginX } from "./sprite-facing";
+import { flightPlan } from "./attack-flight";
+import { launchProjectile } from "./projectile";
+import { goblinId, goblinAction, prepareGoblin } from "./goblin-art";
+import { launchGoblinSlash } from "./goblin-slash";
+import type { Clip } from "./pose-atlas";
+import {
+  archerId,
+  archerIdle,
+  preloadArcher,
+  prepareArcher,
+} from "./archer-art";
 import { impactKnockback, isDamagingImpact } from "./impact-knockback";
 import {
   BOARD_OFFSET as OFFSET,
@@ -29,8 +40,34 @@ import {
   zoomForExtraTiles,
 } from "./camera-geometry";
 import treeLayers from "../../../../assets/mapas/generated/trees.json";
+import { designs, hasDesign, type DesignId } from "../animation/enemy-designs";
+import { prepareEnemy, playEnemyAttack } from "./enemy-art";
+import { mageArt, prepareHero, playHeroAttack, type HeroArt } from "./mage-art";
+import { warriorArt } from "./warrior-art";
+import { paladinArt } from "./paladin-art";
+import { rangerArt } from "./ranger-art";
+import { showPeriodicDamage, updateMarkers } from "./status-markers";
+import { showPassiveImpact, updatePassiveAura } from "./passive-effects";
+import { castTargets, passiveImpacts } from "./passive-impacts";
+import { FissureLayer } from "./fissure";
+import { criticalFlash, playCounter, playDodge } from "./outcome-effects";
+import {
+  impactLabel,
+  impactTiming,
+  isBoardAttack,
+  rollDodgeDelay,
+} from "./outcome-presentation";
+const heroArt = {
+  mage: mageArt,
+  warrior: warriorArt,
+  paladin: paladinArt,
+  archer: rangerArt,
+} satisfies Record<HeroArt["id"], HeroArt>;
+function isHero(id: string): id is keyof typeof heroArt {
+  return Object.hasOwn(heroArt, id);
+}
 const actorArt = { ...actorRecipes.players, ...actorRecipes.enemies };
-type ActorArtId = keyof typeof actorArt;
+type ActorArtId = keyof typeof actorArt | DesignId;
 type ImpactVisual = Phaser.GameObjects.Sprite | Phaser.GameObjects.Container;
 type ActorEffect = {
   particles: Phaser.GameObjects.Arc[];
@@ -38,14 +75,11 @@ type ActorEffect = {
   tweens: Phaser.Tweens.Tween[];
   timer: Phaser.Time.TimerEvent;
 };
-type Clip = {
-  duration: number;
-  delays: number[];
-  count: number;
-  originX: number;
-  originY: number;
-  scale: number;
-};
+function hasPoseAtlas(
+  id: string,
+): id is typeof archerId | typeof goblinId | DesignId | keyof typeof heroArt {
+  return isHero(id) || id === archerId || id === goblinId || hasDesign(id);
+}
 const ART_VERSION = "passive-20261019";
 // Marcadores provisionales hasta disponer del arte de pilares y del rey.
 function drawPillar(g: Phaser.GameObjects.Graphics, active: boolean) {
@@ -98,6 +132,7 @@ function drawGoblinKing(g: Phaser.GameObjects.Graphics) {
 }
 
 class Courtyard extends Phaser.Scene {
+  private poseClips: Record<string, Record<string, Clip>> = {};
   snapshot: GameView;
   preferences: Preferences;
   actors = new Map<string, Phaser.GameObjects.Container>();
@@ -113,6 +148,32 @@ class Courtyard extends Phaser.Scene {
   displayedHp = new Map<string, number>();
   displayedMaxHp = new Map<string, number>();
   pendingImpacts = new Map<string, number>();
+  private heroCasts = 0;
+  private presentationEpoch = 0;
+  private ground?: FissureLayer;
+  private pendingFissure?: string;
+  private syncMarkers(waitForImpact = false) {
+    const { players, enemies } = this.snapshot;
+    const entities = [...players, ...enemies];
+    for (const entity of entities) {
+      const actor = this.actors.get(entity.id);
+      if (!actor) continue;
+      if (this.heroCasts && !this.preferences.reducedMotion) {
+        actor.getByName("combat-status")?.destroy();
+        continue;
+      }
+      // During the dice roll, don't reveal a hit by adding a new status.
+      if (
+        waitForImpact &&
+        this.snapshot.animationPending &&
+        !this.preferences.reducedMotion &&
+        this.pendingImpacts.has(entity.id) &&
+        entity.effects?.length
+      )
+        continue;
+      updateMarkers(this, actor, entity, this.healthOffset(entity), entities);
+    }
+  }
   private impactVisuals = new Map<
     string,
     {
@@ -309,8 +370,9 @@ class Courtyard extends Phaser.Scene {
         marker?.setColor("#ffe3ca");
       };
     }
-    const timer = this.time.delayedCall(1000, () =>
-      this.clearImpactVisual(entityId),
+    const timer = this.time.delayedCall(
+      Math.min(1000, impactTiming(event.kind).display),
+      () => this.clearImpactVisual(entityId),
     );
     this.impactVisuals.set(entityId, {
       visual,
@@ -403,6 +465,7 @@ class Courtyard extends Phaser.Scene {
   }
   update() {
     if (!this.ready) return;
+    this.ground?.draw(this.time.now, this.preferences.reducedMotion);
     const camera = this.cameras.main;
     const viewport = worldViewport(camera, camera.zoom);
     const origin = scrollToWorldOrigin(
@@ -427,6 +490,16 @@ class Courtyard extends Phaser.Scene {
     host.dataset.cameraWorldWidth = String(viewport.width);
     host.dataset.cameraWorldHeight = String(viewport.height);
   }
+  healthOffset(
+    entity: GameView["players"][number] | GameView["enemies"][number],
+  ) {
+    if ("classId" in entity) return entity.classId === "paladin" ? -96 : -89;
+    return entity.archetypeId === "final-boss"
+      ? -96
+      : hasDesign(entity.archetypeId)
+        ? -76
+        : -48;
+  }
   drawHealth(
     actor: Phaser.GameObjects.Container,
     entity: GameView["players"][number] | GameView["enemies"][number],
@@ -441,7 +514,7 @@ class Courtyard extends Phaser.Scene {
       actor.add(health);
     }
     health.clear();
-    const healthY = player ? (entity.classId === "paladin" ? -96 : -89) : -48;
+    const healthY = this.healthOffset(entity);
     const max = player ? entity.stats.maxHp : entity.maxHp;
     health.fillStyle(0x101915, 0.95).fillRoundedRect(-24, healthY, 48, 5, 2);
     health
@@ -455,13 +528,26 @@ class Courtyard extends Phaser.Scene {
     hp: number,
     attacker: { x: number; y: number } | undefined,
   ) {
+    if (!target.active) return;
+    const epoch = this.presentationEpoch;
     const finishHealth = () => {
+      if (!target.active || epoch !== this.presentationEpoch) return;
       this.displayedHp.set(entity.id, hp);
       this.drawHealth(target, entity, hp);
       target.setAlpha(hp <= 0 ? 0.25 : 1);
       const remaining = (this.pendingImpacts.get(entity.id) ?? 1) - 1;
       if (remaining > 0) this.pendingImpacts.set(entity.id, remaining);
-      else this.pendingImpacts.delete(entity.id);
+      else {
+        this.pendingImpacts.delete(entity.id);
+        const player = this.snapshot.players.find((p) => p.id === entity.id);
+        if (player && target.active)
+          updatePassiveAura(
+            this,
+            target,
+            player,
+            this.preferences.reducedMotion,
+          );
+      }
     };
     const damaging = isDamagingImpact(event);
     if (damaging) playTableSound("damage", this.preferences);
@@ -469,65 +555,88 @@ class Courtyard extends Phaser.Scene {
       finishHealth();
       return;
     }
+    const timing = impactTiming(event.kind);
+    const depth = 100 + this.snapshot.map.height;
+    if (event.kind === "MISS" && event.outcome === "dodge" && attacker) {
+      finishHealth();
+      playDodge(
+        this,
+        tileCenter(attacker),
+        target,
+        impactLabel(event),
+        depth,
+        timing.display,
+        () => this.preferences.reducedMotion,
+        this.beginVisual(),
+      );
+      return;
+    }
     if (attacker)
       this.showHitReaction(event, target, entity.id, attacker, entity);
     if (damaging) this.showActorEffect(entity.id, target, "damage");
     const done = this.beginVisual();
-    const fx = this.add
-      .circle(
-        target.x,
-        target.y,
-        15,
-        event.ability === "ultimate" ? 0xffd261 : 0xa7def2,
-        0.7,
-      )
-      .setDepth(100 + this.snapshot.map.height);
+    const critical = damaging && event.outcome === "critical";
+    const fx = critical
+      ? criticalFlash(this, target, depth)
+      : this.add
+          .circle(
+            target.x,
+            target.y,
+            15,
+            event.ability === "ultimate" || event.kind === "GUARD"
+              ? 0xffd261
+              : 0xa7def2,
+            0.7,
+          )
+          .setDepth(depth);
     this.tweens.add({
       targets: fx,
-      scale: 2.5,
+      scale: critical ? 1.55 : 2.5,
       alpha: 0,
-      duration: 650,
+      duration: Math.min(650, timing.display),
+      onUpdate: () => fx.setVisible(epoch === this.presentationEpoch),
       onComplete: () => fx.destroy(),
     });
     const label = this.add
-      .text(
-        target.x,
-        target.y - 40,
-        event.kind === "MISS" ? "Fallo" : "-" + (event.amount ?? 0),
-        {
-          fontFamily: "Pixel Operator",
-          fontSize: "21px",
-          color: "#fff2cf",
-          stroke: "#241b15",
-          strokeThickness: 4,
-        },
-      )
+      .text(target.x, target.y - 40, impactLabel(event), {
+        fontFamily: "Pixel Operator",
+        fontSize:
+          event.hits?.length || critical || event.kind === "COUNTER"
+            ? "17px"
+            : "21px",
+        align: "center",
+        color: critical
+          ? "#ffdb57"
+          : event.kind === "COUNTER"
+            ? "#affff3"
+            : "#fff2cf",
+        stroke: "#241b15",
+        strokeThickness: 4,
+      })
       .setOrigin(0.5)
       .setDepth(101 + this.snapshot.map.height);
-    this.time.delayedCall(combatPresentation.resultMs, () => {
-      const current = this.displayedHp.get(entity.id) ?? hp;
-      if (current === hp) {
-        finishHealth();
-        return;
-      }
-      const meter = { value: current };
-      this.tweens.add({
-        targets: meter,
-        value: hp,
-        duration: combatPresentation.lingerMs,
-        onUpdate: () => {
-          this.displayedHp.set(entity.id, meter.value);
-          this.drawHealth(target, entity, meter.value);
-        },
-        onComplete: finishHealth,
-      });
-    });
+    const current = this.displayedHp.get(entity.id) ?? hp;
+    const clock = { elapsed: 0 };
     this.tweens.add({
-      targets: label,
-      y: target.y - 85,
-      alpha: 0,
-      duration: combatPresentation.totalMs,
+      targets: clock,
+      elapsed: timing.display,
+      duration: timing.display,
+      onUpdate: () => {
+        if (!target.active || epoch !== this.presentationEpoch) {
+          label.setVisible(false);
+          return;
+        }
+        const t = clock.elapsed / timing.display;
+        label.setY(target.y - 40 - 45 * t).setAlpha(1 - t * t);
+        if (clock.elapsed <= timing.hold || current === hp) return;
+        const value =
+          current +
+          ((hp - current) * (clock.elapsed - timing.hold)) / timing.linger;
+        this.displayedHp.set(entity.id, value);
+        this.drawHealth(target, entity, value);
+      },
       onComplete: () => {
+        finishHealth();
         label.destroy();
         done();
       },
@@ -539,10 +648,9 @@ class Courtyard extends Phaser.Scene {
     action: string,
   ) {
     const sprite = actor.getByName("sprite") as Phaser.GameObjects.Sprite;
-    const meta = this.cache.json.get(classId + "-clips") as Record<
-      string,
-      Clip
-    >;
+    const meta =
+      this.poseClips[classId] ??
+      (this.cache.json.get(classId + "-clips") as Record<string, Clip>);
     const clip = meta?.[action];
     if (
       !sprite ||
@@ -551,19 +659,44 @@ class Courtyard extends Phaser.Scene {
       this.preferences.reducedMotion
     )
       return;
+    if (
+      hasPoseAtlas(classId) &&
+      (action.endsWith("Up") || action.endsWith("Down"))
+    )
+      sprite.setFlipX(false);
     sprite
       .setOrigin(facingOriginX(clip.originX, sprite.flipX), clip.originY)
       .setScale(clip.scale)
       .play(classId + "-" + action);
   }
-  idle(actor: Phaser.GameObjects.Container, classId: ActorArtId) {
+  idle(
+    actor: Phaser.GameObjects.Container,
+    classId: ActorArtId,
+    previous = "idle",
+  ) {
+    if (hasPoseAtlas(classId)) {
+      const action = classId === archerId ? archerIdle(previous) : "idle";
+      const key = classId + "-" + action;
+      if (this.anims.exists(key)) {
+        if (this.preferences.reducedMotion) {
+          const sprite = actor.getByName("sprite") as Phaser.GameObjects.Sprite;
+          sprite
+            .stop()
+            .setTexture(key, 0)
+            .setScale(1)
+            .setOrigin(0.5, this.poseClips[classId][action].originY);
+          if (action !== "idle") sprite.setFlipX(false);
+        } else this.animate(actor, classId, action);
+        return;
+      }
+    }
     if (
       this.preferences.reducedMotion ||
       !this.anims.exists(classId + "-idle")
     ) {
       const sprite = actor.getByName("sprite") as Phaser.GameObjects.Sprite;
       sprite.stop().setTexture(classId).setOrigin(0.5, 1);
-      const height = actorArt[classId].height;
+      const height = hasDesign(classId) ? 70 : actorArt[classId].height;
       sprite.setDisplaySize((sprite.width / sprite.height) * height, height);
     } else this.animate(actor, classId, "idle");
   }
@@ -589,18 +722,39 @@ class Courtyard extends Phaser.Scene {
       this.report("No se pudieron cargar todos los gráficos."),
     );
     this.load.image("courtyard", "/assets/mapas/generated/courtyard.webp");
+    preloadArcher(this);
+    this.load.spritesheet(
+      "goblin-arrow",
+      `/assets/${actorRecipes.enemies["goblin-archer"].folder}/generated/projectile.png`,
+      { frameWidth: 100, frameHeight: 100 },
+    );
     for (const layer of treeLayers)
       this.load.image("tree-" + layer.id, `/assets/${layer.image}`);
-    for (const id of Object.keys(actorArt) as ActorArtId[]) {
+    for (const id of Object.keys(actorArt) as (keyof typeof actorArt)[]) {
+      if (hasDesign(id)) continue;
       const recipe = actorArt[id];
       if (id in classes)
         this.load.image(id, classes[id as keyof typeof classes].portrait);
       else
         this.load.image(id, `/assets/${recipe.folder}/generated/portrait.png`);
+      if (id === goblinId) continue;
       this.load.json(
         id + "-clips",
         `/assets/${recipe.folder}/generated/animations.json?v=${ART_VERSION}`,
       );
+      if (id === archerId) continue;
+      if (isHero(id)) {
+        const art = heroArt[id];
+        const actions = new Set(["idle", "walk", "walkUp", "walkDown"]);
+        for (const action of Object.keys(art.attacks))
+          actions.add(art.source(action).name);
+        for (const action of actions)
+          this.load.image(
+            id + "-source-" + action,
+            `/assets/${recipe.folder}/generated/${action}.png?v=${ART_VERSION}`,
+          );
+        continue;
+      }
       for (const action of Object.keys(recipe.clips))
         this.load.spritesheet(
           id + "-" + action,
@@ -615,8 +769,21 @@ class Courtyard extends Phaser.Scene {
         this.clearImpactVisual(id);
       for (const id of [...this.actorEffects.keys()]) this.clearActorEffect(id);
     });
-    for (const id of Object.keys(actorArt) as ActorArtId[]) {
-      const clips = this.cache.json.get(id + "-clips") as Record<string, Clip>;
+    this.poseClips = {
+      [archerId]: prepareArcher(this),
+      [goblinId]: prepareGoblin(this),
+    };
+    for (const art of Object.values(heroArt))
+      this.poseClips[art.id] = prepareHero(this, art);
+    for (const id of Object.keys(designs) as DesignId[])
+      this.poseClips[id] = prepareEnemy(this, id);
+    for (const id of new Set([
+      ...Object.keys(actorArt),
+      ...Object.keys(this.poseClips),
+    ])) {
+      const clips =
+        this.poseClips[id] ??
+        (this.cache.json.get(id + "-clips") as Record<string, Clip>);
       for (const [action, clip] of Object.entries(clips ?? {}))
         if (this.textures.exists(id + "-" + action))
           this.anims.create({
@@ -627,7 +794,7 @@ class Courtyard extends Phaser.Scene {
               duration: Math.max(0, clip.delays[frame] - 1),
             })),
             frameRate: 1000,
-            repeat: action === "idle" ? -1 : 0,
+            repeat: action.startsWith("idle") ? -1 : 0,
           });
     }
     if (this.textures.exists("courtyard"))
@@ -651,6 +818,7 @@ class Courtyard extends Phaser.Scene {
         .setScale(TILE / 16);
       image.setDepth(10 + (layer.footY - 366) / 16 - this.snapshot.map.minY);
     }
+    this.ground = new FissureLayer(this.add.graphics());
     this.grid = this.add.graphics();
     this.highlights = this.add.graphics();
     this.decor = this.add.container(0, 0);
@@ -667,12 +835,18 @@ class Courtyard extends Phaser.Scene {
     this.snapshot = state;
     if (!this.ready) return;
     if (this.preferences.reducedMotion) {
+      // The latest snapshot supplies the final HP. Ignore any scheduled
+      // callbacks from the interrupted sequence, even if motion is restored.
+      this.presentationEpoch++;
+      this.pendingImpacts.clear();
+      this.pendingFissure = undefined;
       for (const id of [...this.impactVisuals.keys()])
         this.clearImpactVisual(id);
       for (const id of [...this.actorEffects.keys()]) this.clearActorEffect(id);
       for (const done of this.visualJobs) done();
     }
     const grid = this.grid!;
+    const epoch = this.presentationEpoch;
     const gridSignature = `${this.preferences.grid}:${state.map.minX}:${state.map.minY}:${state.map.width}:${state.map.height}`;
     if (gridSignature !== this.gridSignature) {
       this.gridSignature = gridSignature;
@@ -798,17 +972,45 @@ class Courtyard extends Phaser.Scene {
         );
     }
     const visible = new Set<string>();
-    const freshImpacts = state.events.filter(
-      (event) =>
-        !this.seen.has(event.id) &&
-        this.initialized &&
-        event.actorId &&
+    const freshEvents = this.initialized
+      ? state.events.filter((event) => !this.seen.has(event.id))
+      : [];
+    const { byAttack, splash } = passiveImpacts(freshEvents);
+    if (!state.fissure || this.preferences.reducedMotion)
+      this.pendingFissure = undefined;
+    else {
+      const cast = freshEvents.find(
+        (event) =>
+          event.kind === "ATTACK" &&
+          event.ability === "ultimate" &&
+          event.actorId === state.fissure?.sourceId &&
+          event.path?.length,
+      );
+      if (cast) this.pendingFissure = cast.id;
+    }
+    if (!this.pendingFissure) this.ground?.set(state.fissure);
+    const periodicDamage = new Map<string, number>();
+    for (const event of freshEvents) {
+      if (
+        event.kind === "STATUS_DAMAGE" &&
         event.targetId &&
-        ["ATTACK", "ENEMY", "MISS"].includes(event.kind),
-    );
+        event.amount &&
+        !splash.has(event.id)
+      ) {
+        periodicDamage.set(
+          event.targetId,
+          (periodicDamage.get(event.targetId) ?? 0) + event.amount,
+        );
+      }
+    }
+    const freshImpacts = freshEvents
+      .filter(isBoardAttack)
+      .flatMap((event) => [event, ...(byAttack.get(event.id)?.extra ?? [])]);
+    const lastImpact = new Map<string, string>();
     for (const event of freshImpacts) {
       const targetId = event.targetId;
       if (!targetId) continue;
+      lastImpact.set(targetId, event.id);
       this.pendingImpacts.set(
         targetId,
         (this.pendingImpacts.get(targetId) ?? 0) + 1,
@@ -832,17 +1034,14 @@ class Courtyard extends Phaser.Scene {
           actor.add(image);
           this.idle(actor, entity.classId);
         } else if (
-          entity.archetypeId in actorRecipes.enemies &&
-          this.textures.exists(entity.archetypeId)
+          hasPoseAtlas(entity.archetypeId) &&
+          this.textures.exists(entity.archetypeId + "-idle")
         ) {
           const image = this.add
-            .sprite(0, 25, entity.archetypeId)
+            .sprite(0, 25, entity.archetypeId + "-idle", 0)
             .setName("sprite");
           actor.add(image);
-          this.idle(
-            actor,
-            entity.archetypeId as keyof typeof actorRecipes.enemies,
-          );
+          this.idle(actor, entity.archetypeId);
         } else {
           const visual = this.add.container(0, 0).setName("impact-visual");
           const boss = entity.archetypeId === "final-boss";
@@ -913,10 +1112,13 @@ class Courtyard extends Phaser.Scene {
       if (previous && (previous.x !== entity.x || previous.y !== entity.y)) {
         const artId = player
           ? entity.classId
-          : entity.archetypeId in actorArt
-            ? (entity.archetypeId as ActorArtId)
+          : hasPoseAtlas(entity.archetypeId) && actor.getByName("sprite")
+            ? entity.archetypeId
             : null;
-        const clips = artId ? actorArt[artId].clips : null;
+        const clips = artId
+          ? (this.poseClips[artId] ??
+            (hasDesign(artId) ? null : actorArt[artId].clips))
+          : null;
         const walkAction =
           entity.y < previous.y && clips && "walkUp" in clips
             ? "walkUp"
@@ -930,7 +1132,9 @@ class Courtyard extends Phaser.Scene {
         if (entity.id === state.activePlayerId) cameraDuration = moveDuration;
         this.face(actor, previous.x, entity.x);
         if (artId) {
-          this.animate(actor, artId, walkAction);
+          if (hasPoseAtlas(artId) && this.preferences.reducedMotion)
+            this.idle(actor, artId, walkAction);
+          else this.animate(actor, artId, walkAction);
           const sprite = actor.getByName("sprite") as Phaser.GameObjects.Sprite;
           if (
             walkAction !== "idle" &&
@@ -939,7 +1143,7 @@ class Courtyard extends Phaser.Scene {
           ) {
             const clipDone = this.beginVisual();
             sprite.once("animationcomplete", () => {
-              this.idle(actor!, artId);
+              this.idle(actor!, artId, walkAction);
               clipDone();
             });
           }
@@ -981,11 +1185,6 @@ class Courtyard extends Phaser.Scene {
               const key = sprite.anims.currentAnim?.key ?? "";
               if (!sprite.anims.isPlaying || key.endsWith("-idle"))
                 this.idle(actor!, entity.classId);
-            } else if (entity.archetypeId in actorRecipes.enemies) {
-              this.idle(
-                actor!,
-                entity.archetypeId as keyof typeof actorRecipes.enemies,
-              );
             }
           },
           ease: "Sine.easeOut",
@@ -993,6 +1192,23 @@ class Courtyard extends Phaser.Scene {
       }
       if (player && this.preferences.reducedMotion)
         this.idle(actor, entity.classId);
+      const atlasId = player ? entity.classId : entity.archetypeId;
+      if (hasPoseAtlas(atlasId)) {
+        const sprite = actor.getByName(
+          "sprite",
+        ) as Phaser.GameObjects.Sprite | null;
+        // Al cambiar la preferencia, conservar la dirección y dejar que
+        // cualquier acción pendiente complete sus callbacks de impacto.
+        if (
+          sprite?.texture.key.startsWith(atlasId + "-idle") &&
+          sprite.anims.isPlaying === this.preferences.reducedMotion
+        )
+          this.idle(
+            actor,
+            atlasId,
+            sprite.texture.key.slice(atlasId.length + 1),
+          );
+      }
       if (!(previous && (previous.x !== entity.x || previous.y !== entity.y))) {
         const opponents = player ? state.enemies : state.players;
         const nearest = opponents
@@ -1006,20 +1222,23 @@ class Courtyard extends Phaser.Scene {
                 Math.abs(b.x - entity.x) +
                 Math.abs(b.y - entity.y)),
           )[0];
-        if (nearest) this.face(actor, entity.x, nearest.x);
+        if (nearest && (player || entity.archetypeId !== archerId || !previous))
+          this.face(actor, entity.x, nearest.x);
       }
-      actor.setAlpha(
-        (this.pendingImpacts.has(entity.id)
-          ? (this.displayedHp.get(entity.id) ?? entity.hp)
-          : entity.hp) <= 0
-          ? 0.25
-          : 1,
-      );
       this.setActorDepth(actor);
-      const shownHp = this.pendingImpacts.has(entity.id)
-        ? (this.displayedHp.get(entity.id) ?? entity.hp)
-        : entity.hp;
       const previousHp = this.displayedHp.get(entity.id);
+      const periodic = periodicDamage.get(entity.id) ?? 0;
+      if (periodic && !this.preferences.reducedMotion)
+        showPeriodicDamage(this, actor, periodic, 101 + state.map.height);
+      // Poison may resolve just before an enemy attacks the same player.
+      const pending = this.pendingImpacts.has(entity.id);
+      if (player && (!pending || this.preferences.reducedMotion))
+        updatePassiveAura(this, actor, entity, this.preferences.reducedMotion);
+      const shownHp =
+        pending && previousHp !== undefined
+          ? Math.max(0, previousHp - periodic)
+          : entity.hp;
+      actor.setAlpha(shownHp <= 0 ? 0.25 : 1);
       const maxHp = player ? entity.stats.maxHp : entity.maxHp;
       const previousMaxHp = this.displayedMaxHp.get(entity.id);
       this.displayedHp.set(entity.id, shownHp);
@@ -1034,12 +1253,16 @@ class Courtyard extends Phaser.Scene {
         highlights.lineStyle(2, 0xe88c7d, 0.95).strokeCircle(x, y, 29);
       }
     }
+    // Keep expired effects independent of the slower health bar animation.
+    this.syncMarkers(true);
     if (active) this.moveCamera(active.x, active.y, cameraDuration || 350);
     const stagedHp = new Map<string, number>();
     let attackDelay = movementDurations.size ? movementStepMs : 0;
-    for (const event of state.events) {
+    for (const [index, event] of state.events.entries()) {
       if (this.seen.has(event.id)) continue;
       this.seen.add(event.id);
+      if (event.kind === "STATUS_DAMAGE" || event.kind === "STATUS_APPLIED")
+        continue;
       if (
         this.initialized &&
         ["DICE", "ATTACK_D20", "ATTACK_MISS_ROLL", "ATTACK_D6"].includes(
@@ -1050,11 +1273,30 @@ class Courtyard extends Phaser.Scene {
           event.kind === "DICE"
             ? diceTimings.d6
             : event.kind === "ATTACK_D6"
-              ? diceTimings.d6 + 1250
-              : diceTimings.d20 + 1250;
+              ? diceTimings.d6 + combatPresentation.rollResultMs
+              : diceTimings.d20 + combatPresentation.rollResultMs;
         if (!this.preferences.reducedMotion) {
           const done = this.beginVisual();
-          this.time.delayedCall(rollDuration, done);
+          const dodgeDelay = rollDodgeDelay(event, rollDuration);
+          if (dodgeDelay === undefined)
+            this.time.delayedCall(rollDuration, done);
+          else
+            this.time.delayedCall(dodgeDelay, () => {
+              const source = event.actorId && this.actors.get(event.actorId);
+              const target = event.targetId && this.actors.get(event.targetId);
+              if (!source || !target || epoch !== this.presentationEpoch)
+                return done();
+              playDodge(
+                this,
+                source,
+                target,
+                impactLabel(event),
+                100 + state.map.height,
+                rollDuration - dodgeDelay,
+                () => this.preferences.reducedMotion,
+                done,
+              );
+            });
         }
         if (event.kind === "ATTACK_D6") attackDelay += rollDuration;
         continue;
@@ -1081,64 +1323,229 @@ class Courtyard extends Phaser.Scene {
         }
         continue;
       }
-      if (!this.initialized || !event.actorId || !event.targetId) continue;
-      const actor = this.actors.get(event.actorId),
-        target = this.actors.get(event.targetId);
+      if (!this.initialized || !event.actorId) continue;
+      const actor = this.actors.get(event.actorId);
       const player = state.players.find((p) => p.id === event.actorId);
-      const entity = [...state.players, ...state.enemies].find(
-        (item) => item.id === event.targetId,
-      );
-      if (!actor || !target || !entity) continue;
-      const beforeHp =
-        stagedHp.get(entity.id) ?? this.displayedHp.get(entity.id) ?? entity.hp;
-      const afterHp = Math.max(0, beforeHp - (event.amount ?? 0));
-      stagedHp.set(entity.id, afterHp);
-      const from = [...state.players, ...state.enemies].find(
-        (item) => item.id === event.actorId,
-      );
-      if (from) this.face(actor, from.x, entity.x);
-      const enemyArtId = state.enemies.find(
+      if (!actor) continue;
+      const ward =
+        event.kind === "CONSECRATED_IMPACT" && player?.classId === "paladin";
+      if (!ward && !isBoardAttack(event)) continue;
+      const hits = ward
+        ? []
+        : castTargets(state.events, index).flatMap((hit) => {
+            if (hit !== event && this.seen.has(hit.id)) return [];
+            this.seen.add(hit.id);
+            return [hit, ...(byAttack.get(hit.id)?.extra ?? [])];
+          });
+      const attacker = state.enemies.find(
         (enemy) => enemy.id === event.actorId,
-      )?.archetypeId;
+      );
+      const from = player ?? attacker;
+      const enemyArtId = attacker?.archetypeId;
+      const impacts = hits.flatMap((hit) => {
+        const target = hit.targetId && this.actors.get(hit.targetId);
+        const entity =
+          state.players.find((item) => item.id === hit.targetId) ??
+          state.enemies.find((item) => item.id === hit.targetId);
+        if (!target || !entity) return [];
+        const beforeHp =
+          stagedHp.get(entity.id) ??
+          this.displayedHp.get(entity.id) ??
+          entity.hp;
+        // The same phase can grant max HP and heal a hero on level-up.
+        const afterHp =
+          lastImpact.get(entity.id) === hit.id
+            ? entity.hp
+            : Math.max(0, beforeHp - (hit.amount ?? 0));
+        stagedHp.set(entity.id, afterHp);
+        return [{ hit, target, entity, afterHp }];
+      });
+      const entity = ward ? player : impacts[0]?.entity;
+      if (!entity) continue;
+      const ability = ward ? "special" : (event.ability ?? "basic");
       const classId =
         player?.classId ??
-        (enemyArtId && enemyArtId in actorRecipes.enemies
-          ? (enemyArtId as keyof typeof actorRecipes.enemies)
-          : null);
+        (enemyArtId && hasPoseAtlas(enemyArtId) ? enemyArtId : null);
+      const timing = impactTiming(event.kind);
+      const duration =
+        event.kind === "COUNTER"
+          ? timing.flight
+          : classId && classId in actorRecipes.enemies
+            ? animationTimings[classId as keyof typeof actorRecipes.enemies]
+                .basic
+            : player
+              ? animationTimings[player.classId][ability]
+              : 1100;
       const startAttack = () => {
-        const show = () =>
-          this.showImpact(event, target, entity, afterHp, from);
+        if (!actor.active || epoch !== this.presentationEpoch) return;
+        if (from) this.face(actor, from.x, entity.x);
+        const flight =
+          enemyArtId && from
+            ? flightPlan(enemyArtId, from, entity, duration)
+            : undefined;
+        const action =
+          classId === goblinId && from
+            ? goblinAction(from, entity)
+            : (flight?.action ?? ability);
+        const revealFissure = () => {
+          if (this.pendingFissure !== event.id) return;
+          this.pendingFissure = undefined;
+          this.ground?.set(this.snapshot.fissure);
+        };
+        const show = () => {
+          if (epoch !== this.presentationEpoch) return;
+          revealFissure();
+          if (!this.heroCasts) this.syncMarkers();
+          for (const impact of impacts) {
+            const cue = byAttack.get(impact.hit.id)?.cue;
+            const source = cue?.actorId && this.actors.get(cue.actorId);
+            if (cue && source)
+              showPassiveImpact(
+                this,
+                cue,
+                source,
+                impact.target,
+                103 + state.map.height,
+                () => this.preferences.reducedMotion,
+              );
+            this.showImpact(
+              impact.hit,
+              impact.target,
+              impact.entity,
+              impact.afterHp,
+              from,
+            );
+          }
+        };
+        if (event.kind === "COUNTER") {
+          if (!player || this.preferences.reducedMotion) return show();
+          const done = this.beginVisual();
+          playCounter(
+            this,
+            player.classId,
+            actor,
+            impacts[0].target,
+            102 + state.map.height,
+            duration,
+            () => this.preferences.reducedMotion,
+            () => {
+              show();
+              done();
+            },
+          );
+          return;
+        }
         const sprite = actor.getByName(
           "sprite",
         ) as Phaser.GameObjects.Sprite | null;
         if (
           classId &&
+          isHero(classId) &&
           sprite &&
-          !this.preferences.reducedMotion &&
-          this.anims.exists(classId + "-" + (event.ability ?? "basic"))
+          from &&
+          !this.preferences.reducedMotion
         ) {
           const done = this.beginVisual();
+          this.heroCasts++;
+          this.syncMarkers();
+          playHeroAttack(
+            this,
+            heroArt[classId],
+            sprite,
+            action,
+            tileCenter(from),
+            tileCenter(entity),
+            102 + state.map.height,
+            duration,
+            Boolean(event.path?.length) ||
+              hits.some((hit) => isDamagingImpact(hit)),
+            () => this.preferences.reducedMotion,
+            show,
+            () => {
+              if (actor.active) this.idle(actor, classId);
+              this.heroCasts--;
+              this.syncMarkers();
+              done();
+            },
+            event.path?.map(tileCenter),
+            revealFissure,
+          );
+          return;
+        }
+        if (
+          classId &&
+          hasDesign(classId) &&
+          sprite &&
+          from &&
+          !this.preferences.reducedMotion
+        ) {
+          playEnemyAttack(
+            this,
+            sprite,
+            classId,
+            tileCenter(from),
+            tileCenter(entity),
+            102 + state.map.height,
+            duration,
+            isDamagingImpact(event),
+            () => this.preferences.reducedMotion,
+            show,
+            this.beginVisual(),
+          );
+          return;
+        }
+        if (
+          classId &&
+          sprite &&
+          !this.preferences.reducedMotion &&
+          this.anims.exists(classId + "-" + action)
+        ) {
+          const done = this.beginVisual();
+          const finishSlash =
+            classId === goblinId && from
+              ? launchGoblinSlash(
+                  this,
+                  tileCenter(from),
+                  tileCenter(entity),
+                  102 + state.map.height,
+                  isDamagingImpact(event),
+                  () => this.preferences.reducedMotion,
+                )
+              : undefined;
+          const land =
+            flight && from
+              ? launchProjectile(
+                  this,
+                  flight,
+                  tileCenter(from),
+                  tileCenter(entity),
+                  102 + state.map.height,
+                  actor.depth,
+                  () => this.preferences.reducedMotion,
+                )
+              : undefined;
           sprite.once("animationcomplete", () => {
+            finishSlash?.();
+            land?.(isDamagingImpact(event, this.preferences.reducedMotion));
             show();
-            this.idle(actor, classId);
+            this.idle(actor, classId, action);
             done();
           });
-          this.animate(actor, classId, event.ability ?? "basic");
+          this.animate(actor, classId, action);
         } else if (!this.preferences.reducedMotion) {
           const done = this.beginVisual();
-          this.time.delayedCall(1100, () => {
+          this.time.delayedCall(duration, () => {
             show();
             done();
           });
-        } else show();
+        } else {
+          if (classId && hasPoseAtlas(classId))
+            this.idle(actor, classId, action);
+          show();
+        }
       };
       const delay = attackDelay;
-      attackDelay +=
-        (classId && classId in actorRecipes.enemies
-          ? animationTimings[classId as keyof typeof actorRecipes.enemies].basic
-          : player
-            ? animationTimings[player.classId][event.ability ?? "basic"]
-            : 1100) + combatPresentation.totalMs;
+      attackDelay += duration + timing.display;
       if (delay && !this.preferences.reducedMotion) {
         const done = this.beginVisual();
         this.time.delayedCall(delay, () => {

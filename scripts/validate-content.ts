@@ -25,6 +25,37 @@ for (const [id, item] of Object.entries(prototype.items)) {
     );
 }
 for (const classId of Object.keys(classes) as (keyof typeof classes)[]) {
+  const rewards = prototype.levelGear[classId].map((id) => prototype.items[id]);
+  assert.deepEqual(
+    rewards.map((item) => item.slot),
+    ["helmet", "boots", "chest", "weapon", "weapon"],
+  );
+  assert.deepEqual(
+    rewards.map((item) => item.gear?.rarity),
+    ["rare", "rare", "epic", "epic", "legendary"],
+  );
+  for (const item of rewards) assert.deepEqual(item.allowedClasses, [classId]);
+  const pieces = Object.values(prototype.items).filter(
+    (item) => item.gear && item.allowedClasses.includes(classId),
+  );
+  assert.equal(pieces.length, 6);
+  for (const item of pieces) {
+    assert.equal(item.gear?.set.id, classId);
+    assert.deepEqual(item.gear?.set, rewards[0].gear?.set);
+  }
+  const weapons = pieces.filter((item) => item.slot === "weapon");
+  assert.deepEqual(weapons.map((item) => item.gear?.rarity).sort(), [
+    "epic",
+    "legendary",
+    "rare",
+  ]);
+  for (const weapon of weapons) {
+    assert(classId === "mage" ? weapon.magicDamage : weapon.physicalDamage);
+    assert.equal(
+      classId === "mage" ? weapon.physicalDamage : weapon.magicDamage,
+      undefined,
+    );
+  }
   assert.equal(prototype.starterItems[classId].length, 4);
   for (const id of prototype.starterItems[classId])
     assert(

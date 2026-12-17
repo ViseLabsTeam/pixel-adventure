@@ -4016,6 +4016,16 @@ footer {
   font-size: 8px;
   margin-top: 2px;
 }
+.party-vitals {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  white-space: nowrap;
+  gap: 3px;
+}
+.table-hud .party-bar .party-level {
+  color: #fadc81;
+}
 .table-hud .party-bar .resource-bar.compact {
   margin-top: 3px;
 }

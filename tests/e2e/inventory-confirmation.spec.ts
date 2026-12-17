@@ -56,7 +56,8 @@ test("confirma o cancela equipar, desequipar, usar y descartar", async ({
   const [one, two] = phones;
   await one.getByRole("tab", { name: /Inventario/ }).click();
   const boots = one.locator(".bag-slot").filter({ hasText: "Botas de viaje" });
-  const revision = await host.locator(".table-save > span").innerText();
+  const autosave = host.getByText(/^Autoguardado · revisión \d+$/);
+  const revision = await autosave.innerText();
   await boots.click();
   const dialog = one.getByRole("dialog");
   await expect(
@@ -66,7 +67,7 @@ test("confirma o cancela equipar, desequipar, usar y descartar", async ({
     "Sin equipar",
   );
   await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
-  await expect(host.locator(".table-save > span")).toHaveText(revision);
+  await expect(autosave).toHaveText(revision);
   await boots.click();
   await dialog
     .getByRole("button", { name: "Confirmar equipar", exact: true })

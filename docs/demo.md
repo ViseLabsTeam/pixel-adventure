@@ -6,10 +6,15 @@ Revisión: 22 de octubre de 2026. Versión de aplicación 0.1.0, reglas de demo 
 
 ### Habilidades del paladín
 
-Impacto consagrado consume 100 de Fe y la acción, sin daño ni tiradas: aumenta defensa física y resistencia mágica de los compañeros vivos un 15% y las del paladín un 45%. El porcentaje se aplica a base más equipo, redondeando el incremento hacia arriba. No se acumula. La duración provisional es hasta el inicio del próximo turno del paladín; si cae, vence al comenzar la siguiente ronda. El efecto se conserva al guardar.
+**Impacto consagrado** consume 100 de Fe y la acción. No causa daño ni requiere tiradas. Aumenta un **75 %** la armadura (defensa física) y la resistencia mágica del paladín. Los aliados vivos que estén a una casilla de distancia Manhattan al lanzar la habilidad reciben un **25 %** adicional en ambos atributos. Cuentan las casillas de arriba, abajo, izquierda y derecha. Las diagonales quedan fuera. Moverse después del lanzamiento no cambia quién recibe la mejora.
 
-Juicio del guardián consume 300 de Fe y la acción. Afecta a los enemigos de las ocho casillas vecinas, incluidas diagonales, sin dañar aliados ni elegir objetivo. Comparte un D20 y un D6 de daño entre los objetivos fijados al lanzar; cada enemigo aplica su defensa. Este ataque de área no realiza comprobación de impacto. El multiplicador de ulti sigue siendo 2,5. Ambas habilidades sustituyen para el paladín el comportamiento genérico de daño aumentado descrito más abajo.
+El porcentaje se aplica a la suma de la base y el equipo de cada personaje. El incremento de cada atributo se redondea hacia arriba. La mejora no se acumula y se conserva al guardar. Su duración provisional termina al inicio del próximo turno del paladín. Si el paladín cae, vence al comenzar la siguiente ronda.
 
+Al recuperar una partida anterior, una mejora que ya estaba activa conserva sus destinatarios y porcentajes originales hasta que venza. Los próximos lanzamientos usan los valores actuales.
+
+**Juicio del guardián** consume 300 de Fe y la acción. Afecta a los enemigos de las ocho casillas vecinas, incluidas las diagonales, sin dañar aliados ni elegir objetivo. Los objetivos se fijan al lanzar y comparten un D20 y un D6 de daño. Cada enemigo aplica su defensa. Este ataque de área no realiza comprobación de impacto. El multiplicador de ulti sigue siendo 2,5. El tablero reproduce una sola animación y muestra los resultados de todos los objetivos al terminar.
+
+Estas dos habilidades sustituyen para el paladín el comportamiento genérico de daño aumentado descrito más abajo.
 
 Inicio → crear mesa o unirse → lobby → encuentro → resultado. De dos a cuatro jugadores, con paladín, guerrero, mago o arquera; cada clase se elige una sola vez. Al seleccionarla, el servidor la reserva durante 30 segundos y el formulario renueva la reserva cada 10 segundos. El resto la ve bloqueada al actualizar disponibilidad; las solicitudes simultáneas se serializan y el servidor rechaza la clase ya reservada u ocupada. La reserva se consume al unirse, se libera al volver o cambiar el código y vence si se abandona la página. Las partidas anteriores con clases repetidas siguen pudiendo recuperarse. La pantalla compartida tiene rol de coordinador y no ocupa slot; cada teléfono recibe su propio personaje.
 
@@ -17,7 +22,7 @@ Al crear una mesa se elige `LOCAL` u `ONLINE`. `LOCAL` es el valor predeterminad
 
 El control móvil tiene dos vistas que caben en la pantalla sin desplazamiento: **Personaje** reúne retrato, salud, estadísticas, dados disponibles según turno, flechas, ataque básico, especial y ulti; **Inventario** reúne cuatro espacios de bolsa y las cuatro ranuras de equipo. Los cofres y zonas adyacentes muestran una acción contextual en Personaje, sin el bloque «A tu alrededor». Solo el tablero compartido muestra posiciones y desplazamientos. Los efectos de ataques son temporales y aprobados para la demo.
 
-La composición móvil sigue `ui celular.jpeg` (referencia externa al repositorio): ficha y recurso arriba; Movimiento y Tu acción comparten una fila debajo. Las cuatro casillas de pociones ocupan un contenedor horizontal bajo esos paneles. La bolsa 2 × 2 y el equipo aparecen junto al personaje en la otra pestaña. Se retiró el botón de terminar movimiento de la vista; atacar, interactuar, usar un objeto o finalizar turno cierran el movimiento según la acción. La ficha muestra ocho atributos puntuados —precisión, esquive, agilidad, defensa física, resistencia mágica, alcance y potencias física/mágica— con símbolos en dos columnas. La barra de vida muestra HP actuales y máximos. Los atributos base se representan en escala 0–10; el equipo se suma después del límite y puede superar 10. Las potencias y crecimientos por clase son fixtures de demo; el sistema de experiencia aún no aplica nuevos niveles durante la partida. Paladín y guerrero muestran en la ficha derivados animados de reposo; mago y arquera usan el retrato estático disponible.
+La composición móvil sigue `ui celular.jpeg` (referencia externa al repositorio). La ficha y el recurso aparecen arriba. Movimiento y Tu acción comparten una fila debajo. Las cuatro casillas de pociones ocupan un contenedor horizontal bajo esos paneles. La bolsa 2 × 2 y el equipo aparecen junto al personaje en la otra pestaña. Atacar, interactuar, usar un objeto o finalizar turno cierran el movimiento según la acción. La ficha muestra ocho atributos puntuados con símbolos en dos columnas. Son precisión, esquive, agilidad, defensa física, resistencia mágica, alcance y potencias física y mágica. La barra de vida muestra los puntos actuales y máximos. Los atributos base se representan en escala 0–10. El equipo se suma después del límite y puede superar 10. Las potencias y el crecimiento por clase son provisionales.
 
 La lista de ataque del control muestra únicamente enemigos vivos a seis casillas o menos, contando pasos horizontales y verticales desde el personaje. Se ordenan por cercanía y se recalcula al moverse o cuando cambia su vida. Si no hay ninguno, el control indica que no percibe enemigos cercanos. Esta lista no altera el alcance de las armas ni las comprobaciones de trayectoria que decide el servidor.
 
@@ -33,7 +38,85 @@ Los guardados incorporan `itemClassRulesVersion: 1`. Al iniciar el servidor, la 
 
 Los guardados actuales incorporan `potionSlotsVersion: 1` y cuatro casillas `potions` por personaje. Al iniciar, una migración transaccional guarda el snapshot anterior como `potion-slots-v1` y mueve las pociones que estaban en la bolsa a las casillas nuevas, conservando ID, propietario, revisión y recibos. El cupo de pociones y el de equipo se validan por separado. Los futuros tipos de poción usarán estas casillas; sus efectos y valores todavía no están definidos.
 
-El paladín equipa un escudo de prueba en la ranura `weapon` y el catálogo ya no le ofrece espada. El escudo conserva el bono físico temporal de +2 usado por el ataque con escudo. Los guardados anteriores incorporan `paladinShieldVersion: 1`: la migración `paladin-shield-v1` convierte la antigua definición `rusty-sword` del paladín en `paladin-shield`, con respaldo y sin cambiar el ID de instancia, las referencias, la revisión ni los recibos.
+El paladín equipa escudos en la ranura `weapon`. El escudo inicial común aporta +2 de daño físico. Los guardados anteriores incorporan `paladinShieldVersion: 1`. La migración `paladin-shield-v1` convierte la antigua definición `rusty-sword` del paladín en `paladin-shield`, con respaldo y sin cambiar el ID de instancia, las referencias, la revisión ni los recibos.
+
+### Recompensas de equipo
+
+En el celular, abrí **Inventario → Recompensa** y revisá la pieza de tu clase. Tocá **Reclamar nivel** durante tu turno, con el personaje vivo y sin un D6 de daño pendiente. La pieza va al primer espacio libre de la bolsa. Podés reclamarla incluso si ya gastaste tu acción. Equiparla sigue costando una acción.
+
+| Nivel | Pieza garantizada | Rareza | Atributo extra |
+| --- | --- | --- | --- |
+| 2 | Casco | Rara | +1 de precisión |
+| 3 | Botas | Rara | +1 de agilidad |
+| 4 | Pechera | Épica | +1 de esquive |
+| 5 | Arma | Épica | +1 de precisión |
+| 6 | Arma | Legendaria | +2 de precisión |
+
+Si tenés varias entregas pendientes, reclamá primero la de menor nivel. Si la bolsa está llena, la recompensa espera. Para liberar un espacio podés equipar una pieza en una ranura vacía. Al reemplazar una pieza equipada, la anterior vuelve a la bolsa y ocupa el mismo espacio.
+
+El mando envía `CLAIM_GEAR` con `level`. El servidor determina la pieza según la clase y el nivel que corresponde reclamar. El personaje conserva en `claimedGearLevel` el último nivel entregado. Un guardado sin ese dato equivale al nivel 1 para los reclamos. Descartar una recompensa no vuelve a habilitarla.
+
+### Conjuntos de clase
+
+Tocá una pieza en **Inventario** para consultar su rareza, el atributo extra y las bonificaciones del conjunto. Las piezas comunes iniciales no pertenecen a un conjunto. Para comprobar el primer bono, equipá el casco y las botas de nivel. Con cuatro piezas equipadas conservás el primer bono y sumás el segundo.
+
+| Clase | Conjunto | Desde 2 piezas | Extra con 4 piezas |
+| --- | --- | --- | --- |
+| Paladín | Alba eterna | +2 de resistencia mágica | +3 de defensa física |
+| Guerrero | Forja carmesí | +1 de defensa física | +3 de daño físico |
+| Mago | Círculo astral | +1 de resistencia mágica | +3 de daño mágico |
+| Arquera | Senda del tejo | +1 de esquive | +3 de daño físico |
+
+Las armas del [catálogo de conjuntos](../packages/content/src/gear.ts) aportan +3 de daño si son raras, +4 si son épicas y +5 si son legendarias. El mago suma daño mágico y las demás clases, físico. Estos puntos y los de conjunto se aplican a los ataques y contraataques [antes de descontar la defensa y aplicar Marca](../rpg-cooperativo-reglas-v01.md#críticos-esquivas-y-contraataques-de-la-demo).
+
+### Nivel y talentos
+
+En el celular, abrí **Personaje → Nivel**. La experiencia (XP) se comparte con todo el grupo, incluidos los caídos. Consultá las [recompensas y los umbrales de nivel](../rpg-cooperativo-reglas-v01.md#experiencia-y-talentos-provisionales-de-la-demo). Para probarlo en una campaña nueva, activá dos pilares. Cada uno da 25 XP y al llegar a 50 cada personaje sube al nivel 2 y recibe su primer punto.
+
+Tocá un talento para consultar su efecto y sus requisitos. Con tu personaje vivo y durante tu turno, elegí el primero de una rama y pulsá **Confirmar · 1 punto**. Si tenés pendiente el D6 de daño, resolvelo antes. Aprender un talento gasta un punto y deja disponible la acción si todavía la tenías. La elección se conserva toda la campaña. Al recargar, comprobá que el talento siga aprendido y que el punto se haya gastado una sola vez.
+
+Cada clase tiene dos ramas. La tabla muestra qué ofrece el último talento de cada una. El [catálogo de talentos](../packages/content/src/progression.ts) detalla los pasos intermedios.
+
+| Clase | Rama | Último talento | Efecto |
+| --- | --- | --- | --- |
+| Paladín | Bastión | Consuelo | Impacto consagrado cura hasta 6 de vida a cada personaje protegido. |
+| Paladín | Justicia | Veredicto | Juicio del guardián suma 5 de daño a cada blanco. |
+| Guerrero | Acero | Partemallas | Corte furioso suma 6 de daño. |
+| Guerrero | Fragua | Magma | El daño al entrar en la fisura sube de 3 a 6. |
+| Mago | Elementos | Catalizador | Provocar una reacción suma 4 de daño directo. |
+| Mago | Tormenta | Alta tensión | Los tres saltos de Sobrecarga arcana suman 2, 4 y 6 de daño, respectivamente. |
+| Arquera | Cacería | Perforación | Flecha del firmamento suma 5 de daño a los blancos secundarios. |
+| Arquera | Acecho | Tiro instintivo | El contraataque suma 5 de daño. |
+
+El servidor valida la intención `LEARN_TALENT` y obtiene el personaje de la sesión. El mando solo elige el `talentId`. El guardado conserva la XP y los identificadores de los talentos aprendidos en `progress`. El [motor de progresión](../packages/core/src/progression.ts) calcula el nivel y los puntos disponibles a partir de esos datos.
+
+Las campañas anteriores sin datos de progresión parten de 0 XP y conservan sus valores guardados. El crecimiento sigue [`statsAtLevel`](../packages/content/src/prototype.ts). Al subir de nivel, un personaje vivo recupera tantos puntos de vida como aumenta su máximo. Un personaje caído también progresa y permanece con 0 de vida.
+
+### Estados de combate
+
+En el celular, abrí **Personaje** y tocá **Estados**. Ahí podés consultar los efectos de tu clase y los estados activos de tu personaje y de los enemigos visibles. Los iconos del tablero y de la ficha indican cuántas fases enemigas quedan, salvo el veneno, que cuenta turnos propios. El escudo de Impacto consagrado muestra el porcentaje de mejora.
+
+Los [estados provisionales](../rpg-cooperativo-reglas-v01.md#estados-provisionales-de-la-demo) y sus contadores se guardan con la partida. Para comprobarlo, aplicá Marca con la especial de la arquera y terminá la ronda. Si el blanco sigue vivo, el contador baja de 2 a 1 y conserva ese valor al recargar. Contra el Eco errante, la resistencia mágica reduce el daño de sus ataques.
+
+### Resultados de combate
+
+En **Personaje → Estados** podés consultar las [reglas provisionales de críticos, esquivas y contraataques](../rpg-cooperativo-reglas-v01.md#críticos-esquivas-y-contraataques-de-la-demo). La mesa y el mando distinguen el crítico del D6, la esquiva y el fallo común. Si el enemigo esquiva tu ataque, termina la acción sin pedir el D6.
+
+Por ejemplo, con 65 % de acierto y evasión 4, el margen de esquiva es de 12 puntos. Un D100 de 66 a 77 indica esquiva y desde 78 indica fallo. **Un 100 siempre es un fallo simple**, incluso si el margen de esquiva llegara a cubrirlo.
+
+Si tu héroe esquiva a un enemigo a alcance básico y con línea libre, puede contraatacar automáticamente una vez por fase enemiga. La crónica y el pie del mando muestran la respuesta sin pedir una tirada ni consumir recurso.
+
+### Habilidades dirigidas
+
+En **Personaje**, elegí un enemigo y tocá la ulti del guerrero, el mago o la arquera. Aunque el ataque básico indique «Lejos», la ulti puede llegar. El porcentaje junto a cada blanco se actualiza para la habilidad elegida. Tocá el contador de enemigos en **Tu acción** para ver a quiénes alcanzaría antes de tirar el D20. El detalle solo identifica a los enemigos que percibís.
+
+El mando consulta `GameView.targets[id].ultimate` del [protocolo](../packages/protocol/src/index.ts) para conocer la validez, el porcentaje, las casillas y los objetivos previstos. El servidor valida el ataque y resuelve el resultado. Las especiales cuestan 100 y las ultis 300. Consultá **Estados** para revisar los [efectos y duraciones de prueba](../rpg-cooperativo-reglas-v01.md#estados-provisionales-de-la-demo). Las [habilidades del paladín](#habilidades-del-paladín) siguen sin requerir un objetivo.
+
+### Pasivas de clase
+
+En **Personaje**, tocá **Pasiva** junto a **Estados**. El panel muestra cómo se activa la habilidad y su valor actual. El paladín ve a quién protege y si ya usó la bonificación de Fe, el guerrero ve su daño adicional, la arquera puede comprobar si mantiene el enfoque y el mago ve las reacciones posibles contra enemigos visibles. Las pasivas se desactivan al caer.
+
+Los valores siguen las [reglas provisionales](../rpg-cooperativo-reglas-v01.md#pasivas-provisionales-de-la-demo). El servidor los calcula con el [motor de pasivas](../packages/core/src/passives.ts) y los comunica mediante [`PlayerView.passive`](../packages/protocol/src/index.ts).
 
 ## Fixtures del encuentro
 
@@ -67,10 +150,10 @@ El editor registra también cuatro apariciones, cofres con objeto de botín e in
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Distancia          | Manhattan.                                                                                                                           |
 | Trayectoria        | Muestreo de la línea entre centros; bloqueada por los muros lógicos. No hay cobertura parcial ni visión orientada.                   |
-| Redondeo y defensa | Piso tras multiplicar, luego defensa plana, mínimo cero.                                                                             |
+| Redondeo y defensa | Redondeo hacia abajo tras multiplicar, suma de bonos fijos, descuento de la defensa y mínimo cero. Después se aplica Marca. |
 | Omisiones          | Se permite terminar movimiento o turno sin gastar todo.                                                                              |
-| Acciones           | Atacar, equipar, desequipar, consumir e interactuar cierran movimiento y gastan la acción. Fallar un ataque también la consume.      |
-| Cofres             | Apertura manual adyacente por una acción: arma de la clase de quien abre, poción o serpiente, cada resultado con probabilidad 1/3. Los pendientes se abren al limpiar con botín bueno.         |
+| Acciones           | Atacar, equipar, desequipar, consumir, descartar e interactuar gastan la acción y cierran el movimiento. Fallar un ataque también consume la acción. Reclamar equipo de nivel y aprender talentos la conservan. |
+| Cofres             | Abrir un cofre cercano gasta una acción. El arma de clase, la poción y la serpiente tienen un tercio de probabilidad cada una. Al limpiar se abren los cofres pendientes con botín bueno. |
 | Salida             | Finaliza la demo al limpiar el patio. No representa cruce individual ni cambio de stage.                                             |
 | Enemigos           | La fase enemiga completa se confirma atómicamente con el fin del último turno. No existe un estado intermedio de enemigo persistido. |
 | Turno cronometrado | Cada jugador dispone de 20 segundos útiles. Las animaciones pausan la cuenta; su vencimiento avanza el turno en orden.             |
@@ -82,7 +165,7 @@ El helper de daño contempla el multiplicador de sigilo sin d6 adicional y tiene
 ## Contratos ejecutables
 
 - [protocol](../packages/protocol/src/index.ts): comandos validados con Zod. Sobre `commandId + expectedRevision + action`. No acepta actor, daño, tirada ni posición elegidos por el cliente.
-- Comandos: START, ROLL_MOVEMENT, MOVE_STEP, FINISH_MOVEMENT, ATTACK, INTERACT, EQUIP, UNEQUIP, USE_ITEM y END_TURN.
+- El protocolo acepta `START`, `ROLL_MOVEMENT`, `MOVE_STEP`, `FINISH_MOVEMENT`, `ATTACK`, `CAST_PALADIN`, `ROLL_ATTACK_D6`, `INTERACT`, `EQUIP`, `UNEQUIP`, `USE_ITEM`, `DISCARD_ITEM`, `LEARN_TALENT`, `CLAIM_GEAR` y `END_TURN`.
 - Los eventos confirmados `EQUIP`, `UNEQUIP` y `HEAL` incluyen `actorId` para ubicar la presentación en la mesa. `HEAL` conserva su tipo y distingue `source: "POTION" | "FOUNTAIN"`; ambos orígenes comparten el sonido de curación, pero sólo la poción produce el efecto verde. El origen es opcional para leer eventos de guardados anteriores de formato 2. No se publica el ID privado del objeto consumido.
 - HTTP: POST `/api/campaigns`, `/api/join`, `/api/recover`, `/api/connect`, `/api/reclaim` y `/api/claim`. La creación acepta `{ "mode": "LOCAL" | "ONLINE" }`; si falta, usa `LOCAL`. Las rutas de coordinación requieren token Bearer; los códigos privados van en el cuerpo, nunca en la URL.
 - Salud: `/health/live` y `/health/ready`. El segundo consulta PostgreSQL.
@@ -132,7 +215,9 @@ La grilla se alinea con piedras de 16 px mediante el mapa ampliado; cuerpos de 1
 
 La fase de proximidad se recalcula al resolver cada comando: **Exploración** cuando ningún enemigo vivo está a siete casillas Manhattan o menos de ningún jugador vivo; **Combate** en caso contrario. Exploración conserva turnos y una acción, pero da seis pasos sin D6. Política temporal de transición: al alejarse, el saldo es seis menos los pasos ya gastados; al acercarse a combate se limita a cuatro menos los pasos gastados, con mínimo cero. No se permite tirar movimiento después de haber recibido el cupo de exploración en ese turno. Cruzar repetidamente el umbral no repone pasos. El siguiente turno de combate vuelve al D6 habitual.
 
-La apertura manual de cofres consume la acción y sortea una sola vez tres resultados equiprobables: arma compatible con la clase de quien abre, poción de vida/recurso o serpiente. Si no hay espacio, el objeto queda junto al cofre conservando su ID; no se vuelve a sortear al recogerlo. La serpiente usa un marcador provisional y nace en la casilla legal libre más cercana al cofre. Si no existe ninguna casilla legal, se rechaza la apertura antes de gastar acción o azar. Los cofres sin resolver conservan el botín bueno configurado para su apertura automática al limpiar.
+La apertura manual de un cofre sortea una sola vez entre arma, poción de vida y recurso o serpiente. Si sale un arma, el servidor tira un D100 para determinar la [rareza](../rpg-cooperativo-reglas-v01.md#conjuntos-y-rarezas-provisionales-de-la-demo). El 65 % de las armas son raras, el 25 % épicas y el 10 % legendarias. Si falta espacio, el objeto queda junto al cofre con el mismo ID. Al volver a acercarte, solo aparece la opción de recogerlo si tu clase es compatible. Recargar y recoger conservan el resultado original.
+
+La serpiente nace en la casilla legal libre más cercana al cofre. Si no existe ninguna casilla legal, se rechaza la apertura antes de gastar acción o azar. Los cofres sin resolver conservan el botín bueno configurado para su apertura automática al limpiar.
 
 El catálogo y el editor incluyen `goblin-archer`, con 14 puntos de vida de prueba frente a 20 del goblin normal, alcance de prueba de tres casillas, reposo, caminata y ataque derivados de sus GIF. El mapa actual coloca 11 arqueros en partidas nuevas; las campañas guardadas conservan sus enemigos y ubicaciones. Los dados habilitados reproducen su GIF y un halo; con Reducir movimiento se conserva la imagen estática y el halo.
 

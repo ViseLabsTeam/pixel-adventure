@@ -2,58 +2,78 @@ import { useEffect, useRef, useState } from "react";
 import { animationGraceMs, combatPresentation } from "@umbral/content";
 import type { GameView } from "@umbral/protocol";
 
+export function impactWindow(kind: string, remaining: number) {
+  const d20 = kind === "ATTACK_D20" || kind === "ATTACK_MISS_ROLL";
+  const reveal = d20
+    ? combatPresentation.rollResultMs
+    : kind === "COUNTER"
+      ? combatPresentation.counterMs - combatPresentation.counterImpactMs
+      : combatPresentation.totalMs;
+  return {
+    result: Math.max(0, remaining - reveal),
+    health: d20 ? null : Math.max(0, remaining - combatPresentation.lingerMs),
+  };
+}
+
 export function useImpactPresentation(game: GameView | null) {
   const presented = useRef<GameView | null>(null);
   const [revealedRevision, setRevealedRevision] = useState(-1);
   const [healthRevision, setHealthRevision] = useState(-1);
+  const prior = presented.current;
+  const lastImpact =
+    game?.animationPending && prior
+      ? game.events
+          .slice()
+          .reverse()
+          .find(
+            (event) =>
+              event.actorId &&
+              event.targetId &&
+              [
+                "ATTACK_D20",
+                "ATTACK_MISS_ROLL",
+                "ATTACK",
+                "ENEMY",
+                "MISS",
+                "COUNTER",
+              ].includes(event.kind) &&
+              !prior.events.some((old) => old.id === event.id),
+          )
+      : undefined;
+
+  const timing =
+    game && lastImpact
+      ? impactWindow(
+          lastImpact.kind,
+          game.animationUntil - game.serverNow - animationGraceMs,
+        )
+      : null;
+  const result = timing?.result,
+    health = timing?.health;
 
   useEffect(() => {
     if (game && !game.animationPending) presented.current = game;
   }, [game]);
 
   useEffect(() => {
-    if (!game?.animationPending) return;
-    const animationEnd = Math.max(
-      0,
-      game.animationUntil -
-        game.serverNow -
-        animationGraceMs -
-        combatPresentation.totalMs,
-    );
+    if (!game || result === undefined) return;
     const resultTimer = window.setTimeout(
       () => setRevealedRevision(game.revision),
-      animationEnd,
+      result,
     );
-    const healthTimer = window.setTimeout(
-      () => setHealthRevision(game.revision),
-      animationEnd + combatPresentation.resultMs,
-    );
+    const healthTimer =
+      health == null
+        ? undefined
+        : window.setTimeout(() => setHealthRevision(game.revision), health);
     return () => {
       window.clearTimeout(resultTimer);
       window.clearTimeout(healthTimer);
     };
-  }, [
-    game?.revision,
-    game?.animationPending,
-    game?.animationUntil,
-    game?.serverNow,
-  ]);
+  }, [game?.revision, result, health]);
 
-  const prior = presented.current;
-  const hasImpact = Boolean(
-    game?.animationPending &&
-      prior &&
-      game.events.some(
-        (event) =>
-          event.actorId &&
-          event.targetId &&
-          ["ATTACK", "ENEMY", "MISS"].includes(event.kind) &&
-          !prior.events.some((old) => old.id === event.id),
-      ),
-  );
   return {
     prior,
-    resultHidden: hasImpact && revealedRevision !== game?.revision,
-    attackInFlight: hasImpact && healthRevision !== game?.revision,
+    resultHidden: result !== undefined && revealedRevision !== game?.revision,
+    attackInFlight: health != null && healthRevision !== game?.revision,
   };
 }

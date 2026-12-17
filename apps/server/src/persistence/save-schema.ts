@@ -1,4 +1,14 @@
 import { z } from "zod";
+import {
+  consecratedPercentSchema,
+  enemyEffectsSchema,
+  playerEffectsSchema,
+  fissureSchema,
+  attackPathSchema,
+  eventSchema,
+  progressSchema,
+  gearSchema,
+} from "@umbral/protocol";
 const integer = z.number().int().nonnegative();
 const coordinate = z.number().int();
 const point = { x: coordinate, y: coordinate };
@@ -28,11 +38,13 @@ export const saveSchema = z.object({
   animationPending: z.boolean().optional(),
   turnRemainingMs: integer.max(20_000).optional(),
   turnDeadlineAt: integer.nullable().optional(),
+  fissure: fissureSchema.optional(),
   pendingAttack: z
     .object({
       actorId: z.string(),
       targetId: z.string(),
-      targetIds: z.array(z.string()).min(1).optional(),
+      targetIds: z.array(z.string()).min(1).max(8).optional(),
+      path: attackPathSchema.optional(),
       ability: z.enum(["basic", "special", "ultimate"]),
       d20: z.number().int().min(1).max(20),
     })
@@ -57,9 +69,13 @@ export const saveSchema = z.object({
         id: z.string(),
         name: z.string(),
         classId: z.enum(["paladin", "warrior", "mage", "archer"]),
+        progress: progressSchema.optional(),
+        claimedGearLevel: integer.min(1).max(6).optional(),
         slot: integer.max(3),
         hp: integer,
         resource: integer.max(300),
+        effects: playerEffectsSchema.optional(),
+        guardRound: integer.positive().optional(),
         stats,
         battleStats: z
           .object({
@@ -70,7 +86,7 @@ export const saveSchema = z.object({
           .optional(),
         consecratedBuff: z
           .object({
-            percent: z.union([z.literal(15), z.literal(45)]),
+            percent: consecratedPercentSchema,
             sourcePlayerId: z.string(),
             appliedRound: integer,
           })
@@ -93,6 +109,7 @@ export const saveSchema = z.object({
     z.object({
       id: z.string(),
       archetypeId: z.string().optional(),
+      effects: enemyEffectsSchema.optional(),
       name: z.string(),
       hp: integer,
       maxHp: integer.positive(),
@@ -140,6 +157,7 @@ export const saveSchema = z.object({
     z.object({
       id: z.string(),
       definitionId: z.string(),
+      gear: gearSchema.optional(),
       ownerId: z.string(),
       name: z.string(),
       slot: slot.nullable(),
@@ -158,18 +176,6 @@ export const saveSchema = z.object({
     height: integer.positive(),
     walls: z.array(z.object(point)),
   }),
-  events: z.array(
-    z.object({
-      id: z.string(),
-      kind: z.string(),
-      text: z.string(),
-      dice: z.array(integer.positive()).optional(),
-      actorId: z.string().optional(),
-      targetId: z.string().optional(),
-      ability: z.enum(["basic", "special", "ultimate"]).optional(),
-      amount: integer.optional(),
-      source: z.enum(["POTION", "FOUNTAIN"]).optional(),
-    }),
-  ),
+  events: z.array(eventSchema),
   fountainUsed: z.array(z.string()),
 });

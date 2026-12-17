@@ -9,10 +9,14 @@ import {
   type Game,
 } from "./index";
 
-function encounter(): Game {
+function encounter(fullParty = false): Game {
   let game = createGame("paladin-abilities", "PAL234", prototype);
   game = addPlayer(game, "paladin", "Ada", "paladin", prototype);
   game = addPlayer(game, "mage", "Bea", "mage", prototype);
+  if (fullParty) {
+    game = addPlayer(game, "archer", "Cira", "archer", prototype);
+    game = addPlayer(game, "warrior", "Dario", "warrior", prototype);
+  }
   game = resolve(game, null, { type: "START" }, prototype, () => 1);
   game.players[0].x = 0;
   game.players[0].y = 0;
@@ -38,6 +42,7 @@ function enemy(id: string, x: number, y: number) {
 describe("habilidades del paladín", () => {
   it("Impacto consagrado aumenta defensa y resistencia sin tiradas ni daño", () => {
     const game = encounter();
+    Object.assign(game.players[1], { x: 0, y: 1 });
     game.enemies = [enemy("witness", 1, 0)];
     const prior = game.players.map((player) => effectiveStats(game, player));
     const next = resolve(
@@ -55,10 +60,10 @@ describe("habilidades del paladín", () => {
       prior.map((stats, index) => ({
         defense:
           stats.defense +
-          Math.ceil(stats.defense * (index === 0 ? 0.45 : 0.15)),
+          Math.ceil(stats.defense * (index === 0 ? 0.75 : 0.25)),
         resistance:
           stats.resistance +
-          Math.ceil(stats.resistance * (index === 0 ? 0.45 : 0.15)),
+          Math.ceil(stats.resistance * (index === 0 ? 0.75 : 0.25)),
       })),
     );
     expect(next.enemies[0].hp).toBe(game.enemies[0].hp);
@@ -71,8 +76,75 @@ describe("habilidades del paladín", () => {
     );
   });
 
+  it.each([
+    [1, 0, true],
+    [-1, 0, true],
+    [0, 1, true],
+    [0, -1, true],
+    [1, 1, false],
+    [-1, -1, false],
+    [0, 2, false],
+    [3, 0, false],
+  ] as const)(
+    "determina el refuerzo al lanzar con el aliado en (%i, %i)",
+    (dx, dy, adjacent) => {
+      const game = encounter();
+      Object.assign(game.players[0], { x: 4, y: 3 });
+      Object.assign(game.players[1], { x: 4 + dx, y: 3 + dy });
+      const next = resolve(
+        game,
+        "paladin",
+        { type: "CAST_PALADIN", ability: "special" },
+        prototype,
+        () => 1,
+      );
+      const [caster, ally] = next.players;
+      expect(caster.consecratedBuff).toEqual({
+        percent: 75,
+        sourcePlayerId: caster.id,
+        appliedRound: game.round,
+      });
+      expect(ally.consecratedBuff?.percent).toBe(adjacent ? 25 : undefined);
+      const beforeMoving = effectiveStats(next, ally);
+      Object.assign(ally, { x: adjacent ? 7 : 5, y: 3 });
+      expect(effectiveStats(next, ally)).toEqual(beforeMoving);
+    },
+  );
+
+  it("excluye a un aliado caído aunque esté al lado del paladín", () => {
+    const game = encounter();
+    Object.assign(game.players[1], { x: 0, y: 1, hp: 0 });
+    const next = resolve(
+      game,
+      "paladin",
+      { type: "CAST_PALADIN", ability: "special" },
+      prototype,
+      () => 1,
+    );
+    expect(next.players[0].consecratedBuff?.percent).toBe(75);
+    expect(next.players[1].consecratedBuff).toBeUndefined();
+  });
+
+  it("refuerza a todos los vecinos vivos en el mismo lanzamiento", () => {
+    const game = encounter(true);
+    Object.assign(game.players[1], { x: 1, y: 0 });
+    Object.assign(game.players[2], { x: 0, y: 1 });
+    Object.assign(game.players[3], { x: 1, y: 1 });
+    const next = resolve(
+      game,
+      "paladin",
+      { type: "CAST_PALADIN", ability: "special" },
+      prototype,
+      () => 1,
+    );
+    expect(
+      next.players.map((player) => player.consecratedBuff?.percent),
+    ).toEqual([75, 25, 25, undefined]);
+  });
+
   it("el refuerzo vence al comenzar el siguiente turno del paladín", () => {
     const game = encounter();
+    Object.assign(game.players[1], { x: 1, y: 0 });
     const baseline = game.players.map((player) => effectiveStats(game, player));
     const boosted = resolve(
       game,
@@ -99,6 +171,9 @@ describe("habilidades del paladín", () => {
       () => 1,
     );
     expect(nextPaladinTurn.activePlayerId).toBe("paladin");
+    expect(
+      nextPaladinTurn.players.every((player) => !player.consecratedBuff),
+    ).toBe(true);
     expect(
       nextPaladinTurn.players.map((player) =>
         effectiveStats(nextPaladinTurn, player),

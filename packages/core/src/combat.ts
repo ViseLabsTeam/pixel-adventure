@@ -1,0 +1,120 @@
+import type { Event, Game, Enemy, Player } from "./index";
+import { armor, markedDamage } from "./status-effects";
+import { clearPath, distance } from "./targeting";
+
+type Defender = { dodge: number; agility: number };
+export const evasion = (defender: Defender) =>
+  (7 * defender.dodge + 3 * defender.agility) / 10;
+
+// La esquiva distingue fallos según el margen del mismo D100 de impacto.
+export function dodged(roll: number, chance: number, defender: Defender) {
+  // Un 100 siempre es un fallo del atacante, incluso contra evasión alta.
+  return (
+    roll < 100 &&
+    roll > chance &&
+    roll <= chance + Math.round(3 * evasion(defender))
+  );
+}
+
+// El seis ya incluye el multiplicador máximo del D6.
+export function isCritical(d6: number, amount: number) {
+  return d6 === 6 && amount > 0;
+}
+
+export function counterattack(
+  game: Game,
+  hero: Player,
+  enemy: Enemy,
+  counters: Set<string>,
+  bonus: number,
+) {
+  if (
+    counters.has(hero.id) ||
+    distance(hero, enemy) > hero.stats.range ||
+    !clearPath(game, hero, enemy)
+  )
+    return;
+  counters.add(hero.id);
+  const defense =
+    hero.stats.damageType === "magic" ? enemy.resistance : armor(enemy);
+  const amount = markedDamage(
+    enemy,
+    damage(8, 1, defense - bonus, false, hero.stats.damageMultiplier),
+  );
+  damageEnemy(hero, enemy, amount);
+  addEvent(
+    game,
+    "COUNTER",
+    `${hero.name} contraataca a ${enemy.name} y causa ${amount} de daño.`,
+    undefined,
+    { actorId: hero.id, targetId: enemy.id, ability: "basic", amount },
+  );
+}
+
+export function damage(
+  base: number,
+  bonus: number,
+  defense: number,
+  stealth = false,
+  power = 1,
+) {
+  return Math.max(
+    0,
+    Math.floor(
+      base * power * (stealth ? 1.5 : 1 + Math.floor((bonus - 1) / 2) * 0.25),
+    ) - defense,
+  );
+}
+export function addEvent(
+  game: Game,
+  kind: string,
+  text: string,
+  dice?: number[],
+  detail?: Pick<
+    Event,
+    | "actorId"
+    | "targetId"
+    | "ability"
+    | "amount"
+    | "source"
+    | "hits"
+    | "path"
+    | "outcome"
+  >,
+) {
+  game.events.push({
+    id: `${game.id}:${game.revision + 1}:${game.events.length}:${kind}`,
+    kind,
+    text,
+    ...(dice ? { dice } : {}),
+    ...detail,
+  });
+}
+export function damageEnemy(
+  player: Player | undefined,
+  enemy: Enemy,
+  amount: number,
+) {
+  const lostHp = Math.min(enemy.hp, amount);
+  enemy.hp -= lostHp;
+  if (!enemy.hp) delete enemy.effects;
+  if (player?.battleStats) {
+    player.battleStats.damageDealt += lostHp;
+    if (lostHp > 0 && enemy.hp === 0) player.battleStats.kills++;
+  }
+  return lostHp;
+}
+export function statusDamage(
+  game: Game,
+  target: Player | Enemy,
+  name: string,
+  amount: number,
+) {
+  addEvent(
+    game,
+    "STATUS_DAMAGE",
+    `${name} causa ${amount} de daño a ${target.name}.`,
+    undefined,
+    { targetId: target.id, amount },
+  );
+}

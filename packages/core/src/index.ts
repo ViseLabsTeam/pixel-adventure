@@ -1,3 +1,53 @@
+import {
+  addEvent,
+  damage,
+  damageEnemy,
+  statusDamage,
+  evasion,
+  dodged,
+  counterattack,
+  isCritical,
+} from "./combat";
+import {
+  clearPath,
+  distance,
+  same,
+  ultimateTargets,
+  validPendingAttack,
+} from "./targeting";
+export { validPendingAttack };
+import { resolveHits } from "./resolve-hits";
+import {
+  equipmentBonuses,
+  equipmentDamage,
+  matchesDefinition,
+  nextGearReward,
+  type Gear,
+} from "./gear";
+export { nextGearReward, type Gear };
+import { RuleError, requireRule } from "./rule-error";
+import {
+  awardProgress,
+  progressView,
+  learnTalent,
+  talentBonus,
+  type Progression,
+} from "./progression";
+export { RuleError };
+export { progressView, validProgress } from "./progression";
+export { damage, clearPath, distance };
+import {
+  applyEffect,
+  expireEffects,
+  findEffect,
+  type StatusEffect,
+} from "./status-effects";
+export type { StatusEffect } from "./status-effects";
+import { movementTotal, spentSteps } from "./movement";
+export { movementTotal };
+import { focused, guardFor } from "./passives";
+export { passiveState } from "./passives";
+
 export type ClassId = "paladin" | "warrior" | "mage" | "archer";
 export type EquipmentSlot =
   | "helmet"
@@ -25,6 +75,10 @@ export interface Stats {
 }
 export type Ability = "basic" | "special" | "ultimate";
 export interface Player extends Point {
+  claimedGearLevel?: number;
+  progress?: { xp: number; talents: string[] };
+  guardRound?: number;
+  effects?: StatusEffect[];
   resource: number;
   id: string;
   name: string;
@@ -34,7 +88,8 @@ export interface Player extends Point {
   stats: Stats;
   battleStats?: { damageDealt: number; damageTaken: number; kills: number };
   consecratedBuff?: {
-    percent: 15 | 45;
+    // Los guardados previos mantienen su bonificación hasta que venza.
+    percent: 15 | 25 | 45 | 75;
     sourcePlayerId: string;
     appliedRound: number;
   };
@@ -43,6 +98,7 @@ export interface Player extends Point {
   equipment: Record<EquipmentSlot, string | null>;
 }
 export interface Item {
+  gear?: Gear;
   id: string;
   definitionId: string;
   ownerId: string;
@@ -56,6 +112,7 @@ export interface Item {
   magicDamage?: number;
 }
 export interface Enemy extends Point {
+  effects?: StatusEffect[];
   id: string;
   archetypeId?: string;
   name: string;
@@ -70,6 +127,9 @@ export interface Enemy extends Point {
   movement: number;
 }
 export interface Event {
+  outcome?: "critical" | "dodge";
+  path?: Point[];
+  hits?: number[];
   id: string;
   kind: string;
   text: string;
@@ -99,6 +159,8 @@ export interface Interactable extends Point {
   used: boolean;
 }
 export interface Content {
+  levelGear: Record<ClassId, string[]>;
+  progression: Progression;
   version: string;
   classes: Record<ClassId, Stats>;
   map: {
@@ -128,6 +190,7 @@ export interface Content {
       physicalDamage?: number;
       magicDamage?: number;
       allowedClasses: ClassId[];
+      gear?: Gear;
     }
   >;
   starterItems: Record<ClassId, string[]>;
@@ -151,6 +214,7 @@ export interface Content {
   };
 }
 export interface Game {
+  fissure?: { sourceId: string; cells: Point[]; remaining: 1 | 2 };
   mode: "LOCAL" | "ONLINE";
   itemClassRulesVersion: 1;
   potionSlotsVersion: 1;
@@ -163,6 +227,7 @@ export interface Game {
     actorId: string;
     targetId: string;
     targetIds?: string[];
+    path?: Point[];
     ability: Ability;
     d20: number;
   } | null;
@@ -199,6 +264,8 @@ export interface Game {
   fountainUsed: string[];
 }
 export type Action =
+  | { type: "LEARN_TALENT"; talentId: string }
+  | { type: "CLAIM_GEAR"; level: number }
   | { type: "START" | "ROLL_MOVEMENT" | "FINISH_MOVEMENT" | "END_TURN" }
   | { type: "MOVE_STEP"; direction: "UP" | "DOWN" | "LEFT" | "RIGHT" }
   | { type: "ATTACK"; targetId: string; ability?: Ability }
@@ -208,41 +275,6 @@ export type Action =
   | { type: "EQUIP" | "USE_ITEM" | "DISCARD_ITEM"; itemId: string }
   | { type: "UNEQUIP"; slot: EquipmentSlot };
 export type Dice = (sides: number) => number;
-export class RuleError extends Error {
-  constructor(
-    public code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-function requireRule(
-  condition: unknown,
-  code: string,
-  message: string,
-): asserts condition {
-  if (!condition) throw new RuleError(code, message);
-}
-export const distance = (a: Point, b: Point) =>
-  Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
-export function movementTotal(d6: number) {
-  return 2 + Math.floor((d6 - 1) / 2);
-}
-export function damage(
-  base: number,
-  bonus: number,
-  defense: number,
-  stealth = false,
-  power = 1,
-) {
-  return Math.max(
-    0,
-    Math.floor(
-      base * power * (stealth ? 1.5 : 1 + Math.floor((bonus - 1) / 2) * 0.25),
-    ) - defense,
-  );
-}
 export function rollDamage(
   dice: Dice,
   defense: number,
@@ -258,15 +290,9 @@ export function rollDamage(
 }
 export function effectiveStats(game: Game, player: Player): Stats {
   const stats = { ...player.stats };
-  for (const id of Object.values(player.equipment)) {
-    if (id) {
-      stats.defense += game.items[id].defense;
-      stats.resistance += game.items[id].resistance;
-      stats.physicalDamage =
-        (stats.physicalDamage ?? 0) + (game.items[id].physicalDamage ?? 0);
-      stats.magicDamage =
-        (stats.magicDamage ?? 0) + (game.items[id].magicDamage ?? 0);
-    }
+  const bonus = equipmentBonuses(game, player);
+  for (const key of Object.keys(bonus) as (keyof typeof bonus)[]) {
+    if (bonus[key]) stats[key] = (stats[key] ?? 0) + bonus[key];
   }
   if (player.consecratedBuff) {
     const percent = player.consecratedBuff.percent;
@@ -280,40 +306,37 @@ export function hitChance(
   defender: { dodge: number; agility: number },
   range: number,
 ) {
-  const evasion = 0.7 * defender.dodge + 0.3 * defender.agility;
   const wounds = 20 * Math.max(0, 1 - (2 * attacker.hp) / attacker.maxHp);
   return Math.max(
     10,
     Math.min(
       95,
       85 +
-        3 * (attacker.accuracy - evasion) -
+        3 * (attacker.accuracy - evasion(defender)) -
         wounds -
         (attacker.range > 1 ? 8 * Math.max(0, range - 1) : 0),
     ),
   );
 }
-export function clearPath(game: Game, a: Point, b: Point) {
-  const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) * 4;
-  for (let i = 1; i < steps; i++) {
-    const p = {
-      x: Math.round(a.x + ((b.x - a.x) * i) / steps),
-      y: Math.round(a.y + ((b.y - a.y) * i) / steps),
-    };
-    if (game.map.walls.some((w) => same(w, p))) return false;
-  }
-  return true;
-}
 export function attackPreview(game: Game, player: Player, enemy: Enemy) {
   const stats = effectiveStats(game, player);
   return {
-    chance: Math.round(
-      hitChance({ ...stats, hp: player.hp }, enemy, distance(player, enemy)),
+    chance: Math.min(
+      95,
+      Math.round(
+        hitChance({ ...stats, hp: player.hp }, enemy, distance(player, enemy)),
+      ) + (focused(game, player) ? 15 : 0),
     ),
     valid:
       enemy.hp > 0 &&
       distance(player, enemy) <= stats.range &&
       clearPath(game, player, enemy),
+  };
+}
+export function ultimatePreview(game: Game, player: Player, enemy: Enemy) {
+  return {
+    chance: attackPreview(game, player, enemy).chance,
+    ...ultimateTargets(game, player, enemy),
   };
 }
 export function createGame(id: string, code: string, content: Content): Game {
@@ -355,24 +378,6 @@ export function createGame(id: string, code: string, content: Content): Game {
     fountainUsed: [],
   };
 }
-function addEvent(
-  game: Game,
-  kind: string,
-  text: string,
-  dice?: number[],
-  detail?: Pick<
-    Event,
-    "actorId" | "targetId" | "ability" | "amount" | "source"
-  >,
-) {
-  game.events.push({
-    id: `${game.id}:${game.revision + 1}:${game.events.length}:${kind}`,
-    kind,
-    text,
-    ...(dice ? { dice } : {}),
-    ...detail,
-  });
-}
 export function addPlayer(
   input: Game,
   id: string,
@@ -408,6 +413,7 @@ export function addPlayer(
     classId,
     slot,
     hp: content.classes[classId].maxHp,
+    progress: { xp: 0, talents: [] },
     resource: content.resource.initial,
     stats: { ...content.classes[classId] },
     ...content.map.spawns[slot],
@@ -435,9 +441,12 @@ export function canOwnItem(
   definitionId: string,
   classId: ClassId,
 ) {
+  if (!Object.hasOwn(content.items, definitionId)) return false;
+  const item = content.items[definitionId];
   return (
-    Object.hasOwn(content.items, definitionId) &&
-    content.items[definitionId].allowedClasses.includes(classId)
+    item.allowedClasses.includes(classId) &&
+    (item.slot === null || item.allowedClasses.length === 1) &&
+    (!item.gear || item.gear.set.id === classId)
   );
 }
 function requireItemClass(
@@ -488,7 +497,7 @@ function itemProperties(content: Content, definitionId: string) {
     "El objeto no está disponible.",
   );
   const { allowedClasses, ...properties } = content.items[definitionId];
-  return properties;
+  return structuredClone(properties);
 }
 function passable(game: Game, content: Content, p: Point, exceptId: string) {
   return (
@@ -611,8 +620,10 @@ function activatePillar(
 // Search attack positions, not the occupied target tile. Breadth-first search
 // may temporarily increase distance to get around walls or another actor.
 function enemyRoute(game: Game, content: Content, enemy: Enemy) {
+  const forcedId = findEffect(enemy, "taunt")?.sourceId;
+  const forced = game.players.find((p) => p.id === forcedId && p.hp > 0);
   const targets = game.players
-    .filter((p) => p.hp > 0)
+    .filter((p) => p.hp > 0 && (!forced || p === forced))
     .sort((a, b) => a.slot - b.slot);
   const blocked = new Set(
     [
@@ -681,11 +692,7 @@ function updateEncounter(game: Game, newTurn = false) {
     game.movementMode = mode;
     game.movementLeft = mode === "EXPLORATION" ? 6 : 0;
   } else if (game.phase === "MOVEMENT" && !game.actionUsed) {
-    const spent =
-      game.movementSpent ??
-      (game.movementRoll === null
-        ? 0
-        : Math.max(0, movementTotal(game.movementRoll) - game.movementLeft));
+    const spent = spentSteps(game);
     game.movementSpent = spent;
     if (mode === "EXPLORATION") {
       game.movementMode = "EXPLORATION";
@@ -716,6 +723,11 @@ function openChest(
       content.items[id].slot === "weapon" &&
       canOwnItem(content, id, player.classId),
   );
+  const rare = weapons.find((id) => content.items[id].gear?.rarity === "rare");
+  const epic = weapons.find((id) => content.items[id].gear?.rarity === "epic");
+  const legendary = weapons.find(
+    (id) => content.items[id].gear?.rarity === "legendary",
+  );
   const potions = Object.keys(content.items).filter(
     (id) =>
       content.items[id].slot === null &&
@@ -723,7 +735,7 @@ function openChest(
       canOwnItem(content, id, player.classId),
   );
   requireRule(
-    content.chestSnake && weapons.length && potions.length,
+    content.chestSnake && rare && epic && legendary && potions.length,
     "CHEST_CONTENT_UNAVAILABLE",
     "El contenido del cofre no está disponible.",
   );
@@ -764,11 +776,14 @@ function openChest(
     );
     return;
   }
-  const candidates = outcome === 1 ? weapons : potions;
-  const definitionId =
-    candidates.length === 1
-      ? candidates[0]
-      : candidates[dice(candidates.length) - 1];
+  let definitionId: string;
+  if (outcome === 1) {
+    const roll = dice(100);
+    definitionId = roll <= 65 ? rare : roll <= 90 ? epic : legendary;
+  } else {
+    definitionId =
+      potions.length === 1 ? potions[0] : potions[dice(potions.length) - 1];
+  }
   chest.itemDefinition = definitionId;
   const id = `${game.id}:${chest.id}:loot`;
   chest.lootId = id;
@@ -789,63 +804,192 @@ function openChest(
     );
   }
 }
-function damageEnemy(player: Player, enemy: Enemy, amount: number) {
-  const lostHp = Math.min(enemy.hp, amount);
-  enemy.hp -= lostHp;
-  if (player.battleStats) {
-    player.battleStats.damageDealt += lostHp;
-    if (lostHp > 0 && enemy.hp === 0) player.battleStats.kills++;
+function damagePlayer(player: Player, amount: number) {
+  const lostHp = Math.min(player.hp, amount);
+  player.hp -= lostHp;
+  if (player.battleStats) player.battleStats.damageTaken += lostHp;
+  if (!player.hp) {
+    delete player.effects;
+    delete player.consecratedBuff;
+  }
+  return lostHp;
+}
+function enemyTurn(
+  game: Game,
+  content: Content,
+  enemy: Enemy,
+  dice: Dice,
+  counters: Set<string>,
+) {
+  const burn = findEffect(enemy, "blaze") ?? findEffect(enemy, "burn");
+  if (burn) {
+    const source = game.players.find((p) => p.id === burn.sourceId);
+    statusDamage(
+      game,
+      enemy,
+      "Quemadura",
+      damageEnemy(source, enemy, burn.kind === "blaze" ? 6 : 3),
+    );
+    if (!enemy.hp) return;
+  }
+  const route = enemyRoute(game, content, enemy);
+  if (!route) return;
+  const { target, path } = route;
+  const steps = findEffect(enemy, "freeze")
+    ? 0
+    : Math.min(
+        Math.max(0, enemy.movement - (findEffect(enemy, "slow") ? 1 : 0)),
+        path.length,
+      );
+  const bleed = findEffect(enemy, "bleed");
+  const source = bleed && game.players.find((p) => p.id === bleed.sourceId);
+  let bloodLoss = 0;
+  const fissure = game.fissure;
+  let scorched = false;
+  for (let i = 0; i < steps && enemy.hp > 0; i++) {
+    const wasInside = fissure?.cells.some((p) => same(p, enemy));
+    enemy.x = path[i].x;
+    enemy.y = path[i].y;
+    if (bleed) bloodLoss += damageEnemy(source, enemy, 2);
+    if (
+      enemy.hp &&
+      fissure &&
+      !scorched &&
+      !wasInside &&
+      fissure.cells.some((p) => same(p, enemy))
+    ) {
+      const caster = game.players.find((p) => p.id === fissure.sourceId);
+      const extra = caster ? talentBonus(caster, content, "fissure") : 0;
+      statusDamage(
+        game,
+        enemy,
+        "Fisura",
+        damageEnemy(caster, enemy, 3 + extra),
+      );
+      scorched = true;
+    }
+  }
+  if (bloodLoss) statusDamage(game, enemy, "Sangrado", bloodLoss);
+  if (!enemy.hp || findEffect(enemy, "stun")) return;
+  if (
+    distance(enemy, target) <= enemy.range &&
+    clearPath(game, enemy, target)
+  ) {
+    const species = enemy.archetypeId ?? enemy.id;
+    const magic = species === "wisp";
+    const defense = effectiveStats(game, target),
+      chance = hitChance(
+        { ...enemy, damageType: magic ? "magic" : "physical" },
+        defense,
+        distance(enemy, target),
+      );
+    const roll = dice(100);
+    if (roll <= chance) {
+      const result = rollDamage(
+        dice,
+        magic ? defense.resistance : defense.defense,
+      );
+      const protection = guardFor(
+        game,
+        target,
+        result.amount,
+        content.resource.max,
+      );
+      const amount = result.amount - (protection?.share ?? 0);
+      const lostHp = damagePlayer(target, amount);
+      if (
+        species === "snake" &&
+        lostHp &&
+        target.hp &&
+        applyEffect(target, "poison", enemy.id)
+      )
+        addEvent(
+          game,
+          "STATUS_APPLIED",
+          `${target.name} sufre envenenamiento.`,
+          undefined,
+          { targetId: target.id },
+        );
+      if (protection) {
+        const { guard, share } = protection;
+        damagePlayer(guard, share);
+        addEvent(
+          game,
+          "GUARD",
+          `${guard.name} absorbe ${share} de daño por ${target.name}.`,
+          undefined,
+          { actorId: guard.id, targetId: target.id, amount: share },
+        );
+      }
+      const critical = isCritical(result.dice[1], amount);
+      addEvent(
+        game,
+        "ENEMY",
+        `${critical ? "¡Crítico! " : ""}${enemy.name} inflige ${amount}${magic ? " de daño mágico" : ""} a ${target.name}.`,
+        result.dice,
+        {
+          actorId: enemy.id,
+          targetId: target.id,
+          amount,
+          ...(critical && { outcome: "critical" }),
+          ability: "basic",
+        },
+      );
+    } else {
+      const dodge = dodged(roll, chance, defense);
+      addEvent(
+        game,
+        "MISS",
+        dodge
+          ? `${target.name} esquiva el ataque de ${enemy.name}.`
+          : `${enemy.name} falla su ataque.`,
+        undefined,
+        {
+          actorId: enemy.id,
+          targetId: target.id,
+          ...(dodge && { outcome: "dodge" }),
+          amount: 0,
+          ability: "basic",
+        },
+      );
+      if (dodge)
+        counterattack(
+          game,
+          target,
+          enemy,
+          counters,
+          equipmentDamage(game, target) +
+            talentBonus(target, content, "counter"),
+        );
+    }
   }
 }
 function enemyPhase(game: Game, content: Content, dice: Dice) {
-  for (const enemy of game.enemies.filter((e) => e.hp > 0)) {
-    const route = enemyRoute(game, content, enemy);
-    if (!route) continue;
-    const { target, path } = route;
-    const destination = path[Math.min(enemy.movement, path.length) - 1];
-    if (destination) {
-      enemy.x = destination.x;
-      enemy.y = destination.y;
-    }
-    if (
-      distance(enemy, target) <= enemy.range &&
-      clearPath(game, enemy, target)
-    ) {
-      const defense = effectiveStats(game, target),
-        chance = hitChance(
-          { ...enemy, damageType: "physical" },
-          defense,
-          distance(enemy, target),
-        );
-      if (dice(100) <= chance) {
-        const result = rollDamage(dice, defense.defense);
-        const lostHp = Math.min(target.hp, result.amount);
-        target.hp -= lostHp;
-        if (target.battleStats) target.battleStats.damageTaken += lostHp;
-        addEvent(
-          game,
-          "ENEMY",
-          `${enemy.name} inflige ${result.amount} a ${target.name}.`,
-          result.dice,
-          {
-            actorId: enemy.id,
-            targetId: target.id,
-            amount: result.amount,
-            ability: "basic",
-          },
-        );
-      } else
-        addEvent(game, "MISS", `${enemy.name} falla su ataque.`, undefined, {
-          actorId: enemy.id,
-          targetId: target.id,
-          amount: 0,
-          ability: "basic",
-        });
-    }
+  // Toda la fase se confirma en una única revisión.
+  const counters = new Set<string>();
+  for (const enemy of game.enemies) {
+    if (!enemy.hp) continue;
+    enemyTurn(game, content, enemy, dice, counters);
+    expireEffects(enemy);
+    if (!enemy.hp) safeLoot(game, content);
+  }
+  if (game.fissure) {
+    if (game.fissure.remaining === 1) delete game.fissure;
+    else game.fissure.remaining = 1;
   }
 }
 function endTurn(game: Game, content: Content, dice: Dice) {
   const current = game.players.find((p) => p.id === game.activePlayerId)!;
+  const poison = findEffect(current, "poison");
+  if (poison) {
+    statusDamage(
+      game,
+      current,
+      "Veneno",
+      damagePlayer(current, poison.remaining === 2 ? 2 : 4),
+    );
+    expireEffects(current);
+  }
   let next = game.players.find((p) => p.slot > current.slot && p.hp > 0);
   if (!next) {
     enemyPhase(game, content, dice);
@@ -929,6 +1073,7 @@ export function resolve(
     "Esperá tu turno.",
   );
   const player = game.players.find((p) => p.id === actorId)!;
+  game.movementSpent ??= spentSteps(game);
   requireRule(player.hp > 0, "PLAYER_DEAD", "Tu personaje ha caído.");
   requireRule(
     !game.pendingAttack || action.type === "ROLL_ATTACK_D6",
@@ -936,6 +1081,39 @@ export function resolve(
     "Primero tirá el D6 del ataque pendiente.",
   );
   switch (action.type) {
+    case "LEARN_TALENT":
+      learnTalent(game, player, content, action.talentId);
+      break;
+    case "CLAIM_GEAR": {
+      const reward = nextGearReward(player, content);
+      requireRule(
+        reward && action.level === reward.level,
+        "GEAR_UNAVAILABLE",
+        "Esa recompensa no está disponible.",
+      );
+      const id = `${player.id}:gear:${reward.level}`;
+      requireRule(
+        !Object.hasOwn(game.items, id),
+        "GEAR_UNAVAILABLE",
+        "Ya recibiste esa recompensa.",
+      );
+      giveItem(
+        game,
+        player,
+        id,
+        content.levelGear[player.classId][reward.level - 2],
+        content,
+      );
+      player.claimedGearLevel = reward.level;
+      addEvent(
+        game,
+        "LOOT",
+        `${player.name} recibe ${reward.name}.`,
+        undefined,
+        { actorId: player.id, targetId: id },
+      );
+      break;
+    }
     case "ROLL_MOVEMENT":
       requireRule(
         game.phase === "MOVEMENT" &&
@@ -973,11 +1151,7 @@ export function resolve(
       player.x = next.x;
       player.y = next.y;
       game.movementLeft--;
-      game.movementSpent =
-        (game.movementSpent ??
-          (game.movementRoll === null
-            ? 0
-            : movementTotal(game.movementRoll) - game.movementLeft - 1)) + 1;
+      game.movementSpent++;
       break;
     }
     case "FINISH_MOVEMENT":
@@ -1007,19 +1181,33 @@ export function resolve(
       if (action.ability === "special") {
         consumeAction(game);
         player.resource -= cost;
+        const healing = talentBonus(player, content, "wardHealing");
         for (const member of game.players.filter(
-          (candidate) => candidate.hp > 0,
+          (candidate) =>
+            candidate.hp > 0 &&
+            (candidate.id === player.id || distance(player, candidate) === 1),
         )) {
           member.consecratedBuff = {
-            percent: member.id === player.id ? 45 : 15,
+            percent: member.id === player.id ? 75 : 25,
             sourcePlayerId: player.id,
             appliedRound: game.round,
           };
+          const restored = Math.min(healing, member.stats.maxHp - member.hp);
+          if (restored > 0) {
+            member.hp += restored;
+            addEvent(
+              game,
+              "HEAL",
+              `Consuelo restaura ${restored} de vida a ${member.name}.`,
+              undefined,
+              { actorId: player.id, targetId: member.id, amount: restored },
+            );
+          }
         }
         addEvent(
           game,
           "CONSECRATED_IMPACT",
-          `${player.name} fortalece la defensa y resistencia del grupo.`,
+          `${player.name} refuerza su armadura y resistencia mágica (+75%) y las de sus aliados adyacentes (+25%).`,
           undefined,
           { actorId: player.id, ability: "special" },
         );
@@ -1075,8 +1263,12 @@ export function resolve(
         "INVALID_ABILITY",
         "Habilidad no disponible.",
       );
+      const plan =
+        enemy && ability === "ultimate"
+          ? ultimatePreview(game, player, enemy)
+          : undefined;
       requireRule(
-        enemy && attackPreview(game, player, enemy).valid,
+        enemy && (plan ?? attackPreview(game, player, enemy)).valid,
         "OUT_OF_RANGE",
         "Objetivo fuera de alcance o trayectoria bloqueada.",
       );
@@ -1098,19 +1290,21 @@ export function resolve(
           content.resource.max,
           player.resource + content.resource.basicGain,
         );
-      const chance = attackPreview(game, player, enemy).chance;
+      const chance = plan?.chance ?? attackPreview(game, player, enemy).chance;
       const label =
         ability === "basic"
           ? "ataque básico"
           : ability === "special"
             ? "ataque especial"
             : "ulti";
-      const hit = dice(100) <= chance;
+      const roll = dice(100);
+      const hit = roll <= chance;
       const d20 = dice(20);
       if (hit) {
         game.pendingAttack = {
           actorId: player.id,
           targetId: enemy.id,
+          ...(plan && { targetIds: plan.targetIds, path: plan.cells }),
           ability,
           d20,
         };
@@ -1126,15 +1320,22 @@ export function resolve(
           },
         );
       } else {
+        const dodge = dodged(roll, chance, enemy);
         addEvent(
           game,
           "ATTACK_MISS_ROLL",
-          player.name +
-            " falla su " +
-            label +
-            ". La acción y el costo se consumen.",
+          (dodge
+            ? `${enemy.name} esquiva ${ability === "ultimate" ? "la" : "el"} ${label} de ${player.name}.`
+            : `${player.name} falla su ${label}.`) +
+            " La acción y el costo se consumen.",
           [d20],
-          { actorId: player.id, targetId: enemy.id, ability, amount: 0 },
+          {
+            actorId: player.id,
+            targetId: enemy.id,
+            ability,
+            amount: 0,
+            ...(dodge && { outcome: "dodge" }),
+          },
         );
       }
       break;
@@ -1146,105 +1347,17 @@ export function resolve(
         "NO_ATTACK_PENDING",
         "No hay un ataque esperando el D6.",
       );
-      if (pending.targetIds) {
-        const targets = pending.targetIds.map((id) =>
-          game.enemies.find((candidate) => candidate.id === id),
-        );
-        requireRule(
-          targets.length > 0 &&
-            targets.every((target) => target && target.hp > 0),
-          "TARGET_GONE",
-          "Un objetivo ya no está disponible.",
-        );
-        const d6 = dice(6);
-        const power =
-          (player.stats.damageMultiplier ?? 1) *
-          content.resource.ultimateMultiplier;
-        game.pendingAttack = null;
-        addEvent(
-          game,
-          "ATTACK_D6",
-          `${player.name} tira D6 para Juicio del guardián: ${d6}.`,
-          [d6],
-          {
-            actorId: player.id,
-            targetId: pending.targetId,
-            ability: "ultimate",
-          },
-        );
-        for (const enemy of targets) {
-          requireRule(
-            enemy,
-            "TARGET_GONE",
-            "Un objetivo ya no está disponible.",
-          );
-          const amount = damage(pending.d20, d6, enemy.defense, false, power);
-          damageEnemy(player, enemy, amount);
-          addEvent(
-            game,
-            "ATTACK",
-            `${player.name} causa ${amount} de daño a ${enemy.name}.`,
-            [pending.d20, d6],
-            {
-              actorId: player.id,
-              targetId: enemy.id,
-              ability: "ultimate",
-              amount,
-            },
-          );
-        }
-        safeLoot(game, content);
-        break;
-      }
-      const enemy = game.enemies.find(
-        (candidate) => candidate.id === pending.targetId,
-      );
+      const ids = pending.targetIds ?? [pending.targetId];
+      const targets = ids.map((id) => game.enemies.find((e) => e.id === id));
       requireRule(
-        enemy && enemy.hp > 0,
+        validPendingAttack(game) &&
+          targets.every((e): e is Enemy => !!e && e.hp > 0),
         "TARGET_GONE",
-        "El objetivo ya no está disponible.",
+        "Un objetivo ya no está disponible.",
       );
       const d6 = dice(6);
-      const power =
-        (player.stats.damageMultiplier ?? 1) *
-        (pending.ability === "special"
-          ? content.resource.specialMultiplier
-          : pending.ability === "ultimate"
-            ? content.resource.ultimateMultiplier
-            : 1);
-      const amount = damage(
-        pending.d20,
-        d6,
-        player.stats.damageType === "magic" ? enemy.resistance : enemy.defense,
-        false,
-        power,
-      );
-      damageEnemy(player, enemy, amount);
       game.pendingAttack = null;
-      addEvent(
-        game,
-        "ATTACK_D6",
-        `${player.name} tira D6: ${d6}. Daño final: ${amount}.`,
-        [d6],
-        {
-          actorId: player.id,
-          targetId: enemy.id,
-          ability: pending.ability,
-          amount,
-        },
-      );
-      addEvent(
-        game,
-        "ATTACK",
-        `${player.name} causa ${amount} de daño a ${enemy.name}.`,
-        [pending.d20, d6],
-        {
-          actorId: player.id,
-          targetId: enemy.id,
-          ability: pending.ability,
-          amount,
-        },
-      );
+      resolveHits(game, content, player, targets, pending, d6);
       safeLoot(game, content);
       break;
     }
@@ -1365,6 +1478,13 @@ export function resolve(
         consumeAction(game);
         item.ownerId = player.id;
         slots[index] = item.id;
+        addEvent(
+          game,
+          "LOOT",
+          `${player.name} recoge ${item.name}.`,
+          undefined,
+          { actorId: player.id, targetId: item.id },
+        );
       } else if (object) {
         requireRule(
           !object.used,
@@ -1489,6 +1609,12 @@ export function resolve(
       endTurn(game, content, dice);
       break;
   }
+  if (
+    action.type === "ROLL_ATTACK_D6" ||
+    action.type === "END_TURN" ||
+    action.type === "INTERACT"
+  )
+    awardProgress(input, game, content);
   if (game.status === "ACTIVE") updateEncounter(game);
   game.revision++;
   assertInventory(game, content);
@@ -1497,6 +1623,21 @@ export function resolve(
 export function assertInventory(game: Game, content: Content) {
   const seen = new Set<string>();
   for (const player of game.players) {
+    const claimed = player.claimedGearLevel ?? 1;
+    requireRule(
+      Number.isInteger(claimed) &&
+        claimed >= 1 &&
+        claimed <= progressView(player, content).level,
+      "INVENTORY_CORRUPT",
+      "Nivel de recompensa inválido.",
+    );
+    for (const [slot, id] of Object.entries(player.equipment)) {
+      requireRule(
+        id === null || game.items[id]?.slot === slot,
+        "INVENTORY_CORRUPT",
+        "Ranura de equipo inválida.",
+      );
+    }
     requireRule(
       player.inventory.length === 4,
       "INVENTORY_CORRUPT",
@@ -1537,14 +1678,31 @@ export function assertInventory(game: Game, content: Content) {
       }
     }
   }
-  for (const item of Object.values(game.items)) {
+  const drops = new Set<string>();
+  for (const chest of game.chests) {
+    if (!chest.lootId) continue;
+    const item = game.items[chest.lootId];
+    requireRule(
+      chest.opened &&
+        !drops.has(chest.lootId) &&
+        (!item ||
+          item.ownerId !== "" ||
+          chest.itemDefinition === item.definitionId),
+      "INVENTORY_CORRUPT",
+      "Botín de cofre inválido.",
+    );
+    drops.add(chest.lootId);
+  }
+  for (const [id, item] of Object.entries(game.items)) {
     requireRule(
       Object.hasOwn(content.items, item.definitionId),
       "INVENTORY_CORRUPT",
       "Objeto desconocido en el guardado.",
     );
     requireRule(
-      !item.ownerId || seen.has(item.id),
+      item.id === id &&
+        matchesDefinition(item, content.items[item.definitionId]) &&
+        (item.ownerId ? seen.has(item.id) : drops.has(item.id)),
       "INVENTORY_CORRUPT",
       "Objeto sin referencia.",
     );

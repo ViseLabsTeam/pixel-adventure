@@ -152,6 +152,16 @@ La precisión y el impacto se comprueban antes mediante el modelo de la sección
 
 Ejemplo: B = 12 y d6 = 4 producen 15 de daño bruto. Con 5 puntos de defensa física, un ataque físico causa 10 de daño final.
 
+### Críticos, esquivas y contraataques de la demo
+
+Estas reglas de prueba se consultan en [Personaje → Estados](docs/demo.md#resultados-de-combate).
+
+- **Crítico.** Un 6 en el D6 de daño identifica como crítico el impacto que causa daño final positivo. Mantiene el mismo multiplicador ×1,50 que el 5. El 20 del D20 sigue sin bonificación y se conserva la regla de sigilo que sustituye el D6.
+- **Esquiva.** Si el D100 supera la probabilidad de acierto, se calcula la diferencia en puntos porcentuales. Hay esquiva cuando esa diferencia es menor o igual a tres veces la evasión, redondeando el producto al entero más cercano. La evasión vale 0,7 × Esquive + 0,3 × Agilidad del defensor. Por encima del margen hay un fallo común. Un 100 siempre es un fallo simple, sin esquiva ni contraataque.
+- **Contraataque.** Tras esquivar, cada héroe puede responder automáticamente una vez por fase enemiga si el agresor está dentro del alcance básico y hay línea de ataque libre. No consume acción ni recurso y no requiere otra tirada. La base es 8 por el multiplicador de daño del héroe, redondeada hacia abajo. Se suman las bonificaciones de equipo y talentos aplicables y se resta la defensa física o, para el mago, la resistencia mágica. Se respetan la reducción de armadura y la Marca del defensor. La respuesta no activa pasivas ni aplica estados.
+
+En los ataques y contraataques de la demo, el equipo suma una cantidad fija del tipo de daño del héroe. El mago usa el bono mágico y las otras clases el físico. El bono se suma tras aplicar los multiplicadores y antes de descontar la defensa. La Marca se calcula sobre el resultado positivo. Por ejemplo, con 15 de daño bruto, +2 de equipo y 5 de defensa quedan 12 de daño. Si el enemigo tiene Marca, recibe 15.
+
 ### Recomendaciones operativas propuestas
 
 - Daño final = máximo(0; daño bruto − defensa correspondiente), con redondeo aún pendiente. La defensa no genera curación.
@@ -243,6 +253,14 @@ El crítico está garantizado si el ataque inicial impacta; la tirada de impacto
 - Se puede descartar un objeto de la bolsa o de las casillas de pociones. Equipar, desequipar, consumir y descartar deben pedir confirmación explícita para evitar acciones accidentales; cancelar no ejecuta la acción.
 - Desequipar requiere un espacio libre en la bolsa. Al equipar una pieza en una ranura ocupada, ambas piezas se intercambian: la anterior ocupa exactamente el espacio de bolsa de la nueva, incluso con bolsa llena. Confirmado por el responsable el 20/10/2026.
 
+### Conjuntos y rarezas provisionales de la demo
+
+Cada clase dispone de un conjunto exclusivo de casco, botas, pechera y arma. Las piezas comunes existentes carecen de conjunto. Las raras, épicas y legendarias añaden un atributo extra y cuentan para el conjunto de su clase. Se pueden combinar rarezas. Solo cuentan las piezas equipadas. Con dos o tres se activa la primera bonificación y con cuatro se aplican ambas. Al quitar una pieza se recalculan los bonos.
+
+La apertura manual mantiene los tres resultados equiprobables. **Solo si sale un arma** se tira un D100 para determinar su rareza. Del 1 al 65 es rara, del 66 al 90 épica y del 91 al 100 legendaria. El arma corresponde a la clase de quien abrió el cofre. Si falta espacio, el objeto conserva su identidad y atributos hasta que lo recoja un personaje compatible. Recogerlo o limpiar la sala después no vuelve a sortearlo. La apertura automática conserva el botín bueno configurado para cada cofre.
+
+Del nivel 2 al 6, cada personaje obtiene además una [recompensa de equipo por nivel](docs/demo.md#recompensas-de-equipo). Se reclaman en orden, una sola vez por nivel, durante el turno propio, con el personaje vivo y sin D6 de daño pendiente. Reclamar conserva la acción. Si falta un espacio de bolsa, la entrega queda pendiente.
+
 ### Requisitos operativos propuestos
 
 - Un cofre se resuelve una sola vez. Su estado, contenido y consecuencia quedan registrados.
@@ -271,6 +289,21 @@ El crítico está garantizado si el ataque inicial impacta; la tirada de impacto
 - Al pasar de stage recuperan la mitad de la vida que habían perdido.
 - Completar el juego termina la partida. Puede iniciarse otra.
 
+### Experiencia y talentos provisionales de la demo
+
+Cada integrante del grupo recibe la recompensa completa, incluidos los personajes caídos. Activar un pilar otorga **25 XP**. Derrotar a un enemigo otorga **25 XP**, salvo un centinela (**50 XP**) o el Rey de los Goblins (**100 XP**). Cada recompensa se concede una sola vez.
+
+| Nivel | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| XP acumulada necesaria | 0 | 50 | 125 | 225 | 350 | 500 |
+| Puntos de talento obtenidos en total | 0 | 1 | 2 | 3 | 4 | 5 |
+
+La experiencia de cada personaje tiene un tope de 500 XP, correspondiente al nivel 6. Al subir, cada clase mejora sus atributos según la [tabla de crecimiento](packages/content/src/prototype.ts). Los atributos base puntuados tienen un límite de 10. Un personaje vivo suma a su vida actual la diferencia entre el máximo nuevo y el anterior. Si tenía 20 de 40 y su máximo sube a 46, queda con 26 de 46. Los caídos conservan 0 de vida.
+
+Desde el nivel 2 se gana un punto por nivel. Cada clase tiene dos ramas de tres talentos. Cada talento cuesta un punto y, a partir del segundo de la rama, exige el anterior. Se pueden combinar ambas ramas. Con los cinco puntos disponibles al nivel máximo hay que dejar al menos un talento sin aprender.
+
+Solo un personaje vivo puede aprender talentos durante su propio turno y sin una tirada de daño pendiente. Aprender conserva la acción del turno y la elección es permanente dentro de la campaña. La [guía de la demo](docs/demo.md#nivel-y-talentos) explica cómo hacerlo desde el celular.
+
 ### Salida de stage: confirmado
 
 - La puerta no traslada automáticamente a todo el grupo.
@@ -297,7 +330,7 @@ Un personaje muerto permanece muerto: la recuperación entre stages no sustituye
 
 ### Pendiente
 
-- Cómo se gana experiencia y si se comparte entre el grupo.
+- Recompensas, reparto de experiencia, crecimiento y talentos definitivos de la aventura.
 - Cantidad y estructura de salas y stages.
 - Cómo se distinguen las puertas internas de una sala y las salidas de stage, si son mecanismos diferentes.
 - Qué sucede con enemigos y cofres de una sala abandonada y si se puede volver.
@@ -320,7 +353,7 @@ Para una sola acción, el resultado y el cambio de estado deben persistirse junt
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Identidad y reglas | Identificador de partida, versión del formato, versión de reglas y contenido, estado activa/pausada/ganada/perdida y mecanismo de código privado de recuperación.                                    |
 | Grupo              | Posiciones del lobby, asociación de cada jugador con su personaje y mecanismo para recuperar el control.                                                                                             |
-| Personajes         | Clase, nivel, experiencia, salud, estadísticas base, modificaciones, equipo, inventario, recursos, efectos, posición, condición vivo/muerto y estado de espera después de cruzar la salida de stage. |
+| Personajes         | Clase, nivel, experiencia, talentos aprendidos, último nivel de equipo reclamado, salud, estadísticas base, modificaciones, equipo, inventario, recursos, efectos, posición, condición vivo/muerto y estado de espera después de cruzar la salida de stage. |
 | Mundo              | Stage y sala actual, salas visitadas, puertas y objetivos resueltos, posiciones y estados de objetos.                                                                                                |
 | Enemigos           | Salud, posición, orientación, recursos, condición, percepción/alarma y objetivos o última posición conocida cuando proceda.                                                                          |
 | Cofres y botín     | Cofres abiertos, resultados ya determinados, consecuencias activadas e identificadores y propietarios únicos de objetos.                                                                             |
@@ -376,7 +409,47 @@ Paladín tanque: mayor vida y armadura, menor daño; Fe dorada. Guerrero: equili
 
 Barra dividida en tercios: especial consume uno, ulti los tres. Básicos e ítems recuperan recurso. Para la demo se aceptaron inicio en 1/3, recarga de 1/3 por básico o poción y habilidades de daño aumentado. Valores, nombres y multiplicadores numéricos temporales en [contrato de demo](docs/demo.md); no fijan balance definitivo.
 
-Decisión del responsable: Impacto consagrado del paladín no causa daño; aumenta defensa y resistencia de sus compañeros un 15% y las propias un 45%. Juicio del guardián causa daño alrededor del paladín. La demo interpreta el área como las ocho casillas vecinas y conserva como políticas temporales la duración, el redondeo y la resolución de dados descritos en su contrato.
+Por decisión del responsable, **Impacto consagrado** aumenta un **75 %** la armadura (defensa física) y la resistencia mágica del paladín y un **25 %** ambos atributos de los aliados vivos que estén a una casilla al lanzarlo. No causa daño. La demo mide esa distancia en pasos horizontales y verticales (distancia Manhattan), por lo que excluye las diagonales.
+
+**Juicio del guardián** causa daño alrededor del paladín. La demo incluye las ocho casillas vecinas, también las diagonales. La duración de la mejora, el redondeo y la resolución de dados siguen las políticas temporales del [contrato de demo](docs/demo.md#habilidades-del-paladín).
+
+## Estados provisionales de la demo
+
+Estos efectos y valores son de prueba. El ataque debe causar daño y el blanco debe sobrevivir. Los estados distintos pueden coexistir. Repetir uno renueva su duración sin acumularlo, salvo el veneno.
+
+| Ataque | Efecto en el enemigo | Fases enemigas |
+| --- | --- | ---: |
+| Paladín · básico | Provocación. Solo puede atacar al paladín que lo provocó mientras siga vivo. | 1 |
+| Guerrero · Corte furioso | Armadura rota. Pierde el 40 % de la armadura, con la reducción redondeada hacia arriba. | 2 |
+| Guerrero · Furia desatada | Quemadura. Pierde 3 de vida antes de actuar en cada fase. | 2 |
+| Mago · Lanza de hielo | Congela al blanco, salvo Choque térmico. No se mueve y puede atacar si tiene un objetivo a su alcance. Los enemigos de las ocho casillas vecinas pierden un paso por ralentización. | 1 |
+| Mago · Sobrecarga arcana | Aturdimiento. Puede moverse y pierde el ataque. Superconducción lo amplía a dos fases. | 1 |
+| Arquera · Disparo triple | Marca. Recibe un 25 % más de daño directo tras la defensa, redondeado hacia arriba. Los tres impactos se reparten el daño total al mismo blanco tras descontar la defensa una sola vez. | 2 |
+| Arquera · Flecha del firmamento | Sangrado. Pierde 2 de vida por casilla recorrida. | 2 |
+
+El [mando](docs/demo.md#habilidades-dirigidas) muestra los objetivos previstos de cada ulti dirigida antes de lanzar. La trayectoria respeta los muros.
+
+- **Furia desatada** abre una fisura horizontal o vertical de hasta cinco casillas. El suelo arde durante dos fases enemigas. Cada enemigo recibe 3 de daño al entrar en el fuego (6 con el talento Magma), como máximo una vez por fase, además de la posible quemadura del ataque.
+- **Sobrecarga arcana** alcanza hasta cuatro enemigos. El primero debe estar a dos casillas o menos. Cada salto elige al enemigo vivo más cercano que todavía no recibió el rayo y esté a dos casillas o menos del anterior. Conserva el 85 % de la potencia del salto anterior.
+- **Flecha del firmamento** atraviesa enemigos y prolonga la dirección del tiro hasta seis pasos horizontales o verticales en total. Admite apuntar en diagonal. Cada enemigo aplica la mitad de su armadura, redondeada hacia abajo.
+
+La **serpiente del cofre** envenena al causar daño. El personaje pierde 2 de vida al final de su siguiente turno y 4 al final del segundo. Otra mordida no reinicia un veneno activo. El **Eco errante** inflige daño mágico, reducido por la resistencia mágica. La [guía de la demo](docs/demo.md#estados-de-combate) explica cómo consultar los contadores.
+
+## Pasivas provisionales de la demo
+
+El [motor de pasivas](packages/core/src/passives.ts) aplica estas reglas de prueba mientras el personaje siga vivo. El [botón Pasiva](docs/demo.md#pasivas-de-clase) muestra el valor actual.
+
+- **Paladín · Juramento de hierro.** Absorbe el 30 % del daño directo que recibiría un aliado vivo a una casilla horizontal o vertical tras aplicar su defensa. La transferencia se redondea al entero más cercano y se limita a la vida actual del paladín. La primera transferencia positiva de cada ronda le da 25 de Fe, hasta el tope de 300.
+- **Guerrero · Sed de batalla.** Cada 10 % completo de vida máxima perdida añade un 5 % de daño. Recuperar vida reduce la bonificación según los mismos umbrales.
+- **Arquera · Ojo de halcón.** Durante su turno, hasta dar el primer paso, gana 15 puntos porcentuales de acierto con un máximo del 95 % y un 20 % de daño adicional.
+- **Mago · Resonancia elemental.** Sus ataques activan las reacciones siguientes si causan daño. El hielo incluye congelación y escarcha. Al expirar la congelación queda escarcha durante una fase enemiga, sin impedir el movimiento.
+
+| Reacción | Condición | Resultado |
+| --- | --- | --- |
+| Choque térmico | Básico contra hielo o especial contra quemadura normal o intensa | +50 % de daño. Consume hielo y quemadura. El especial no congela. |
+| Superconducción | Ulti contra hielo | Consume el hielo y aturde durante dos fases enemigas. |
+| Combustión | Básico contra quemadura normal o intensa | Quemadura intensa de 6 de daño por fase durante dos fases enemigas. |
+| Explosión tóxica | Básico contra una serpiente sin hielo ni quemadura | Su veneno natural causa 4 de daño a los demás enemigos de las ocho casillas vecinas. |
 
 ## Ritmo visual confirmado
 

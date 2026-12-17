@@ -8,6 +8,7 @@ import {
   Shield,
   Sparkles,
   Backpack,
+  Gift,
   Hand,
   Shirt,
   Footprints,
@@ -18,7 +19,12 @@ import {
   MoveHorizontal,
   Eye,
 } from "lucide-react";
-import { classes, equipmentSlots, abilities } from "@umbral/content";
+import {
+  classes,
+  equipmentSlots,
+  abilities,
+  combatPresentation,
+} from "@umbral/content";
 import type { Session, GameView } from "@umbral/protocol";
 import type { CampaignConnection } from "../connection/use-campaign";
 import { ResourceBar } from "../ui/resource-bar";
@@ -27,9 +33,22 @@ import { useImpactPresentation } from "../ui/use-impact-presentation";
 import { DieButtonArt } from "../ui/die-button-art";
 import { DiceRoll } from "../ui/dice-roll";
 import { InventoryDialog, type InventorySelection } from "./inventory-dialog";
+import { chestButtons, GearReward, rarityName } from "./gear-info";
+import { StatusGuide, StatusBadges } from "./status-guide";
+import { PassiveGuide } from "./passive-guide";
+import { TalentMenu } from "./talent-menu";
+import { UltimatePreview } from "./ultimate-preview";
+import { combatNotice } from "./combat-notice";
 import { perceivedEnemies, perceptionRange } from "./perceived-enemies";
 import { expeditionObjective } from "./expedition-objective";
 import type { Preferences } from "../ui/shared";
+
+type Ability = NonNullable<GameView["pendingAttack"]>["ability"];
+
+function aim(info: GameView["targets"][string] | undefined, ability: Ability) {
+  return ability === "ultimate" ? info?.ultimate : info;
+}
+
 export function Controller({
   connection,
   session,
@@ -41,9 +60,7 @@ export function Controller({
 }) {
   const { game, connected, pending, command, select } = connection;
   const [target, setTarget] = useState("");
-  const [selectedAbility, setSelectedAbility] = useState<
-    "basic" | "special" | "ultimate"
-  >("basic");
+  const [selectedAbility, setSelectedAbility] = useState<Ability>("basic");
   const [view, setView] = useState<"character" | "inventory">("character");
   const [inventorySelection, setInventorySelection] =
     useState<InventorySelection | null>(null);
@@ -74,10 +91,22 @@ export function Controller({
     [game?.activePlayerId, game?.round],
   );
   useEffect(() => {
+    const attack = game?.pendingAttack;
+    if (attack?.actorId === session.playerId) {
+      setSelectedAbility(attack.ability);
+      setTarget(attack.targetId);
+    }
+  }, [
+    game?.pendingAttack?.targetId,
+    game?.pendingAttack?.actorId,
+    game?.pendingAttack?.ability,
+    session.playerId,
+  ]);
+  useEffect(() => {
     if (!resolvedRollId) return;
     const timer = window.setTimeout(
       () => setDismissedRollId(resolvedRollId),
-      1250,
+      combatPresentation.rollResultMs,
     );
     return () => window.clearTimeout(timer);
   }, [resolvedRollId]);
@@ -120,17 +149,6 @@ export function Controller({
   if (!game) return null;
   const player = game.players.find((p) => p.id === session.playerId);
   if (!player) return <p>No encontramos tu personaje.</p>;
-  const shownHp =
-    attackInFlight &&
-    prior &&
-    game.events.some(
-      (event) =>
-        event.actorId &&
-        event.targetId === player.id &&
-        !prior.events.some((old) => old.id === event.id),
-    )
-      ? (prior.players.find((old) => old.id === player.id)?.hp ?? player.hp)
-      : player.hp;
   const current = game.players.find((p) => p.id === game.activePlayerId),
     active = current?.id === player.id && game.status === "ACTIVE";
   const enabled =
@@ -151,7 +169,7 @@ export function Controller({
     !game.pendingAttack &&
     !(player.classId === "paladin" && selectedAbility !== "basic") &&
     enemyIdsInRange.includes(target) &&
-    !!game.targets[target]?.valid &&
+    !!aim(game.targets[target], selectedAbility)?.valid &&
     player.resource >=
       (selectedAbility === "special"
         ? 100
@@ -186,18 +204,25 @@ export function Controller({
   const visibleEvents =
     (movementRolling || resultHidden) && prior ? prior.events : game.events;
   const lastDice = [...visibleEvents].reverse().find((e) => e.dice)?.dice;
-  const shownEnemies = enemiesInRange.map((enemy) => ({
-    ...enemy,
-    hp:
-      attackInFlight && prior
-        ? (prior.enemies.find((old) => old.id === enemy.id)?.hp ?? enemy.hp)
-        : enemy.hp,
-  }));
+  const notice =
+    resultHidden || (shownRoll && shownRoll.id !== dismissedRollId)
+      ? ""
+      : combatNotice(game, player.id);
+  const shownEnemies =
+    attackInFlight && prior
+      ? perceivedEnemies(player, prior.enemies)
+      : enemiesInRange;
+  const shownPlayer =
+    attackInFlight && prior
+      ? (prior.players.find((old) => old.id === player.id) ?? player)
+      : player;
+  const shownTargets = attackInFlight && prior ? prior.targets : game.targets;
+  const preview =
+    !paladinAbility && selectedAbility === "ultimate"
+      ? shownTargets[target]?.ultimate
+      : undefined;
   const nearby = [
-    ...game.chests.map((chest) => ({
-      ...chest,
-      name: chest.opened ? "Cofre abierto" : "Cofre sellado",
-    })),
+    ...chestButtons(game),
     ...game.zones,
     ...game.interactables.filter((object) => !object.used),
   ].filter(
@@ -207,24 +232,24 @@ export function Controller({
   const classInfo = classes[player.classId];
   const objective = expeditionObjective(attackInFlight && prior ? prior : game);
   const stats = [
-    { label: "Precisión", value: player.stats.accuracy, Icon: Crosshair },
-    { label: "Esquive", value: player.stats.dodge, Icon: Eye },
-    { label: "Agilidad", value: player.stats.agility, Icon: Wind },
-    { label: "Defensa física", value: player.stats.defense, Icon: Shield },
+    { label: "Precisión", value: shownPlayer.stats.accuracy, Icon: Crosshair },
+    { label: "Esquive", value: shownPlayer.stats.dodge, Icon: Eye },
+    { label: "Agilidad", value: shownPlayer.stats.agility, Icon: Wind },
+    { label: "Defensa física", value: shownPlayer.stats.defense, Icon: Shield },
     {
       label: "Resistencia mágica",
-      value: player.stats.resistance,
+      value: shownPlayer.stats.resistance,
       Icon: Sparkles,
     },
-    { label: "Alcance", value: player.stats.range, Icon: MoveHorizontal },
+    { label: "Alcance", value: shownPlayer.stats.range, Icon: MoveHorizontal },
     {
       label: "Daño físico",
-      value: player.stats.physicalDamage ?? classInfo.demoDamage.physical,
+      value: shownPlayer.stats.physicalDamage ?? classInfo.demoDamage.physical,
       Icon: Swords,
     },
     {
       label: "Daño mágico",
-      value: player.stats.magicDamage ?? classInfo.demoDamage.magic,
+      value: shownPlayer.stats.magicDamage ?? classInfo.demoDamage.magic,
       Icon: WandSparkles,
     },
   ];
@@ -276,7 +301,16 @@ export function Controller({
           aria-controls="panel-inventory"
           onClick={() => setView("inventory")}
         >
-          <Backpack size={16} /> Inventario
+          {shownPlayer.gearReward ? (
+            <Gift
+              size={16}
+              className="gear-gift"
+              aria-label="Recompensa disponible"
+            />
+          ) : (
+            <Backpack size={16} />
+          )}{" "}
+          Inventario
           <small>{player.inventory.filter(Boolean).length}/4</small>
         </button>
       </nav>
@@ -315,6 +349,12 @@ export function Controller({
           <span className="pill" title={objective?.detail}>
             {objective?.short ?? `#${player.slot + 1}`}
           </span>
+          <StatusGuide player={shownPlayer} enemies={shownEnemies} />
+          <PassiveGuide
+            player={shownPlayer}
+            players={game.players}
+            enemies={shownEnemies}
+          />
         </div>
         {shownRoll && shownRoll.id !== dismissedRollId && (
           <div
@@ -339,19 +379,26 @@ export function Controller({
         )}
         <section className={`character-card ${player.classId}`}>
           <div className="character-copy">
-            <span className="eyebrow">
-              {classes[player.classId].name} · NIVEL 1
-            </span>
-            <h1>{player.name}</h1>
+            <div className="hero-identity">
+              <div>
+                <span className="eyebrow">{classInfo.name}</span>
+                <h1 title={player.name}>{player.name}</h1>
+              </div>
+              <TalentMenu
+                player={shownPlayer}
+                revision={game.revision}
+                active={active}
+                enabled={enabled && player.hp > 0 && !game.pendingAttack}
+                attackPending={!!game.pendingAttack}
+                saving={pending?.action.type === "LEARN_TALENT"}
+                error={connection.error}
+                learn={(talentId, revision) =>
+                  command({ type: "LEARN_TALENT", talentId }, revision)
+                }
+              />
+            </div>
             <p>{classes[player.classId].title}</p>
-            <Health hp={shownHp} max={player.stats.maxHp} label />
-            {player.consecratedBuff && (
-              <p className="muted" role="status">
-                Impacto consagrado: defensa y resistencia +
-                {player.consecratedBuff.percent}% hasta el próximo turno del
-                paladín.
-              </p>
-            )}
+            <Health hp={shownPlayer.hp} max={shownPlayer.stats.maxHp} label />
             <div className="stat-grid" aria-label="Estadísticas del personaje">
               {stats.map(({ label, value, Icon }) => (
                 <div
@@ -378,7 +425,7 @@ export function Controller({
             src={classInfo.idlePortrait}
             alt={classes[player.classId].name}
           />
-          <ResourceBar classId={player.classId} value={player.resource} />
+          <ResourceBar classId={player.classId} value={shownPlayer.resource} />
         </section>
         <div className="control-columns">
           <section className="panel movement-panel">
@@ -454,15 +501,28 @@ export function Controller({
           <section className="panel attack-panel">
             <div className="panel-heading">
               <h2>Tu acción</h2>
-              <span>UNA POR TURNO</span>
+              {preview?.valid ? (
+                <UltimatePreview
+                  name={abilities[player.classId].ultimate}
+                  preview={preview}
+                  enemies={shownEnemies}
+                />
+              ) : (
+                <span>UNA POR TURNO</span>
+              )}
             </div>
             <div className="attack-name">
               <Swords />
               <div>
-                <h3>{classes[player.classId].attack}</h3>
+                <h3>
+                  {selectedAbility === "basic"
+                    ? classes[player.classId].attack
+                    : abilities[player.classId][selectedAbility]}
+                </h3>
                 <small>
-                  Alcance: {player.stats.range}{" "}
-                  {player.stats.range === 1 ? "casilla" : "casillas"}
+                  {selectedAbility === "ultimate" && !paladinAbility
+                    ? "Consultá el alcance en Estados"
+                    : `Alcance: ${player.stats.range} ${player.stats.range === 1 ? "casilla" : "casillas"}`}
                 </small>
               </div>
             </div>
@@ -472,37 +532,43 @@ export function Controller({
             {paladinAbility && (
               <p className="muted">
                 {selectedAbility === "special"
-                  ? "Aumenta defensa y resistencia: 45% para vos y 15% para tus compañeros. No causa daño."
+                  ? "Aumenta tu armadura y resistencia mágica un 75%. Los aliados vivos a una casilla al activar reciben un 25%, sin diagonales. No causa daño."
                   : "Daña a los enemigos en las ocho casillas alrededor de tu personaje."}
               </p>
             )}
             {!paladinAbility && (
               <div className="target-list">
-                {shownEnemies.map((enemy) => (
-                  <button
-                    key={enemy.id}
-                    disabled={!!game.pendingAttack}
-                    aria-pressed={target === enemy.id}
-                    className={target === enemy.id ? "selected" : ""}
-                    onClick={() => {
-                      if (game.pendingAttack) return;
-                      setTarget(enemy.id);
-                      select(enemy.id);
-                    }}
-                  >
-                    <span>
-                      {enemy.name}
-                      <small>
-                        {enemy.hp}/{enemy.maxHp} vida
-                      </small>
-                    </span>
-                    <b>
-                      {game.targets[enemy.id]?.valid
-                        ? `${game.targets[enemy.id].chance}%`
-                        : "Lejos"}
-                    </b>
-                  </button>
-                ))}
+                {shownEnemies.map((enemy) => {
+                  const shot = aim(shownTargets[enemy.id], selectedAbility);
+                  return (
+                    <button
+                      key={enemy.id}
+                      disabled={!!game.pendingAttack}
+                      aria-pressed={target === enemy.id}
+                      className={target === enemy.id ? "selected" : ""}
+                      onClick={() => {
+                        if (game.pendingAttack) return;
+                        setTarget(enemy.id);
+                        select(enemy.id);
+                      }}
+                    >
+                      <span>
+                        {enemy.name}
+                        <small>
+                          {enemy.hp}/{enemy.maxHp} vida
+                          <StatusBadges entity={enemy} />
+                        </small>
+                      </span>
+                      <b>
+                        {shot?.valid
+                          ? `${shot.chance}%`
+                          : selectedAbility === "ultimate"
+                            ? "Sin tiro"
+                            : "Lejos"}
+                      </b>
+                    </button>
+                  );
+                })}
                 {shownEnemies.length === 0 && (
                   <p className="muted">
                     {game.enemies.some((enemy) => enemy.hp > 0)
@@ -522,8 +588,9 @@ export function Controller({
                     !canAct ||
                     !!game.pendingAttack ||
                     (player.classId !== "paladin" &&
+                      selectedAbility !== ability &&
                       (!enemyIdsInRange.includes(target) ||
-                        !game.targets[target]?.valid)) ||
+                        !aim(game.targets[target], ability)?.valid)) ||
                     (player.classId === "paladin" &&
                       ability === "ultimate" &&
                       nearbyEnemies.length === 0) ||
@@ -614,9 +681,11 @@ export function Controller({
                       command({ type: "INTERACT", targetId: object.id })
                     }
                   >
-                    {"kind" in object && object.kind === "pillar"
-                      ? `Activar ${object.name}`
-                      : `Interactuar: ${object.name}`}
+                    {"lootId" in object && object.lootId && object.opened
+                      ? `Recoger ${object.name}`
+                      : "kind" in object && object.kind === "pillar"
+                        ? `Activar ${object.name}`
+                        : `Interactuar: ${object.name}`}
                   </button>
                 ))}
               </div>
@@ -671,7 +740,27 @@ export function Controller({
             <h2>
               <Backpack size={18} /> Inventario
             </h2>
-            <span>{player.inventory.filter(Boolean).length} / 4 ESPACIOS</span>
+            {shownPlayer.gearReward ? (
+              <GearReward
+                key={shownPlayer.gearReward.level}
+                reward={shownPlayer.gearReward}
+                player={shownPlayer}
+                items={game.items}
+                enabled={
+                  enabled &&
+                  player.hp > 0 &&
+                  !game.pendingAttack &&
+                  !attackInFlight
+                }
+                claim={(level) =>
+                  command({ type: "CLAIM_GEAR", level }, game.revision)
+                }
+              />
+            ) : (
+              <span>
+                {player.inventory.filter(Boolean).length} / 4 ESPACIOS
+              </span>
+            )}
           </div>
           <div className="bag-grid">
             {player.inventory.map((id, index) => {
@@ -680,16 +769,14 @@ export function Controller({
                 <button
                   key={index}
                   className={`bag-slot ${item ? "filled" : ""}`}
+                  data-rarity={item && (item.gear?.rarity ?? "common")}
+                  aria-haspopup="dialog"
                   title={
                     item
                       ? `${item.name} · ${item.allowedClasses.map((id) => classes[id].name).join(", ")}`
                       : "Espacio vacío"
                   }
-                  disabled={
-                    !canAct ||
-                    !item ||
-                    !item.allowedClasses.includes(player.classId)
-                  }
+                  disabled={!item}
                   onClick={() =>
                     item &&
                     setInventorySelection({
@@ -702,14 +789,14 @@ export function Controller({
                   <span className="bag-index">0{index + 1}</span>
                   {item ? itemIcon(item) : <PlusMark />}
                   <span>{item?.name ?? "Vacío"}</span>
-                  {item && <small>Ver acciones</small>}
+                  {item && <small>{rarityName(item.gear)} · Ver detalle</small>}
                 </button>
               );
             })}
           </div>
           <div className="panel-heading equipment-title">
             <h3>Equipo</h3>
-            <span>SOLO MODIFICA ESTADÍSTICAS</span>
+            <span>TOCÁ UNA PIEZA PARA VER SUS BONOS</span>
           </div>
           <div className="equipment-stage">
             <div className="inventory-portrait" aria-hidden="true">
@@ -725,7 +812,9 @@ export function Controller({
                     <button
                       className={`equipment-slot equipment-slot-${slot} ${item ? "filled" : ""}`}
                       key={slot}
-                      disabled={!canAct || !item}
+                      disabled={!item}
+                      aria-haspopup="dialog"
+                      data-rarity={item && (item.gear?.rarity ?? "common")}
                       onClick={() =>
                         item &&
                         setInventorySelection({
@@ -743,20 +832,7 @@ export function Controller({
                       </span>
                       {itemIcon(item, slot as keyof typeof equipmentSlots)}
                       <b>{item?.name ?? "Sin equipar"}</b>
-                      {item && (
-                        <small>
-                          {[
-                            item.defense && `+${item.defense} DEF`,
-                            item.resistance && `+${item.resistance} RES`,
-                            item.physicalDamage &&
-                              `+${item.physicalDamage} daño físico`,
-                            item.magicDamage &&
-                              `+${item.magicDamage} daño mágico`,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
-                      )}
+                      {item && <small>{rarityName(item.gear)}</small>}
                     </button>
                   );
                 })}
@@ -769,7 +845,7 @@ export function Controller({
                     return item ? (
                       <button
                         key={slot}
-                        disabled={!canAct}
+                        aria-haspopup="dialog"
                         onClick={() =>
                           setInventorySelection({
                             origin: "equipment",
@@ -791,10 +867,11 @@ export function Controller({
         </section>
       </div>
       <div className="controller-footer">
-        <span>
-          {lastDice
-            ? `Últimos dados: ${lastDice.join(" · ")}`
-            : "Los dados esperan su momento."}
+        <span role="status" className={notice ? "combat-notice" : undefined}>
+          {notice ||
+            (lastDice
+              ? `Últimos dados: ${lastDice.join(" · ")}`
+              : "Los dados esperan su momento.")}
         </span>
         <button
           className="button gold"
@@ -809,6 +886,8 @@ export function Controller({
           key={inventorySelection.itemId}
           selection={inventorySelection}
           item={selectedItem}
+          equipment={player.equipment}
+          items={game.items}
           replacedItem={
             inventorySelection.origin === "bag" && replacedId
               ? game.items[replacedId]
@@ -816,7 +895,14 @@ export function Controller({
           }
           bagPosition={player.inventory.indexOf(inventorySelection.itemId)}
           hasSpace={player.inventory.includes(null)}
-          enabled={canAct && inventorySelection.revision === game.revision}
+          enabled={
+            canAct &&
+            !game.pendingAttack &&
+            player.hp > 0 &&
+            inventorySelection.revision === game.revision &&
+            (inventorySelection.origin !== "bag" ||
+              selectedItem.allowedClasses.includes(player.classId))
+          }
           onCancel={() => setInventorySelection(null)}
           onConfirm={(action) => {
             command(action, inventorySelection.revision);

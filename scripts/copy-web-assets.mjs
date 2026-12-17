@@ -16,6 +16,7 @@ const paths = [
   "arquera/generated",
   "enemigos/goblin/generated",
   "enemigos/goblin_archer/generated",
+  "enemigos/wisp/generated",
   "mapas/generated",
   "mapas/collision.json",
   "mapas/Scene_Overview.png",

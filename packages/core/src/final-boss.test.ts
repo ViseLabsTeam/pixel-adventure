@@ -67,10 +67,14 @@ describe("pilares del umbral", () => {
     const first = interact(game, "pillar-1");
     expect(first.actionUsed).toBe(true);
     expect(first.enemies).toHaveLength(0);
-    expect(first.events.at(-1)?.kind).toBe("PILLAR");
+    expect(first.events.slice(-2)).toMatchObject([
+      { kind: "PILLAR", actorId: "one", targetId: "pillar-1" },
+      { kind: "XP_GAINED", amount: 25 },
+    ]);
     const next = resolve(first, "one", { type: "END_TURN" }, arena, () => 1);
     const summoned = interact(next, "pillar-2");
     expect(summoned.actionUsed).toBe(true);
+    expect(summoned.players.map((p) => p.progress?.xp)).toEqual([50, 50]);
     expect(summoned.interactables.every((object) => object.used)).toBe(true);
     expect(summoned.enemies).toHaveLength(1);
     expect(summoned.enemies[0]).toMatchObject({

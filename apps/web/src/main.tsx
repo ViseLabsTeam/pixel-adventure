@@ -127,8 +127,16 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+const root = createRoot(document.getElementById("root")!);
+if (
+  location.pathname === "/animaciones" ||
+  location.pathname === "/animaciones/"
+) {
+  void import("./preview/studio").then(({ Studio }) => root.render(<Studio />));
+} else {
+  root.render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+}

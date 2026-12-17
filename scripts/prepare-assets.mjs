@@ -56,7 +56,38 @@ for (const [id, { folder, portraitSource, clips }] of Object.entries(
     .resize({ height: 160, kernel: "nearest" })
     .png()
     .toFile(`${directory}/portrait.png`);
+  const projectile = recipes.enemies[id].projectile;
+  if (projectile) {
+    // Recentrar cada flecha y destello. La sombra del GIF queda bajo y=220.
+    const source = `${folder}/${projectile}`;
+    const frames = [];
+    for (let page = 0; page < 6; page++) {
+      const cropped = await sharp(`assets/${source}`, { page })
+        .extract({ left: 0, top: 0, width: 320, height: 220 })
+        .png()
+        .toBuffer();
+      const { data, info } = await sharp(cropped)
+        .trim({ background: "#00000000" })
+        .png()
+        .toBuffer({ resolveWithObject: true });
+      frames.push({
+        input: data,
+        left: page * 100 + Math.floor((100 - info.width) / 2),
+        top: Math.floor((100 - info.height) / 2),
+      });
+    }
+    await sharp({
+      create: { width: 600, height: 100, channels: 4, background: "#00000000" },
+    })
+      .composite(frames)
+      .png()
+      .toFile(`${directory}/projectile.png`);
+  }
   enemies[id] = {
+    ...(projectile && {
+      projectile: `${folder}/generated/projectile.png`,
+      projectileSource: `${folder}/${projectile}`,
+    }),
     source: `${folder}/${portraitSource}`,
     attackSource: clips.basic ? `${folder}/${clips.basic}` : null,
     portrait: `${folder}/generated/portrait.png`,
@@ -103,6 +134,7 @@ console.log(
 );
 
 await import("./prepare-animations.mjs");
+await import("./prepare-archer-preview.mjs");
 await import("./prepare-dice.mjs");
 await import("./prepare-terrain.mjs");
 await import("./prepare-map.mjs");
