@@ -138,3 +138,4 @@ await import("./prepare-archer-preview.mjs");
 await import("./prepare-dice.mjs");
 await import("./prepare-terrain.mjs");
 await import("./prepare-map.mjs");
+await import("./prepare-sanctuary.mjs");

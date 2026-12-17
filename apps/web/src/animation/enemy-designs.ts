@@ -2,8 +2,44 @@ import { drawChestSnake } from "./chest-snake";
 import { drawEcho } from "./echo";
 import { drawGoblinKing } from "./goblin-king";
 import { drawSentinel } from "./sentinel";
+import { moonEnemy } from "./moon-enemies";
 
 export const designs = {
+  "moon-specter": {
+    name: "Espectro lunar",
+    draw: moonEnemy("specter"),
+    range: 1,
+    move: "Teletransporte",
+    attack: "Garra espectral",
+  },
+  "crystal-guardian": {
+    name: "Guardián de cristal",
+    draw: moonEnemy("guardian"),
+    range: 1,
+    move: "Marcha",
+    attack: "Golpe de cristal",
+  },
+  "abyss-siren": {
+    name: "Sirena abisal",
+    draw: moonEnemy("siren"),
+    range: 3,
+    move: "Deslizamiento",
+    attack: "Onda de atracción",
+  },
+  "cursed-willow": {
+    name: "Sauce maldito",
+    draw: moonEnemy("willow"),
+    range: 3,
+    move: "Marcha de raíces",
+    attack: "Raíces malditas",
+  },
+  selene: {
+    name: "Selene, reina del eclipse",
+    draw: moonEnemy("selene"),
+    range: 3,
+    move: "Vuelo",
+    attack: "Eclipse lunar",
+  },
   sentinel: {
     name: "Centinela del umbral",
     draw: drawSentinel,
@@ -44,6 +80,7 @@ export function drawDesign(
   ms: number,
   target: { x: number; y: number },
   effects: boolean,
+  phase: 1 | 2 | 3 = 1,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -58,6 +95,9 @@ export function drawDesign(
     (target.x - 4) * 70,
     (target.y - 2) * 70,
     effects,
+    true,
+    false,
+    phase,
   );
   ctx.restore();
 }

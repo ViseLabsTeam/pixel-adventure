@@ -21,6 +21,11 @@ type Actor = keyof typeof actors | DesignId;
 const names: Record<Actor, string> = {
   "goblin-archer": "Goblin arquero",
   sentinel: designs.sentinel.name,
+  "moon-specter": designs["moon-specter"].name,
+  "crystal-guardian": designs["crystal-guardian"].name,
+  "abyss-siren": designs["abyss-siren"].name,
+  "cursed-willow": designs["cursed-willow"].name,
+  selene: designs.selene.name,
   snake: designs.snake.name,
   wisp: designs.wisp.name,
   "final-boss": designs["final-boss"].name,
@@ -169,6 +174,7 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
     y: 2,
   });
   const [effects, setEffects] = useState(true);
+  const [phase, setPhase] = useState<1 | 2 | 3>(1);
   const [playing, setPlaying] = useState(
     () => !matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
@@ -192,6 +198,8 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
   const single =
     goblinWalk || (!!design && (id !== "wisp" || action === "walk"));
   const aimed = !!design && action === "basic";
+  const expanded = aimed && design.range === 3;
+  const rows = expanded ? 9 : 5;
   const plan =
     action === "basic" ? flightPlan(id, center, target, 1) : undefined;
   const direction = plan?.action ?? action;
@@ -279,12 +287,12 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
         canvas.current,
       );
     else if (refined.current && hasDesign(id))
-      drawDesign(refined.current, id, action, ms, target, effects);
+      drawDesign(refined.current, id, action, ms, target, effects, phase);
     else if (refined.current && goblin)
       drawGoblinStage(refined.current, action, ms, target, effects);
     else if (refined.current && clip)
       drawStage(refined.current, clip, ms, target, effects, true);
-  }, [clip, gesture, ms, target, effects, goblin, action, id, full]);
+  }, [clip, gesture, ms, target, effects, goblin, action, id, full, phase]);
   return (
     <div className={compare ? "workbench comparison" : "workbench"}>
       <section>
@@ -297,10 +305,23 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
                     {draft ? "En juego" : "Original"}
                   </div>
                 )}
-                <div className="stage">
-                  {Array.from({ length: 45 }, (_, i) => {
+                <div
+                  className="stage"
+                  style={
+                    expanded
+                      ? {
+                          aspectRatio: "1",
+                          gridTemplateRows: "repeat(9, 1fr)",
+                          maxWidth: "min(630px, 67vh)",
+                          marginInline: "auto",
+                        }
+                      : undefined
+                  }
+                >
+                  {Array.from({ length: rows * 9 }, (_, i) => {
                     const x = i % 9,
-                      y = Math.floor(i / 9),
+                      row = Math.floor(i / 9),
+                      y = row - (expanded ? 2 : 0),
                       distance =
                         Math.abs(x - center.x) + Math.abs(y - center.y),
                       selected =
@@ -311,7 +332,7 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
                     return (
                       <button
                         key={i}
-                        aria-label={`${draft ? "Destino" : "Casilla"} ${x + 1}, ${y + 1}`}
+                        aria-label={`${draft ? "Destino" : "Casilla"} ${x + 1}, ${row + 1}`}
                         aria-pressed={selected}
                         disabled={
                           !!full ||
@@ -340,7 +361,7 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
                   {clip || single ? (
                     <canvas
                       width={630}
-                      height={350}
+                      height={rows * 70}
                       ref={draft ? refined : canvas}
                       aria-label={
                         draft
@@ -433,6 +454,22 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
                 </option>
               ))}
             </select>
+            {id === "selene" && aimed && (
+              <select
+                aria-label="Fase lunar"
+                value={phase}
+                onChange={(e) => {
+                  setPhase(Number(e.target.value) as 1 | 2 | 3);
+                  setMs(0);
+                }}
+              >
+                {[1, 2, 3].map((n) => (
+                  <option key={n} value={n}>
+                    Fase {n}
+                  </option>
+                ))}
+              </select>
+            )}
             {compare && (action === "idle" || action === "walk") && (
               <label>
                 <input
@@ -517,8 +554,12 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
       {design && aimed && (
         <p>
           Elegí el objetivo a{" "}
-          {design.range === 1 ? "una casilla" : "una o dos casillas"}. Desactivá
-          «Efectos» para revisar el gesto.
+          {design.range === 1
+            ? "una casilla"
+            : expanded
+              ? "una, dos o tres casillas"
+              : "una o dos casillas"}
+          . Desactivá «Efectos» para revisar el gesto.
         </p>
       )}
       {plan && !design && (

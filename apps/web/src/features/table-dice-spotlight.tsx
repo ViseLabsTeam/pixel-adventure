@@ -30,7 +30,7 @@ export function describeDamage(
   targetName?: string,
 ) {
   const amount = event.amount ?? 0;
-  if (event.kind === "ATTACK_D6" && event.actorId) {
+  if ((event.kind === "ATTACK_D6" || event.surprise) && event.actorId) {
     // IDs encode campaign, revision, sequence and kind. Reactions may appear
     // between individual hits, and the D6 already carries the combined damage.
     const prefix = event.id.slice(
@@ -81,9 +81,11 @@ function describeRoll(game: GameView, event: GameEvent): Roll {
           ? `${target?.name ?? "El objetivo"} esquivó el ataque.`
           : ["MISS", "ATTACK_MISS_ROLL"].includes(event.kind)
             ? "El ataque falló"
-            : kind === "d20"
-              ? "Impactó. Ahora tirá el D6."
-              : describeDamage(game, event, target?.name),
+            : event.surprise
+              ? "Sorpresa ×1,50 · " + describeDamage(game, event, target?.name)
+              : kind === "d20"
+                ? "Impactó. Ahora tirá el D6."
+                : describeDamage(game, event, target?.name),
   };
 }
 

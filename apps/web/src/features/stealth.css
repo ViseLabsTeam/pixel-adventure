@@ -1,0 +1,26 @@
+.movement-panel h2[data-sight="hidden"] {
+  color: #9de5c7;
+}
+.movement-panel h2[data-sight="searching"] {
+  color: #f8d173;
+}
+.movement-panel h2[data-sight="alert"] {
+  color: #ff9c80;
+}
+.surprise-bonus {
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 5px 1px;
+  border: 1px solid #56856a;
+  border-radius: 6px;
+  color: #a1eacd;
+  background: linear-gradient(160deg, #193b2c, #0e201b);
+  font-size: 11px;
+  line-height: 1.1;
+}
+.surprise-bonus strong {
+  color: #fff1bd;
+  font-size: 15px;
+}

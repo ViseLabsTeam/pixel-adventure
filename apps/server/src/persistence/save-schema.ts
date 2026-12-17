@@ -8,6 +8,7 @@ import {
   eventSchema,
   progressSchema,
   gearSchema,
+  facingSchema,
 } from "@umbral/protocol";
 const integer = z.number().int().nonnegative();
 const coordinate = z.number().int();
@@ -57,6 +58,9 @@ export const saveSchema = z.object({
   round: integer,
   phase: z.enum(["MOVEMENT", "ACTION"]),
   encounterMode: z.enum(["EXPLORATION", "COMBAT"]).optional(),
+  perceptionVersion: z.literal(1).optional(),
+  stage: z.union([z.literal(1), z.literal(2)]).optional(),
+  sanctuaryVersion: z.literal(1).optional(),
   movementMode: z.enum(["EXPLORATION", "COMBAT"]).optional(),
   movementSpent: integer.max(6).optional(),
   activePlayerId: z.string().nullable(),
@@ -71,6 +75,7 @@ export const saveSchema = z.object({
         classId: z.enum(["paladin", "warrior", "mage", "archer"]),
         progress: progressSchema.optional(),
         claimedGearLevel: integer.min(1).max(6).optional(),
+        crossed: z.literal(true).optional(),
         slot: integer.max(3),
         hp: integer,
         resource: integer.max(300),
@@ -110,6 +115,17 @@ export const saveSchema = z.object({
       id: z.string(),
       archetypeId: z.string().optional(),
       effects: enemyEffectsSchema.optional(),
+      awareness: z
+        .strictObject({
+          facing: facingSchema,
+          memory: z
+            .strictObject({
+              ...point,
+              remaining: z.union([z.literal(1), z.literal(2)]),
+            })
+            .optional(),
+        })
+        .optional(),
       name: z.string(),
       hp: integer,
       maxHp: integer.positive(),

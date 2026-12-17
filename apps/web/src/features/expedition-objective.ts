@@ -1,6 +1,20 @@
 import type { GameView } from "@umbral/protocol";
 
 export function expeditionObjective(game: GameView) {
+  if (game.stage === 2) {
+    const boss = game.enemies.find((e) => e.archetypeId === "selene");
+    if (!boss) return null;
+    const phase = boss.lunarPhase ?? 1;
+    return {
+      short: `Selene · ${boss.hp} PV`,
+      detail:
+        phase === 3
+          ? "Eclipse · Separá al grupo más de dos casillas"
+          : phase === 2
+            ? "Luna llena · Evitá quedar junto al blanco"
+            : "Nivel 2 · Cruzá el santuario y derrotá a Selene al norte",
+    };
+  }
   const pillars = game.interactables.filter(
     (object) => object.kind === "pillar",
   );
@@ -15,6 +29,13 @@ export function expeditionObjective(game: GameView) {
   }
   if (boss.hp > 0)
     return { short: `Rey · ${boss.hp} PV`, detail: `Derrotá al ${boss.name}` };
+  if (game.stage === 1) {
+    const living = game.players.filter((p) => p.hp > 0);
+    return {
+      short: `Cruce ${living.filter((p) => p.crossed).length}/${living.length}`,
+      detail: "Cada viajero vivo debe cruzar la puerta del Santuario",
+    };
+  }
   const remaining = game.enemies.filter((enemy) => enemy.hp > 0).length;
   return remaining
     ? {

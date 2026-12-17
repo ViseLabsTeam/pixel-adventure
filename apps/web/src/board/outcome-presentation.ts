@@ -4,6 +4,15 @@ import type { GameView } from "@umbral/protocol";
 type Event = GameView["events"][number];
 type Point = { x: number; y: number };
 
+// A surprise attack resolves in the D20 revision. It has no damage roll,
+// including when defense absorbs the hit completely.
+export function delaysAttack(event: Event) {
+  return (
+    event.kind === "ATTACK_D6" ||
+    (event.kind === "ATTACK_D20" && event.surprise === true)
+  );
+}
+
 export function isBoardAttack(event: Event) {
   return Boolean(
     event.actorId &&

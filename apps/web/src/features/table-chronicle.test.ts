@@ -10,6 +10,14 @@ const event = (id: string, kind: string): GameEvent => ({
 });
 
 describe("recentActionEvents", () => {
+  it("incluye la apertura manual y el obelisco sin desplazar acciones por botín automático", () => {
+    const loot = { ...event("lunar", "LOOT"), actorId: "player" };
+    const obelisk = event("marea", "OBELISK");
+    expect(recentActionEvents([loot, event("auto", "LOOT"), obelisk])).toEqual([
+      loot,
+      obelisk,
+    ]);
+  });
   it("muestra las últimas dos acciones en orden y excluye avisos de turno", () => {
     const events = [
       event("inicio", "START"),

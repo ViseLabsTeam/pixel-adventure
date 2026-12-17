@@ -2484,6 +2484,16 @@ footer {
   min-height: 0;
   max-height: none;
   aspect-ratio: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.game-canvas.camera-dragging,
+.game-canvas.camera-dragging canvas {
+  cursor: grabbing;
+}
+.table-view:has(.game-canvas[data-camera-view="overview"])
+  :is(.table-chronicle, .table-objective) {
+  visibility: hidden;
 }
 .table-mode .board-status {
   position: absolute;
@@ -2827,6 +2837,16 @@ footer {
 }
 .nearby-actions .button {
   font-size: 9px;
+}
+.controller .attack-panel .lunar-actions .button {
+  width: 100%;
+  min-height: 28px;
+  font-size: 12px;
+  white-space: normal;
+  line-height: 1.1;
+  color: #c4faff;
+  border-color: #5ab2ba;
+  background: #15343f;
 }
 .inventory-portrait {
   display: none;
@@ -4077,6 +4097,36 @@ footer {
 }
 .table-mode .table-dice-spotlight {
   top: calc(var(--table-hud-height) + 10px);
+}
+/* Mantener despejada la trayectoria entre el atacante y sus blancos. */
+@media (min-width: 760px) {
+  .game-canvas ~ .table-dice-spotlight {
+    --roll-width: min(31vw, 400px);
+    width: var(--roll-width);
+    left: calc(12px + var(--roll-width) / 2);
+  }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .game-canvas ~ .table-dice-spotlight {
+    width: 220px;
+    left: 118px;
+    min-height: 0;
+    padding: 7px;
+  }
+  .table-dice-spotlight .table-dice-portrait,
+  .table-dice-spotlight .eyebrow {
+    display: none;
+  }
+  .table-dice-spotlight .table-dice-content > strong {
+    font-size: 12px;
+  }
+  .table-view .table-objective {
+    max-width: 30vw;
+    font-size: 11px;
+  }
+  .table-view:has(.table-dice-spotlight) .table-chronicle {
+    visibility: hidden;
+  }
 }
 .table-objective {
   position: absolute;

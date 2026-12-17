@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import Phaser from "phaser";
 import {
   actorRecipes,
@@ -6,6 +7,7 @@ import {
   classes,
   combatPresentation,
   courtyardSpawns,
+  moonSanctuary,
   diceTimings,
   movementStepMs,
 } from "@umbral/content";
@@ -28,20 +30,16 @@ import { impactKnockback, isDamagingImpact } from "./impact-knockback";
 import {
   BOARD_OFFSET as OFFSET,
   TILE_SIZE as TILE,
-  cameraScrollRange,
-  centeredScroll,
-  followScroll,
   initialFocusTile,
-  nearbyGroupFocus,
-  scrollToWorldOrigin,
   tileCenter,
-  worldOriginToScroll,
-  worldViewport,
-  zoomForExtraTiles,
 } from "./camera-geometry";
+import { TableCamera, type CameraUI } from "./table-camera";
+import { bindCamera } from "./camera-input";
+import { CameraControls } from "./camera-controls";
 import treeLayers from "../../../../assets/mapas/generated/trees.json";
 import { designs, hasDesign, type DesignId } from "../animation/enemy-designs";
 import { prepareEnemy, playEnemyAttack } from "./enemy-art";
+import { addMoonSite } from "./moon-decor";
 import { mageArt, prepareHero, playHeroAttack, type HeroArt } from "./mage-art";
 import { warriorArt } from "./warrior-art";
 import { paladinArt } from "./paladin-art";
@@ -50,11 +48,14 @@ import { showPeriodicDamage, updateMarkers } from "./status-markers";
 import { showPassiveImpact, updatePassiveAura } from "./passive-effects";
 import { castTargets, passiveImpacts } from "./passive-impacts";
 import { FissureLayer } from "./fissure";
+import { paintCones, updateVisionMarker, visionPlan } from "./vision";
+import "./vision.css";
 import { criticalFlash, playCounter, playDodge } from "./outcome-effects";
 import {
   impactLabel,
   impactTiming,
   isBoardAttack,
+  delaysAttack,
   rollDodgeDelay,
 } from "./outcome-presentation";
 const heroArt = {
@@ -142,7 +143,7 @@ class Courtyard extends Phaser.Scene {
   private gridSignature = "";
   private scenerySignature = "";
   private initialCameraCenter: { x: number; y: number };
-  private cameraStateSignature = "";
+  director?: TableCamera;
   ready = false;
   positions = new Map<string, { x: number; y: number }>();
   displayedHp = new Map<string, number>();
@@ -151,10 +152,12 @@ class Courtyard extends Phaser.Scene {
   private heroCasts = 0;
   private presentationEpoch = 0;
   private ground?: FissureLayer;
+  cones?: Phaser.GameObjects.Graphics;
+  private vision = visionPlan([]);
   private pendingFissure?: string;
   private syncMarkers(waitForImpact = false) {
     const { players, enemies } = this.snapshot;
-    const entities = [...players, ...enemies];
+    const entities = [...players.filter((p) => !p.crossed), ...enemies];
     for (const entity of entities) {
       const actor = this.actors.get(entity.id);
       if (!actor) continue;
@@ -192,7 +195,11 @@ class Courtyard extends Phaser.Scene {
   initialized = false;
   visualJobs = new Set<() => void>();
   finishPresentation() {
-    if (this.visualJobs.size === 0 && this.snapshot.animationPending)
+    if (this.visualJobs.size) return;
+    this.director?.finish();
+    if (this.snapshot.status === "WON" || this.snapshot.status === "LOST")
+      this.onFinalStrike();
+    else if (this.snapshot.animationPending)
       this.onAnimationComplete(this.snapshot.revision);
   }
   setActorDepth(actor: Phaser.GameObjects.Container) {
@@ -402,99 +409,17 @@ class Courtyard extends Phaser.Scene {
       },
     });
   }
-  moveCamera(x: number, y: number, duration = 350) {
-    const camera = this.cameras.main;
-    const viewport = worldViewport(camera, camera.zoom);
-    const range = cameraScrollRange(
-      this.snapshot.map,
-      viewport,
-      this.initialCameraCenter,
-    );
-    const nextOrigin = followScroll(
-      tileCenter(
-        nearbyGroupFocus(
-          this.snapshot.players.filter((player) => player.hp > 0),
-          { x, y },
-          viewport,
-        ),
-      ),
-      scrollToWorldOrigin(
-        { x: camera.scrollX, y: camera.scrollY },
-        camera,
-        viewport,
-      ),
-      viewport,
-      camera.zoom,
-      range,
-    );
-    const next = worldOriginToScroll(nextOrigin, camera, viewport);
-    this.tweens.killTweensOf(camera);
-    if (duration && !this.preferences.reducedMotion)
-      this.tweens.add({
-        targets: camera,
-        scrollX: next.x,
-        scrollY: next.y,
-        duration,
-      });
-    else camera.setScroll(next.x, next.y);
-  }
-  configureCamera(center = false) {
-    const camera = this.cameras.main;
-    if (!camera.width || !camera.height) return;
-    camera.setZoom(zoomForExtraTiles(camera));
-    const viewport = worldViewport(camera, camera.zoom);
-    const range = cameraScrollRange(
-      this.snapshot.map,
-      viewport,
-      this.initialCameraCenter,
-    );
-    camera.setBounds(
-      range.minX,
-      range.minY,
-      range.maxX - range.minX + viewport.width,
-      range.maxY - range.minY + viewport.height,
-    );
-    if (center) {
-      const scroll = worldOriginToScroll(
-        centeredScroll(this.initialCameraCenter, viewport),
-        camera,
-        viewport,
-      );
-      camera.setScroll(scroll.x, scroll.y);
-    }
-  }
-  update() {
+  update(_time: number, delta: number) {
     if (!this.ready) return;
     this.ground?.draw(this.time.now, this.preferences.reducedMotion);
-    const camera = this.cameras.main;
-    const viewport = worldViewport(camera, camera.zoom);
-    const origin = scrollToWorldOrigin(
-      { x: camera.scrollX, y: camera.scrollY },
-      camera,
-      viewport,
-    );
-    const signature = [
-      camera.zoom,
-      origin.x,
-      origin.y,
-      viewport.width,
-      viewport.height,
-    ].join(":");
-    if (signature === this.cameraStateSignature) return;
-    this.cameraStateSignature = signature;
-    const host = this.game.canvas.parentElement;
-    if (!host) return;
-    host.dataset.cameraZoom = String(camera.zoom);
-    host.dataset.cameraLeft = String(origin.x);
-    host.dataset.cameraTop = String(origin.y);
-    host.dataset.cameraWorldWidth = String(viewport.width);
-    host.dataset.cameraWorldHeight = String(viewport.height);
+    this.director?.tick(delta);
   }
   healthOffset(
     entity: GameView["players"][number] | GameView["enemies"][number],
   ) {
     if ("classId" in entity) return entity.classId === "paladin" ? -96 : -89;
-    return entity.archetypeId === "final-boss"
+    return entity.archetypeId === "final-boss" ||
+      entity.archetypeId === "selene"
       ? -96
       : hasDesign(entity.archetypeId)
         ? -76
@@ -705,13 +630,15 @@ class Courtyard extends Phaser.Scene {
     preferences: Preferences,
     private report: (status: string) => void,
     private onAnimationComplete: (revision: number) => void,
+    private onFinalStrike: () => void,
+    private onCameraChange: (ui: CameraUI) => void,
   ) {
     super("courtyard");
     this.snapshot = snapshot;
     this.preferences = preferences;
     const focus = initialFocusTile(
-      snapshot.players,
-      courtyardSpawns,
+      snapshot.players.filter((p) => !p.crossed),
+      snapshot.stage === 2 ? moonSanctuary.spawns : courtyardSpawns,
       snapshot.activePlayerId,
       snapshot.round,
     );
@@ -721,14 +648,19 @@ class Courtyard extends Phaser.Scene {
     this.load.on("loaderror", () =>
       this.report("No se pudieron cargar todos los gráficos."),
     );
-    this.load.image("courtyard", "/assets/mapas/generated/courtyard.webp");
+    this.load.image(
+      "courtyard",
+      this.snapshot.stage === 2
+        ? moonSanctuary.image
+        : "/assets/mapas/generated/courtyard.webp",
+    );
     preloadArcher(this);
     this.load.spritesheet(
       "goblin-arrow",
       `/assets/${actorRecipes.enemies["goblin-archer"].folder}/generated/projectile.png`,
       { frameWidth: 100, frameHeight: 100 },
     );
-    for (const layer of treeLayers)
+    for (const layer of this.snapshot.stage === 2 ? [] : treeLayers)
       this.load.image("tree-" + layer.id, `/assets/${layer.image}`);
     for (const id of Object.keys(actorArt) as (keyof typeof actorArt)[]) {
       if (hasDesign(id)) continue;
@@ -797,16 +729,18 @@ class Courtyard extends Phaser.Scene {
             repeat: action.startsWith("idle") ? -1 : 0,
           });
     }
+    const moon = this.snapshot.stage === 2;
+    const scale = TILE / (moon ? moonSanctuary.tileSize : 16);
     if (this.textures.exists("courtyard"))
       this.add
         .image(
-          OFFSET - 494 * (TILE / 16),
-          OFFSET - 366 * (TILE / 16),
+          OFFSET - (moon ? 0 : 494 * scale),
+          OFFSET - (moon ? 0 : 366 * scale),
           "courtyard",
         )
         .setOrigin(0, 0)
-        .setScale(TILE / 16);
-    for (const layer of treeLayers) {
+        .setScale(scale);
+    for (const layer of moon ? [] : treeLayers) {
       if (!this.textures.exists("tree-" + layer.id)) continue;
       const image = this.add
         .image(
@@ -819,20 +753,29 @@ class Courtyard extends Phaser.Scene {
       image.setDepth(10 + (layer.footY - 366) / 16 - this.snapshot.map.minY);
     }
     this.ground = new FissureLayer(this.add.graphics());
+    this.cones = this.add.graphics().setName("vision-cones");
     this.grid = this.add.graphics();
     this.highlights = this.add.graphics();
     this.decor = this.add.container(0, 0);
-    this.configureCamera(true);
+    this.director = new TableCamera(
+      this.cameras.main,
+      this.game.canvas.parentElement!,
+      this.snapshot,
+      this.preferences,
+      this.initialCameraCenter,
+      this.onCameraChange,
+    );
     this.ready = true;
-    this.paint(this.snapshot);
+    this.paint(this.snapshot, this.vision);
     this.report(
       this.textures.exists("courtyard")
         ? "ready"
         : "No se pudo cargar la imagen del mapa.",
     );
   }
-  paint(state: GameView) {
+  paint(state: GameView, vision = visionPlan(state.enemies)) {
     this.snapshot = state;
+    this.vision = vision;
     if (!this.ready) return;
     if (this.preferences.reducedMotion) {
       // The latest snapshot supplies the final HP. Ignore any scheduled
@@ -846,6 +789,7 @@ class Courtyard extends Phaser.Scene {
       for (const done of this.visualJobs) done();
     }
     const grid = this.grid!;
+    paintCones(this.cones!, state.enemies, vision);
     const epoch = this.presentationEpoch;
     const gridSignature = `${this.preferences.grid}:${state.map.minX}:${state.map.minY}:${state.map.width}:${state.map.height}`;
     if (gridSignature !== this.gridSignature) {
@@ -902,6 +846,19 @@ class Courtyard extends Phaser.Scene {
             .setOrigin(0.5),
         );
       for (const chest of state.chests) {
+        if (state.stage === 2) {
+          addMoonSite(
+            this.decor!,
+            chest,
+            "chest",
+            !chest.opened
+              ? "ready"
+              : chest.pendingLoot || chest.lootId
+                ? "pending"
+                : "used",
+          );
+          continue;
+        }
         const x = OFFSET + chest.x * TILE + 35,
           y = OFFSET + chest.y * TILE + 35,
           g = this.add.graphics();
@@ -917,6 +874,20 @@ class Courtyard extends Phaser.Scene {
         this.decor!.add(g);
       }
       for (const object of state.interactables) {
+        if (state.stage === 2) {
+          if (
+            object.kind === "lotus" ||
+            object.kind === "reviver" ||
+            object.kind === "obelisk"
+          )
+            addMoonSite(
+              this.decor!,
+              object,
+              object.kind,
+              object.used ? "used" : "ready",
+            );
+          continue;
+        }
         if (object.used && object.kind !== "pillar") continue;
         const x = OFFSET + object.x * TILE + 35;
         const y = OFFSET + object.y * TILE + 35;
@@ -942,6 +913,11 @@ class Courtyard extends Phaser.Scene {
         );
       }
       for (const zone of state.zones) {
+        if (state.stage === 2) {
+          if (zone.kind === "fountain")
+            addMoonSite(this.decor!, zone, "fountain");
+          continue;
+        }
         const x = OFFSET + zone.x * TILE + 35,
           y = OFFSET + zone.y * TILE + 35,
           g = this.add.graphics();
@@ -976,6 +952,9 @@ class Courtyard extends Phaser.Scene {
       ? state.events.filter((event) => !this.seen.has(event.id))
       : [];
     const { byAttack, splash } = passiveImpacts(freshEvents);
+    const pulls = this.preferences.reducedMotion
+      ? []
+      : freshEvents.filter((e) => e.kind === "PULL" && e.path?.length === 2);
     if (!state.fissure || this.preferences.reducedMotion)
       this.pendingFissure = undefined;
     else {
@@ -1018,7 +997,8 @@ class Courtyard extends Phaser.Scene {
     }
     const movementDurations = new Map<string, number>();
     let cameraDuration = 0;
-    for (const entity of [...state.players, ...state.enemies]) {
+    const present = state.players.filter((p) => !p.crossed);
+    for (const entity of [...present, ...state.enemies]) {
       visible.add(entity.id);
       const player = "classId" in entity;
       let actor = this.actors.get(entity.id);
@@ -1109,7 +1089,11 @@ class Courtyard extends Phaser.Scene {
         y = OFFSET + entity.y * TILE + 30;
       const previous = this.positions.get(entity.id);
       this.positions.set(entity.id, { x: entity.x, y: entity.y });
-      if (previous && (previous.x !== entity.x || previous.y !== entity.y)) {
+      if (
+        previous &&
+        (previous.x !== entity.x || previous.y !== entity.y) &&
+        !pulls.some((p) => p.targetId === entity.id)
+      ) {
         const artId = player
           ? entity.classId
           : hasPoseAtlas(entity.archetypeId) && actor.getByName("sprite")
@@ -1169,11 +1153,25 @@ class Courtyard extends Phaser.Scene {
         }
         this.tweens.killTweensOf(actor);
         const done = this.beginVisual();
+        const blink =
+          artId === "moon-specter" && !this.preferences.reducedMotion;
         this.tweens.add({
           targets: actor,
-          x,
-          y,
-          duration: this.preferences.reducedMotion ? 0 : moveDuration,
+          ...(blink
+            ? {
+                alpha: 0,
+                yoyo: true,
+                onYoyo: () => {
+                  actor!.setPosition(x, y);
+                  this.setActorDepth(actor!);
+                },
+              }
+            : { x, y }),
+          duration: this.preferences.reducedMotion
+            ? 0
+            : blink
+              ? moveDuration / 2
+              : moveDuration,
           onUpdate: () => this.setActorDepth(actor!),
           onComplete: () => {
             this.setActorDepth(actor!);
@@ -1210,20 +1208,29 @@ class Courtyard extends Phaser.Scene {
           );
       }
       if (!(previous && (previous.x !== entity.x || previous.y !== entity.y))) {
-        const opponents = player ? state.enemies : state.players;
-        const nearest = opponents
-          .filter((opponent) => opponent.hp > 0 && opponent.x !== entity.x)
-          .sort(
-            (a, b) =>
-              (a.y === entity.y ? 0 : 100) +
-              Math.abs(a.x - entity.x) +
-              Math.abs(a.y - entity.y) -
-              ((b.y === entity.y ? 0 : 100) +
-                Math.abs(b.x - entity.x) +
-                Math.abs(b.y - entity.y)),
-          )[0];
-        if (nearest && (player || entity.archetypeId !== archerId || !previous))
-          this.face(actor, entity.x, nearest.x);
+        const facing = !player && vision.watchers.get(entity.id)?.facing;
+        if (facing) {
+          if (facing === "W" || facing === "E")
+            this.face(actor, 0, facing === "W" ? -1 : 1);
+        } else {
+          const opponents = player ? state.enemies : present;
+          const nearest = opponents
+            .filter((opponent) => opponent.hp > 0 && opponent.x !== entity.x)
+            .sort(
+              (a, b) =>
+                (a.y === entity.y ? 0 : 100) +
+                Math.abs(a.x - entity.x) +
+                Math.abs(a.y - entity.y) -
+                ((b.y === entity.y ? 0 : 100) +
+                  Math.abs(b.x - entity.x) +
+                  Math.abs(b.y - entity.y)),
+            )[0];
+          if (
+            nearest &&
+            (player || entity.archetypeId !== archerId || !previous)
+          )
+            this.face(actor, entity.x, nearest.x);
+        }
       }
       this.setActorDepth(actor);
       const previousHp = this.displayedHp.get(entity.id);
@@ -1255,7 +1262,25 @@ class Courtyard extends Phaser.Scene {
     }
     // Keep expired effects independent of the slower health bar animation.
     this.syncMarkers(true);
-    if (active) this.moveCamera(active.x, active.y, cameraDuration || 350);
+    for (const enemy of state.enemies) {
+      const actor = this.actors.get(enemy.id);
+      if (!actor) continue;
+      const above = (p: { x: number; y: number }) =>
+        p.x === enemy.x && p.y === enemy.y - 1;
+      updateVisionMarker(
+        this,
+        actor,
+        vision.watchers.get(enemy.id),
+        this.healthOffset(enemy),
+        present.some(above) || state.enemies.some(above),
+      );
+    }
+    this.director?.sync(
+      state,
+      this.preferences,
+      cameraDuration,
+      freshEvents.some((e) => e.kind === "LUNAR_PHASE"),
+    );
     const stagedHp = new Map<string, number>();
     let attackDelay = movementDurations.size ? movementStepMs : 0;
     for (const [index, event] of state.events.entries()) {
@@ -1277,6 +1302,23 @@ class Courtyard extends Phaser.Scene {
               : diceTimings.d20 + combatPresentation.rollResultMs;
         if (!this.preferences.reducedMotion) {
           const done = this.beginVisual();
+          if (event.kind === "ATTACK_MISS_ROLL") {
+            const from = state.players.find((p) => p.id === event.actorId);
+            const target = state.enemies.find((e) => e.id === event.targetId);
+            if (from && target)
+              this.director?.attack(
+                {
+                  actor: from.classId,
+                  from,
+                  targets: [target],
+                  path: [],
+                  ability: event.ability ?? "basic",
+                  duration: rollDuration,
+                  hit: false,
+                },
+                true,
+              );
+          }
           const dodgeDelay = rollDodgeDelay(event, rollDuration);
           if (dodgeDelay === undefined)
             this.time.delayedCall(rollDuration, done);
@@ -1298,7 +1340,7 @@ class Courtyard extends Phaser.Scene {
               );
             });
         }
-        if (event.kind === "ATTACK_D6") attackDelay += rollDuration;
+        if (delaysAttack(event)) attackDelay += rollDuration;
         continue;
       }
       if (["ATTACK_D20", "ATTACK_MISS_ROLL", "ATTACK_D6"].includes(event.kind))
@@ -1360,7 +1402,17 @@ class Courtyard extends Phaser.Scene {
         stagedHp.set(entity.id, afterHp);
         return [{ hit, target, entity, afterHp }];
       });
-      const entity = ward ? player : impacts[0]?.entity;
+      const pull =
+        event.kind === "ENEMY"
+          ? pulls.find(
+              (p) =>
+                p.actorId === event.actorId && p.targetId === event.targetId,
+            )
+          : undefined;
+      const beforePull = pulls.find(
+        (p) => p.targetId === event.targetId && state.events.indexOf(p) > index,
+      )?.path?.[0];
+      const entity = ward ? player : (beforePull ?? impacts[0]?.entity);
       if (!entity) continue;
       const ability = ward ? "special" : (event.ability ?? "basic");
       const classId =
@@ -1378,6 +1430,28 @@ class Courtyard extends Phaser.Scene {
               : 1100;
       const startAttack = () => {
         if (!actor.active || epoch !== this.presentationEpoch) return;
+        if (from)
+          this.director?.attack({
+            from,
+            actor: player?.classId ?? attacker?.archetypeId ?? "",
+            ability,
+            duration,
+            phase: attacker?.lunarPhase,
+            targets: ward
+              ? present.filter(
+                  (p) =>
+                    p.hp > 0 &&
+                    Math.max(Math.abs(p.x - from.x), Math.abs(p.y - from.y)) <=
+                      1,
+                )
+              : [
+                  entity,
+                  ...impacts.slice(1).map((i) => i.entity),
+                  ...(pull?.path ?? []),
+                ],
+            path: event.path ?? [],
+            hit: ward || hits.some((hit) => isDamagingImpact(hit)),
+          });
         if (from) this.face(actor, from.x, entity.x);
         const flight =
           enemyArtId && from
@@ -1415,6 +1489,22 @@ class Courtyard extends Phaser.Scene {
               impact.afterHp,
               from,
             );
+            if (
+              impact.hit === event &&
+              pull?.path &&
+              !this.preferences.reducedMotion
+            ) {
+              const dest = tileCenter(pull.path[1]);
+              this.tweens.add({
+                targets: impact.target,
+                x: dest.x,
+                y: dest.y - 5,
+                duration: 280,
+                ease: "Sine.easeOut",
+                onUpdate: () => this.setActorDepth(impact.target),
+                onComplete: this.beginVisual(),
+              });
+            }
           }
         };
         if (event.kind === "COUNTER") {
@@ -1491,6 +1581,7 @@ class Courtyard extends Phaser.Scene {
             () => this.preferences.reducedMotion,
             show,
             this.beginVisual(),
+            attacker?.lunarPhase,
           );
           return;
         }
@@ -1573,16 +1664,29 @@ class Courtyard extends Phaser.Scene {
   }
 }
 export default function GameBoard({
+  onFinalStrike,
   game,
+  visionView = game,
   preferences,
   onAnimationComplete,
 }: {
   game: GameView;
+  visionView?: GameView;
   preferences: Preferences;
   onAnimationComplete: (revision: number) => void;
+  onFinalStrike: () => void;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState("loading");
+  const [showCones, setShowCones] = useState(true);
+  const [cameraUI, setCameraUI] = useState<CameraUI>({
+    view: "auto",
+    markers: [],
+  });
+  const vision = useMemo(
+    () => visionPlan(visionView.enemies),
+    [visionView.enemies],
+  );
   const host = useRef<HTMLDivElement>(null),
     scene = useRef<Courtyard | null>(null);
   useEffect(() => {
@@ -1596,8 +1700,13 @@ export default function GameBoard({
         if (mounted) setStatus(status);
       },
       onAnimationComplete,
+      onFinalStrike,
+      (ui) => {
+        if (mounted) setCameraUI(ui);
+      },
     );
     scene.current = level;
+    const unbind = bindCamera(host.current, () => level.director);
     const engine = new Phaser.Game({
       type: Phaser.AUTO,
       parent: host.current,
@@ -1615,11 +1724,7 @@ export default function GameBoard({
       const height = Math.round(entry.contentRect.height);
       if (width && height) {
         engine.scale.resize(width, height);
-        if (level.ready) level.configureCamera();
-        const active = level.snapshot.players.find(
-          (player) => player.id === level.snapshot.activePlayerId,
-        );
-        if (level.ready && active) level.moveCamera(active.x, active.y);
+        level.director?.resize();
       }
     });
     observer.observe(host.current);
@@ -1628,6 +1733,7 @@ export default function GameBoard({
     }, 15000);
     return () => {
       mounted = false;
+      unbind();
       observer.disconnect();
       window.clearTimeout(timeout);
       engine.destroy(true);
@@ -1637,11 +1743,44 @@ export default function GameBoard({
   useEffect(() => {
     if (scene.current) {
       scene.current.preferences = preferences;
-      scene.current.paint(game);
+      scene.current.paint(game, vision);
     }
-  }, [game, preferences]);
+  }, [game, preferences, vision, attempt]);
+  useEffect(() => {
+    scene.current?.cones?.setVisible(showCones);
+  }, [showCones, status]);
   return (
     <>
+      {status === "ready" && (
+        <CameraControls
+          mode={preferences.cameraMode}
+          {...cameraUI}
+          onZoom={(factor) => scene.current?.director?.manual(factor)}
+          onCenter={() => scene.current?.director?.center()}
+          onOverview={() => scene.current?.director?.overview()}
+        />
+      )}
+      {vision.watchers.size > 0 && (
+        <div className="vision-tools">
+          {visionView.stealth && <span role="status">En sigilo</span>}
+          <button
+            type="button"
+            data-testid="vision-toggle"
+            aria-pressed={showCones}
+            title={
+              showCones ? "Ocultar conos de visión" : "Mostrar conos de visión"
+            }
+            onClick={() => setShowCones((value) => !value)}
+          >
+            {showCones ? (
+              <Eye size={17} aria-hidden />
+            ) : (
+              <EyeOff size={17} aria-hidden />
+            )}
+            Conos de visión
+          </button>
+        </div>
+      )}
       {status !== "ready" && (
         <div className="board-load-status" role="status">
           {status === "loading" ? "Cargando mapa y personajes…" : status}
@@ -1657,10 +1796,14 @@ export default function GameBoard({
       )}
       <div
         data-board-status={status}
+        data-vision-cells={showCones ? vision.cells.size : 0}
+        data-searching={vision.searching}
+        data-alert={vision.alert}
         className="game-canvas"
+        data-stage={game.stage ?? 1}
         ref={host}
         role="img"
-        aria-label={`Tablero por casillas. Ronda ${game.round}. ${game.players.map((p) => `${p.name}: casilla ${p.x},${p.y}`).join(". ")}`}
+        aria-label={`Tablero por casillas. Ronda ${game.round}. ${game.players.map((p) => `${p.name}: casilla ${p.x},${p.y}`).join(". ")}${vision.watchers.size ? `. En búsqueda: ${vision.searching}. En alerta: ${vision.alert}.` : ""}`}
       />
     </>
   );

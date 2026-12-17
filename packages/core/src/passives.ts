@@ -4,7 +4,11 @@ import { spentSteps } from "./movement";
 
 function adjacent(a: Player, b: Player) {
   return (
-    a.hp > 0 && b.hp > 0 && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1
+    !a.crossed &&
+    !b.crossed &&
+    a.hp > 0 &&
+    b.hp > 0 &&
+    Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1
   );
 }
 

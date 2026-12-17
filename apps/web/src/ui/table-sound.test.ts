@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Preferences } from "./shared";
 
 const preferences: Preferences = {
+  cameraMode: "dynamic",
   sound: false,
   tableSound: true,
   volume: 0.6,

@@ -1,0 +1,179 @@
+.modal.preferences-modal {
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.camera-setting .setting-row {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+.camera-setting select {
+  font: inherit;
+  font-size: 14px;
+  background: #111c16;
+  border: 1px solid #637253;
+  border-radius: 4px;
+  color: #ffe2a0;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.camera-setting select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.camera-setting p {
+  font-size: 13px;
+  line-height: 1.25;
+  color: #bdd0be;
+}
+@media (max-height: 730px), (max-width: 480px) {
+  .modal.preferences-modal {
+    padding: 18px;
+  }
+  .preferences-modal .setting-row {
+    padding-block: 10px;
+  }
+  .preferences-modal > .button {
+    margin-top: 14px;
+  }
+  .preferences-modal .setting-row input[type="range"] {
+    min-width: 0;
+  }
+}
+
+.camera-controls {
+  position: absolute;
+  right: 18px;
+  bottom: 68px;
+  z-index: 7;
+  width: 174px;
+  height: 66px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: 22px 1fr;
+  padding: 0 2px 2px;
+  border-radius: 6px;
+  border: 1px solid #647057;
+  box-shadow: 0 2px 6px #06100999;
+  background: #101b16ef;
+  pointer-events: none;
+  user-select: none;
+}
+.camera-state {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #dfd3af;
+  font-size: 13px;
+}
+.camera-controls[data-view="manual"] .camera-state {
+  color: #b4ebd3;
+}
+.camera-controls button {
+  pointer-events: auto;
+  touch-action: manipulation;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0;
+  background: #25332b;
+  color: #e1ead9;
+  margin: 1px;
+}
+.camera-controls button:hover,
+.camera-controls button[aria-pressed="true"],
+.camera-controls[data-view="manual"] .camera-center {
+  color: #ffe2a0;
+  border-color: #b6995b;
+  background: #382f1c;
+}
+.camera-controls button:active {
+  background: #62512b;
+}
+.camera-controls button:focus-visible {
+  outline-offset: -2px;
+}
+.camera-marker {
+  pointer-events: none;
+  user-select: none;
+  position: absolute;
+  z-index: 3;
+  width: 30px;
+  height: 30px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #ffe09a;
+  border-radius: 50%;
+  background: #122921;
+  box-shadow:
+    0 0 0 2px #101710,
+    0 2px 6px #061009d9;
+}
+.camera-marker img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  image-rendering: pixelated;
+}
+.camera-marker span {
+  position: absolute;
+  inset: 0;
+}
+.camera-marker span::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: calc(100% + 1px);
+  border-block: 6px solid transparent;
+  border-left: 8px solid #ffe09a;
+  filter: drop-shadow(1px 0 1px #090e0b);
+}
+@media (max-width: 740px) {
+  .camera-controls {
+    right: 9px;
+    bottom: 84px;
+    width: 118px;
+    height: 104px;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 22px 1fr 1fr;
+  }
+  .camera-state {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .table-view:has(.camera-controls) .table-chronicle {
+    max-width: calc(100vw - 140px);
+  }
+}
+@media (max-height: 420px) {
+  .camera-controls {
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: 17px 1fr;
+    width: 160px;
+    height: 55px;
+    right: 9px;
+    bottom: 50px;
+    font-size: 11px;
+  }
+  .camera-controls .camera-state {
+    font-size: 11px;
+  }
+  .table-view:has(.camera-controls) .vision-tools {
+    flex-direction: row;
+    right: 9px;
+    bottom: 9px;
+  }
+  .table-view:has(.camera-controls) .vision-tools > * {
+    min-height: 32px;
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  .table-view:has(.camera-controls) .table-chronicle {
+    max-width: calc(100vw - 228px);
+  }
+}

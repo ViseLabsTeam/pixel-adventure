@@ -6,6 +6,7 @@ import {
   movementStepMs,
 } from "@umbral/content";
 import type { Game, Action } from "@umbral/core";
+
 export function animationDuration(
   previous: Game,
   next: Game,
@@ -15,21 +16,39 @@ export function animationDuration(
   const player = previous.players.find((p) => p.id === playerId);
   if (player && action.type === "ROLL_MOVEMENT") return diceTimings.d6;
   if (player && action.type === "MOVE_STEP") return movementStepMs;
+  const surprise =
+    (action.type === "ATTACK" || action.type === "CAST_PALADIN") &&
+    next.events.some(
+      (event) =>
+        event.kind === "ATTACK_D20" &&
+        event.surprise &&
+        event.id.startsWith(`${next.id}:${next.revision}:`) &&
+        event.actorId === playerId,
+    );
+  if (player && (surprise || action.type === "ROLL_ATTACK_D6")) {
+    const damageRoll = action.type === "ROLL_ATTACK_D6";
+    const ability = damageRoll
+      ? previous.pendingAttack?.ability
+      : action.ability;
+    // Un reflejo letal puede cerrar la ronda dentro de la misma revisión.
+    return (
+      (damageRoll ? diceTimings.d6 : diceTimings.d20) +
+      combatPresentation.rollResultMs +
+      animationTimings[player.classId][ability ?? "basic"] +
+      combatPresentation.totalMs +
+      enemyPhaseDuration(previous, next)
+    );
+  }
   if (player && action.type === "ATTACK")
     return diceTimings.d20 + combatPresentation.rollResultMs;
   if (player && action.type === "CAST_PALADIN")
     return action.ability === "special"
       ? animationTimings.paladin.special
       : diceTimings.d20 + combatPresentation.rollResultMs;
-  if (player && action.type === "ROLL_ATTACK_D6")
-    return (
-      diceTimings.d6 +
-      combatPresentation.rollResultMs +
-      animationTimings[player.classId][
-        previous.pendingAttack?.ability ?? "basic"
-      ] +
-      combatPresentation.totalMs
-    );
+  return enemyPhaseDuration(previous, next);
+}
+
+function enemyPhaseDuration(previous: Game, next: Game) {
   const oldIds = new Set(previous.events.map((e) => e.id));
   const attacks = next.events.filter(
     (event) =>

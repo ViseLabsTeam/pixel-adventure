@@ -156,7 +156,33 @@ El servidor gobierna el límite de 20 segundos útiles de cada turno de jugador.
 
 Al comprobar la salida: primero se verifica si quedan personajes vivos. Si no queda ninguno, se aplica derrota; no se permite que una condición vacía de «todos los vivos cruzaron» avance una partida perdida. Si hay vivos y todos están esperando la salida, se realiza una única transición. Los muertos conservan su estado.
 
-La demo persiste `encounterMode`, `movementMode` y `movementSpent` para separar proximidad, asignación de movimiento del turno y pasos consumidos. Los campos opcionales permiten cargar snapshots anteriores; el servidor normaliza esos valores al procesar comandos. La exploración se activa sin enemigos vivos a distancia Manhattan menor o igual a siete de ningún jugador vivo, y concede seis pasos por turno sin tirada. La pérdida de sigilo y la percepción orientada siguen pendientes. Se implementa como política explícita, sin asumir movimiento libre simultáneo ni introducir acciones adicionales.
+### Transición del patio al Santuario en la demo
+
+La [creación de campaña](apps/server/src/application/campaigns.ts) asigna `stage: 1` al patio. El [inicio directo](apps/web/src/features/home.tsx) de `/#/santuario` solicita `stage: 2` al crear la mesa local u online. El servidor prepara el escenario en el lobby y los personajes empiezan con su equipo inicial. Las campañas anteriores sin `stage` mantienen el final del patio.
+
+En una partida activa de etapa 1 el mando envía `INTERACT` con `targetId: "exit"`. El [motor](packages/core/src/index.ts) exige proximidad, acción disponible, todos los pilares activos y el rey derrotado. La espera individual se guarda como `crossed: true`. El cruce emite `CROSS` y cierra el turno. Los personajes en espera quedan fuera de la selección de actores y blancos enemigos.
+
+Al cerrarse la ronda con supervivientes en espera y nadie vivo en el patio, [enableSanctuary](packages/core/src/sanctuary.ts) instala el mapa de 43 × 51 casillas y las 16 [apariciones](packages/content/src/moon-enemies.ts). Reubica al grupo por plaza, aplica la recuperación, limpia la espera, los estados temporales, la fisura y el botín abandonado y reinicia la percepción. La transición emite `STAGE` dentro de la misma revisión. El [esquema de guardado](apps/server/src/persistence/save-schema.ts) admite etapa y espera opcionales. `validateStage` comprueba las condiciones de espera y la correspondencia del segundo escenario con el mapa y sus enemigos.
+
+La vista expone `stage`, la espera individual y la fase de Selene en `lunarPhase`, calculada según la vida restante. El servidor resuelve la atracción (`PULL`), las raíces (`root`), el reflejo y el daño de área. Los cambios de fase se anuncian mediante `LUNAR_PHASE`. La derrota de Selene con supervivientes cierra la campaña en `WON`. Ver [reglas provisionales](rpg-cooperativo-reglas-v01.md#santuario-provisional-de-la-demo).
+
+### Interacciones del Santuario
+
+Al entrar en la segunda etapa por cruce o inicio directo, el motor fija `sanctuaryVersion: 1` y copia del [contenido](packages/content/src/prototype.ts) cinco cofres, siete interactuables y una zona de fuente. Reinicia `fountainUsed` para que beber en el patio no consuma el uso del Santuario. La versión pertenece al estado del escenario y es independiente de la versión general del guardado.
+
+Los guardados ya situados en la etapa 2 sin `sanctuaryVersion` mantienen vacías las listas `chests`, `interactables`, `zones` y `fountainUsed`. Se evita insertar obstáculos bajo personajes existentes. Para la versión 1, [validateStage](packages/core/src/sanctuary.ts) comprueba el catálogo, las posiciones, los usos y las identidades de los objetos y de las serpientes generadas por los cofres. Cada uso de fuente corresponde a un jugador de la campaña y su identificador solo puede aparecer una vez.
+
+El mando envía `INTERACT` con el `targetId` del sitio. El motor valida la distancia, la acción y las [condiciones de uso](docs/demo.md#objetos-del-santuario). Los obeliscos emiten `OBELISK` con el recurso efectivamente restaurado. El loto emite `GATHER`, el altar emite `REVIVE` y la fuente emite `HEAL` con origen `FOUNTAIN`.
+
+La [vista de campaña](apps/server/src/application/campaigns.ts) indica a la mesa si hay botín pendiente mediante `pendingLoot`. Solo los mandos compatibles reciben el `lootId` pendiente. El campo `used` de la fuente se calcula para cada mando. La mesa mantiene la fuente visible para todo el grupo. La [vista previa](apps/web/src/preview/moon-site-detail.tsx) usa el [catálogo público](packages/content/src/moon-sites.ts) para mostrar ubicaciones y rutas sin ejecutar interacciones.
+
+### Percepción de la demo
+
+El servidor inicia las campañas nuevas con `game.perceptionVersion: 1`. Cada enemigo conserva en `awareness` su orientación cardinal y, si procede, una memoria con la última casilla conocida y una o dos fases enemigas restantes. El motor deriva el sigilo del grupo y la visión de cada enemigo vivo. La vista expone `stealth` y `vision` (orientación, estado y casillas visibles). Los clientes no deciden la detección ni reciben la memoria interna.
+
+La demo persiste `encounterMode`, `movementMode` y `movementSpent` para distinguir el modo del grupo, la asignación de movimiento y los pasos gastados. En la versión 1 hay exploración mientras ningún enemigo vivo esté alertado o buscando. Los guardados sin versión mantienen la proximidad a siete casillas Manhattan y no reciben la bonificación de sigilo. En ambos casos se explora por turnos con seis pasos sin dado y una acción.
+
+El servidor evalúa el sigilo antes de revelar al atacante. Incluso el fallo revela su posición. Si el ataque inicial acierta, resuelve el daño con el D20 y ×1,50 en el mismo comando, sin crear un `pendingAttack` ni tirar D6. La comprobación de impacto sigue dependiendo de la habilidad.
 
 ## 9. Contratos de comandos
 
@@ -185,7 +211,7 @@ Ejemplo conceptual de un movimiento:
 | `USE_ITEM` | Propiedad, existencia, cantidad, requisitos y acción disponible. |
 | `OPEN_CHEST` | Estado del cofre, distancia y costo definido por reglas. |
 | `TRANSFER_ITEM` | Propietario actual, receptor y capacidad cuando se defina. |
-| `CROSS_EXIT` | Personaje vivo y acceso válido a la salida. |
+| `CROSS_EXIT` | Contrato previsto para la salida individual. La demo usa `INTERACT` sobre `exit`. |
 | `ACTIVATE_ALTAR` | Requisitos y costo de resurrección cuando se definan. |
 | `END_TURN` | Opción de omisión según el reglamento final. |
 
@@ -230,7 +256,11 @@ Pared, hierba alta y pozo corresponden a las combinaciones de bloqueo acordadas.
 
 La posición autoritativa utiliza coordenadas enteras de casilla. El tablero convierte casillas a píxeles y anima el desplazamiento. La distancia, la percepción orientada y los algoritmos de línea de visión se concentran en el motor; se probarán especialmente esquinas y obstáculos.
 
-Al entrar en el encuentro, el tablero centra la cámara en el conjunto de jugadores presentes en sus casillas de aparición. El encuadre añade seis casillas visibles por eje respecto del encuadre sin zoom y sigue suavemente el centro de los compañeros cercanos al jugador activo; los jugadores muy separados no sacan al activo de la vista.
+La [cámara de la mesa](apps/web/src/board/table-camera.ts) conserva en el cliente el centro en píxeles del mundo, el zoom y la vista actual. El [cálculo del encuadre](apps/web/src/board/camera-framing.ts) usa el tamaño del lienzo y la altura del panel superior. Al iniciar el encuentro se toma como referencia el grupo en sus apariciones. El zoom base reserva al menos seis casillas adicionales por eje respecto de la escala 1. En seguimiento automático, la separación del grupo amplía el campo y los compañeros muy distantes pierden peso en el encuadre. Los retratos de borde indican la dirección de los personajes vivos fuera de campo que siguen en el tablero.
+
+La [preferencia local](apps/web/src/ui/shared.tsx) `cameraMode` admite `strategic`, `dynamic` y `cinematic`. Si falta o es inválida, se usa `dynamic`. La vista de la sesión puede ser `auto`, `manual` u `overview`. El arrastre y el zoom manual cancelan los movimientos automáticos. La rueda conserva el punto del mundo bajo el puntero dentro de los límites del mapa. Ni los ataques ni los cambios de turno restablecen el seguimiento. Se recupera al centrar, cambiar de modo o salir del mapa completo con el mismo botón.
+
+Los [planos de ataque](apps/web/src/board/camera-shots.ts) se calculan sobre la duración del clip, sus blancos y su trayectoria. El modo estratégico evita mover la cámara si la acción ya está en cuadro. El dinámico usa un encuadre conjunto. El cinematográfico sincroniza planos con la preparación, el recorrido y el impacto, y puede enfocar a Selene al cambiar de fase. Con movimiento reducido se omiten esos planos y las vibraciones y se actualiza el encuadre sin interpolación. La cámara no envía comandos, no prolonga las animaciones de juego ni condiciona su acuse. Ver los [controles de la mesa](docs/demo.md#cámara-de-la-mesa).
 
 Definir antes de integrar arte: tamaño nativo del tile, tamaño de cada sprite, punto de apoyo, direcciones disponibles, nombres de animación, FPS y capas. El tamaño exacto sigue pendiente y debe acordarse con el equipo de arte.
 
@@ -250,7 +280,9 @@ La bolsa contiene cuatro espacios y el equipo cuatro ranuras: casco, guantes, pa
 
 Un objeto de inventario contiene un `itemInstanceId` único y un `definitionId` que apunta al catálogo. Cambiar de dueño no cambia la identidad. Un cofre guarda su resolución; el automático por sala limpia no vuelve a resolver cofres abiertos antes.
 
-El personaje maligno del DM recibe eventos del juego y presenta diálogos asociados a inicio, detección, combate, muerte, botín y transición. Los enemigos toman decisiones programadas. La propagación de alarmas respeta la regla «un enemigo percibe a otro alertado»; la cadena y el comportamiento sin visión directa permanecen pendientes.
+El personaje maligno del DM recibe eventos del juego y presenta diálogos asociados a inicio, detección, combate, muerte, botín y transición. Los enemigos toman decisiones programadas.
+
+La [política provisional de percepción](docs/demo.md#percepción-alarmas-y-sigilo) limita la alarma a un salto desde los testigos directos. El receptor debe ver al emisor. Se comunica una casilla fija y se investiga hasta dos fases enemigas sin nueva información. Para atacar hace falta visión directa. Los conos incluyen los bordes a 45° de cada lado y alcanzan cinco casillas Manhattan, seis para el goblin arquero, el Rey de los Goblins y Selene. Los muros lógicos bloquean la visión, incluso entre dos esquinas contiguas en diagonal.
 
 Las primeras tablas pueden tener datos provisionales para comprobar infraestructura, claramente identificados como contenido de prueba. Las estadísticas y habilidades definitivas siguen en standby.
 
@@ -391,7 +423,8 @@ Logs estructurados: identificador de campaña, revisión, tipo de comando, durac
 | Turnos | Orden del lobby, una acción, movimiento cerrado después de actuar, habilidad fallida consumida. |
 | Movimiento | Cuatro direcciones, d6 sorteado una vez, ocupación por aliados y cada tipo de obstáculo. |
 | Impacto y daño | Heridas, distancia, evasión, multiplicadores del d6, defensa plana y ausencia de efecto especial por sacar 20. |
-| Sigilo | Ataque inicial con factor 1,50 y ninguna tirada adicional del d6; percepción/alarma según reglas cerradas. |
+| Percepción | Bordes, espalda, muros, alarma de un salto, dos fases de búsqueda sin ataques a ciegas y recuperación de memoria tras recargar. |
+| Sigilo | Acierto inicial ×1,50 sin D6, fallo que revela, área sin D100 del paladín, reintentos sin repetir tiradas y partidas antiguas por proximidad. |
 | Botín | Cofre resuelto una vez, resultado malo antes de limpiar y botín seguro al limpiar; transferencia sin duplicación. |
 | Transición | Espera individual, todos los vivos cruzaron, muertos conservados y recuperación de vida aplicada una sola vez. |
 | Derrota | Ningún vivo implica fin de partida; no dispara una transición por condición vacía. |
@@ -421,8 +454,8 @@ Cada etapa entrega un flujo verificable. Los valores de clases e ítems se compl
 | --- | --- |
 | Clases, habilidades, estadísticas, inventario y tablas de botín | Catálogo y balance; permanecen en standby. |
 | Redondeo y mínimo de daño | Resolución exacta del ataque. |
-| Métrica de distancia, cobertura y visión orientada | Motor del mapa y percepción. |
-| Exploración y alarma sin visión directa | Máquina de fases y enemigos. |
+| Métrica definitiva de distancia, cobertura y visión orientada | Motor del mapa y percepción. |
+| Balance de exploración, alarma y duración de búsqueda | Máquina de fases y enemigos. |
 | Costos de cofres, transferencias y altares | Validación de acciones. |
 | Reparto del botín y estado de espera tras cruzar | Propiedad y disponibilidad de personajes. |
 | Política de desconexión y permisos de coordinador | Pausa y recuperación. |

@@ -1,6 +1,6 @@
 import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { talentTrees } from "@umbral/content";
+import { moonSanctuary, talentTrees } from "@umbral/content";
 // Default to successful attacks. A dodge fixture overrides only the D100.
 // Keep IDs and loot draws real.
 const combatRoll = vi.hoisted(() => ({ d100: 1 }));
@@ -686,12 +686,15 @@ async function setup(firstClass: "paladin" | "archer" = "paladin") {
   ).session;
   const online = [one.playerId!, two.playerId!];
   // These persistence fixtures exercise combat rolls; the real map may start
-  // in exploration. Put a living enemy within the encounter radius explicitly.
+  // in exploration. Face the party to start these encounters in plain sight.
   const lobby = await api.readGame(host.session.campaignId);
+  expect(lobby.perceptionVersion).toBe(1);
+  expect(lobby.enemies.every((enemy) => enemy.awareness)).toBe(true);
   lobby.enemies.push({
     ...lobby.enemies[0],
     id: "combat-fixture",
-    x: lobby.players[0].x + 5,
+    awareness: { facing: "W" },
+    x: lobby.players[1].x + 1,
     y: lobby.players[0].y,
   });
   await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
@@ -711,6 +714,231 @@ const command = (revision: number, type: string) => ({
   action: { type },
 });
 describe("PostgreSQL real: integridad y recuperación", () => {
+  it("crea el santuario directamente y conserva su mapa, apariciones y percepción al comenzar", async () => {
+    const host = await api.createCampaign({ stage: 2 });
+    campaigns.push(host.session.campaignId);
+    const lobby = await api.readGame(host.session.campaignId);
+    expect(lobby).toMatchObject({
+      stage: 2,
+      sanctuaryVersion: 1,
+      perceptionVersion: 1,
+      status: "LOBBY",
+      map: { width: 43, height: 51 },
+    });
+    expect(
+      lobby.enemies.filter((e) => e.archetypeId === "selene"),
+    ).toHaveLength(1);
+    const online: string[] = [];
+    for (const [name, classId] of [
+      ["Ada", "warrior"],
+      ["Bea", "mage"],
+    ] as const) {
+      const { session } = await api.joinCampaign({
+        code: host.session.code,
+        name,
+        classId,
+      });
+      online.push(session.playerId!);
+    }
+    const start = command(2, "START");
+    const receipt = await api.execute(host.session.token, start, online);
+    const active = await api.readGame(lobby.id);
+    expect(active.stage).toBe(2);
+    expect(active.chests).toHaveLength(5);
+    expect(active.interactables).toHaveLength(7);
+    expect(active.zones).toHaveLength(1);
+    expect(active.players.map(({ x, y }) => ({ x, y }))).toEqual(
+      moonSanctuary.spawns.slice(0, 2),
+    );
+    expect(active.enemies.every((e) => !!e.awareness)).toBe(true);
+    expect(await api.execute(host.session.token, start, online)).toEqual(
+      receipt,
+    );
+    expect(await api.readGame(lobby.id)).toEqual(active);
+  });
+
+  it("rechaza el uso fuera de turno o alcance y confirma una sola poción por loto aun tras recargar", async () => {
+    const host = await api.createCampaign({ stage: 2 });
+    campaigns.push(host.session.campaignId);
+    const join = async (name: string, classId: "mage" | "warrior") =>
+      (await api.joinCampaign({ code: host.session.code, name, classId }))
+        .session;
+    const mage = await join("Ada", "mage");
+    const ally = await join("Bea", "warrior");
+    const online = [mage.playerId!, ally.playerId!];
+    await api.execute(host.session.token, command(2, "START"), online);
+    const before = await api.readGame(host.session.campaignId);
+    const lotus = before.interactables.find(
+      (i) =>
+        i.kind === "lotus" &&
+        Math.abs(i.x - before.players[0].x) +
+          Math.abs(i.y - before.players[0].y) ===
+          1,
+    )!;
+    const use = (targetId: string) => ({
+      commandId: randomUUID(),
+      expectedRevision: before.revision,
+      action: { type: "INTERACT", targetId },
+    });
+    await expect(
+      api.execute(ally.token, use(lotus.id), online),
+    ).rejects.toMatchObject({ code: "NOT_YOUR_TURN" });
+    await expect(
+      api.execute(mage.token, use(before.zones[0].id), online),
+    ).rejects.toMatchObject({ code: "OUT_OF_RANGE" });
+    expect(await api.readGame(before.id)).toEqual(before);
+    const request = use(lotus.id);
+    const receipt = await api.execute(mage.token, request, online);
+    const after = await api.readGame(before.id);
+    expect(after.revision).toBe(before.revision + 1);
+    expect(after.actionUsed).toBe(true);
+    expect(after.interactables.find((i) => i.id === lotus.id)?.used).toBe(true);
+    const added = after.players[0].potions.filter(
+      (id) => id && !before.players[0].potions.includes(id),
+    );
+    expect(added).toHaveLength(1);
+    expect(after.items[added[0]!]).toMatchObject({
+      definitionId: "potion",
+      ownerId: mage.playerId,
+    });
+    expect(after.players[1].potions).toEqual(before.players[1].potions);
+    expect(await api.execute(mage.token, request, online)).toEqual(receipt);
+    expect(await api.readGame(before.id)).toEqual(after);
+  });
+
+  it("reintentar el D6 recupera el mismo reflejo del guardián sin descontar más vida", async () => {
+    const host = await api.createCampaign({ stage: 2 });
+    campaigns.push(host.session.campaignId);
+    const join = async (name: string, classId: "mage" | "warrior") =>
+      (await api.joinCampaign({ code: host.session.code, name, classId }))
+        .session;
+    const mage = await join("Ada", "mage");
+    const ally = await join("Bea", "warrior");
+    const online = [mage.playerId!, ally.playerId!];
+    await api.execute(host.session.token, command(2, "START"), online);
+    const before = await api.readGame(host.session.campaignId);
+    const hero = before.players[0];
+    const guardian = before.enemies.find(
+      (e) => e.archetypeId === "crystal-guardian",
+    )!;
+    Object.assign(guardian, {
+      hp: 5,
+      x: hero.x + 1,
+      y: hero.y,
+      awareness: {
+        facing: "W",
+        memory: { x: hero.x, y: hero.y, remaining: 2 },
+      },
+    });
+    before.phase = "ACTION";
+    before.actionUsed = true;
+    before.movementLeft = 0;
+    before.encounterMode = before.movementMode = "COMBAT";
+    before.pendingAttack = {
+      actorId: hero.id,
+      targetId: guardian.id,
+      ability: "basic",
+      d20: 20,
+    };
+    await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+      JSON.stringify(before),
+      before.id,
+    ]);
+    const request = command(before.revision, "ROLL_ATTACK_D6");
+    const receipt = await api.execute(mage.token, request, online);
+    const after = await api.readGame(before.id);
+    expect(after.pendingAttack).toBeNull();
+    expect(after.enemies.find((e) => e.id === guardian.id)?.hp).toBe(0);
+    expect(after.players[0].hp).toBe(hero.hp - 2);
+    expect(after.players[0].battleStats).toMatchObject({
+      kills: 1,
+      damageDealt: 5,
+      damageTaken: 2,
+    });
+    expect(
+      receipt.events.filter((e) => e.kind === "STATUS_DAMAGE"),
+    ).toMatchObject([{ targetId: hero.id, amount: 2 }]);
+    expect(await api.execute(mage.token, request, online)).toEqual(receipt);
+    expect(await api.readGame(before.id)).toEqual(after);
+  });
+
+  it("recupera el cruce individual y confirma una sola transición y curación aunque se reintenten ambos comandos", async () => {
+    const f = await setup();
+    const game = await api.readGame(f.host.session.campaignId);
+    expect(game.stage).toBe(1);
+    const portal = game.zones.find((zone) => zone.kind === "exit")!;
+    const [one, two] = game.players;
+    Object.assign(one, { x: portal.x, y: portal.y, hp: one.stats.maxHp - 9 });
+    Object.assign(two, {
+      x: portal.x,
+      y: portal.y + 1,
+      hp: two.stats.maxHp - 6,
+    });
+    for (const item of game.interactables)
+      if (item.kind === "pillar") item.used = true;
+    const { prototype } = await import("@umbral/content/prototype");
+    game.enemies.push({
+      ...prototype.finalBoss,
+      hp: 0,
+      x: 0,
+      y: 0,
+      awareness: { facing: "W" },
+    });
+    await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+      JSON.stringify(game),
+      game.id,
+    ]);
+    const cross = (expectedRevision: number) => ({
+      commandId: randomUUID(),
+      expectedRevision,
+      action: { type: "INTERACT", targetId: portal.id },
+    });
+    const first = cross(game.revision);
+    const a = await api.execute(f.one.token, first, f.online);
+    const waiting = await api.readGame(game.id);
+    expect(waiting).toMatchObject({
+      stage: 1,
+      status: "ACTIVE",
+      activePlayerId: two.id,
+    });
+    expect(waiting.players[0]).toMatchObject({ crossed: true, hp: one.hp });
+    expect(waiting.players[1].crossed).toBeUndefined();
+    const projected = api.projectView(
+      waiting,
+      await api.authenticate(f.one.token),
+      f.online,
+      null,
+    );
+    expect(projected.stage).toBe(1);
+    expect(projected.players[0].crossed).toBe(true);
+    expect(await api.execute(f.one.token, first, f.online)).toEqual(a);
+    const second = cross(waiting.revision);
+    await expect(api.execute(f.one.token, second, f.online)).rejects.toThrow();
+    expect(await api.readGame(game.id)).toEqual(waiting);
+    const b = await api.execute(f.two.token, second, f.online);
+    const arrived = await api.readGame(game.id);
+    expect(arrived.chests).toHaveLength(5);
+    expect(arrived.interactables).toHaveLength(7);
+    expect(arrived.zones).toHaveLength(1);
+    expect(arrived).toMatchObject({
+      stage: 2,
+      sanctuaryVersion: 1,
+      status: "ACTIVE",
+      revision: game.revision + 2,
+    });
+    expect(arrived.players.map((p) => p.hp)).toEqual([one.hp + 5, two.hp + 3]);
+    expect(arrived.players.every((p) => !p.crossed)).toBe(true);
+    expect(arrived.players.map(({ x, y }) => ({ x, y }))).toEqual(
+      moonSanctuary.spawns.slice(0, 2),
+    );
+    expect(
+      arrived.enemies.filter((e) => e.archetypeId === "selene"),
+    ).toHaveLength(1);
+    expect(arrived.items).toEqual(game.items);
+    expect(await api.execute(f.one.token, first, f.online)).toEqual(a);
+    expect(await api.execute(f.two.token, second, f.online)).toEqual(b);
+    expect(await api.readGame(game.id)).toEqual(arrived);
+  });
   it("al reintentar el cierre de ronda devuelve la esquiva y el contraataque sin volver a dañar", async () => {
     const { f, g } = await archerEncounter();
     const archer = g.players[0];
@@ -1145,6 +1373,7 @@ async function archerEncounter() {
   const g = await api.readGame(f.host.session.campaignId);
   const enemy = g.enemies.find((e) => e.id === "combat-fixture")!;
   Object.assign(enemy, {
+    awareness: { facing: "W" },
     x: g.players[0].x + 1,
     y: g.players[0].y,
     defense: 0,
@@ -1157,6 +1386,73 @@ async function archerEncounter() {
   ]);
   return { f, g };
 }
+it("recupera una apertura por sorpresa sin repetir tiradas, daño ni alarma", async () => {
+  const { f, g } = await archerEncounter();
+  const enemy = g.enemies.find((e) => e.id === "combat-fixture")!;
+  const hero = g.players[0];
+  enemy.awareness = { facing: "E" };
+  g.enemies = [enemy];
+  g.players[1].x = hero.x - 2;
+  g.encounterMode = g.movementMode = "EXPLORATION";
+  g.movementLeft = 6;
+  await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+    JSON.stringify(g),
+    g.id,
+  ]);
+  const auth = await api.authenticate(f.one.token);
+  const view = (game: typeof g) => api.projectView(game, auth, f.online, null);
+  expect(view(await api.readGame(g.id)).stealth).toBe(true);
+  const request = {
+    commandId: randomUUID(),
+    expectedRevision: g.revision,
+    action: { type: "ATTACK", ability: "basic", targetId: enemy.id },
+  };
+  const receipt = await api.execute(f.one.token, request, f.online);
+  const next = await api.readGame(g.id);
+  expect(next.revision).toBe(g.revision + 1);
+  expect(next.pendingAttack).toBeNull();
+  expect(next.actionUsed).toBe(true);
+  const hits = receipt.events.filter((e) => e.kind.startsWith("ATTACK"));
+  expect(hits.map((e) => e.kind)).toEqual(["ATTACK_D20", "ATTACK"]);
+  for (const event of hits) {
+    expect(event).toMatchObject({
+      actorId: hero.id,
+      targetId: enemy.id,
+      outcome: "critical",
+      surprise: true,
+    });
+    expect(event.dice).toHaveLength(1);
+  }
+  expect(hits[0].dice).toEqual(hits[1].dice);
+  expect(next.enemies[0].hp).toBe(enemy.hp - hits[1].amount!);
+  expect(next.enemies[0].awareness?.memory).toMatchObject({
+    x: hero.x,
+    y: hero.y,
+    remaining: 2,
+  });
+  expect(view(next).stealth).toBe(false);
+  expect(view(next).enemies[0]).not.toHaveProperty("awareness");
+  expect(view(next).enemies[0].vision).not.toHaveProperty("memory");
+  expect(await api.execute(f.one.token, request, f.online)).toEqual(receipt);
+  expect(await api.readGame(g.id)).toEqual(next);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(next.animationUntil! + 1);
+  try {
+    await api.finishAnimation(f.host.session.token, next.revision);
+    const restored = await api.readGame(g.id);
+    await expect(
+      api.execute(
+        f.one.token,
+        command(restored.revision, "ROLL_ATTACK_D6"),
+        f.online,
+      ),
+    ).rejects.toMatchObject({ code: "NO_ATTACK_PENDING" });
+    expect(await api.execute(f.one.token, request, f.online)).toEqual(receipt);
+    expect(await api.readGame(g.id)).toEqual(restored);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 it("confirma una única pieza por nivel y conserva el recibo después de recargar y vencer el turno", async () => {
   const { f, g } = await archerEncounter();
   const enemy = g.enemies.find((e) => e.id === "combat-fixture")!;
@@ -1378,7 +1674,14 @@ it("recupera la trayectoria de la ulti entre D20 y D6 y no repite impactos al re
     [near, far].map(({ x, y }) => ({ x, y })),
   );
   expect(rolled.players[0].resource).toBe(0);
-  expect(rolled.enemies).toEqual(g.enemies);
+  const memory = { x: archer.x, y: archer.y, remaining: 2 };
+  expect(rolled.enemies).toEqual(
+    g.enemies.map((enemy) =>
+      ids.includes(enemy.id)
+        ? { ...enemy, awareness: { facing: "W", memory } }
+        : enemy,
+    ),
+  );
   const clock = vi
     .spyOn(Date, "now")
     .mockReturnValue(rolled.animationUntil! + 1);
@@ -1386,6 +1689,7 @@ it("recupera la trayectoria de la ulti entre D20 y D6 y no repite impactos al re
     await api.finishAnimation(f.host.session.token, rolled.revision);
     const restored = await api.readGame(g.id);
     expect(restored.pendingAttack).toEqual(rolled.pendingAttack);
+    expect(restored.enemies).toEqual(rolled.enemies);
     const d6 = command(restored.revision, "ROLL_ATTACK_D6");
     const damageReceipt = await api.execute(f.one.token, d6, f.online);
     const after = await api.readGame(g.id);
@@ -1443,6 +1747,8 @@ it("migra guardado anterior conservando identidad, turno y respaldo", async () =
   const g = await api.readGame(f.host.session.campaignId);
   const old = JSON.parse(JSON.stringify(g));
   old.saveSchemaVersion = 1;
+  delete old.perceptionVersion;
+  for (const enemy of old.enemies) delete enemy.awareness;
   old.rulesVersion = "0.4-demo";
   old.contentVersion = "prototype-content-0.1.0";
   old.map = { width: 10, height: 10, walls: old.map.walls };

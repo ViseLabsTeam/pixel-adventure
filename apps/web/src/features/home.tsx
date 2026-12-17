@@ -34,6 +34,7 @@ export function Home({
     onBlur: () => setMasterActive(false),
   };
   const hash = location.hash.split("/");
+  const sanctuary = hash[1] === "santuario";
   const [page, setPage] = useState<"home" | "join" | "recover">(
     hash[1] === "join" ? "join" : "home",
   );
@@ -173,26 +174,33 @@ export function Home({
       <section className="hero" hidden={page !== "home"}>
         <div className="hero-copy">
           <span className="eyebrow">
-            <span className="tiny-rule" /> CAPÍTULO I · EL LLAMADO
+            <span className="tiny-rule" />{" "}
+            {sanctuary ? "NIVEL 2 · INICIO DIRECTO" : "CAPÍTULO I · EL LLAMADO"}
           </span>
           <h1>
-            Toda aventura
+            {sanctuary ? "Santuario" : "Toda aventura"}
             <br />
-            empieza con
+            {sanctuary ? "de la Luna" : "empieza con"}
             <br />
-            <em>una mesa.</em>
+            <em>{sanctuary ? "Sumergida" : "una mesa."}</em>
           </h1>
           <p>
-            Reuní a tu grupo. Elegí tu destino.
+            {sanctuary
+              ? "Enfrentá a Selene en una partida nueva."
+              : "Reuní a tu grupo. Elegí tu destino."}
             <br />
-            El Anfitrión ya los está esperando.
+            {sanctuary
+              ? "Tu grupo empieza con el equipo inicial."
+              : "El Anfitrión ya los está esperando."}
           </p>
           <div className="hero-actions">
             <button
               className="button gold"
               {...masterInteraction}
               disabled={busy}
-              onClick={() => void run(() => api("campaigns"))}
+              onClick={() =>
+                void run(() => api("campaigns", sanctuary ? { stage: 2 } : {}))
+              }
             >
               <Plus size={18} />
               {busy ? "Preparando la mesa…" : "Crear una partida"}
@@ -202,7 +210,12 @@ export function Home({
               className="button"
               disabled={busy}
               onClick={() =>
-                void run(() => api("campaigns", { mode: "ONLINE" }))
+                void run(() =>
+                  api("campaigns", {
+                    mode: "ONLINE",
+                    ...(sanctuary && { stage: 2 }),
+                  }),
+                )
               }
             >
               <Globe2 size={18} />
@@ -220,6 +233,9 @@ export function Home({
               Unirse a una partida
             </button>
           </div>
+          <a className="text-link" href={sanctuary ? "/" : "/mapas/santuario"}>
+            {sanctuary ? "Volver al primer nivel" : "Explorar el nivel 2"}
+          </a>
           <button className="text-link" onClick={() => setPage("recover")}>
             <RotateCcw size={14} /> Continuar una aventura guardada
           </button>

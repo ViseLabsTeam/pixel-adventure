@@ -21,7 +21,11 @@ export function GameOver({
           {won ? "Victoria" : "Derrota"} · Ronda {game.round}
         </p>
         <h1 id="game-over-title">
-          {won ? "El patio está a salvo" : "El grupo ha caído"}
+          {won
+            ? game.stage === 2
+              ? "Selene ha caído"
+              : "El patio está a salvo"
+            : "El grupo ha caído"}
         </h1>
         <ul className="game-results" aria-label="Estadísticas de la expedición">
           {game.players.map(({ id, name, classId, hp, stats, battleStats }) => (

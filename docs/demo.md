@@ -4,6 +4,64 @@ Revisión: 22 de octubre de 2026. Versión de aplicación 0.1.0, reglas de demo 
 
 ## Flujo disponible
 
+### Cámara de la mesa
+
+En el patio y en el Santuario, abrí **Configuración → Modo de cámara** en la pantalla compartida. El modo elegido se guarda en ese dispositivo. Cambiarlo reactiva el seguimiento automático.
+
+| Modo | Encuadre automático |
+| --- | --- |
+| Estratégico | Mantiene una vista amplia y estable. Si el ataque ya cabe en pantalla, conserva el encuadre. |
+| Dinámico | Es el modo inicial. Sigue al personaje activo y al grupo cercano, encuadra cada ataque y vuelve al grupo al terminar. |
+| Cinematográfico | Alterna acercamientos y planos de conjunto según el ataque. Sigue el recorrido de las ultis, resalta los cambios de fase de Selene y añade una vibración breve en algunos impactos. |
+
+La cámara ajusta el zoom cuando el grupo se separa. Un retrato con una flecha en el borde indica la dirección de cada compañero vivo fuera de campo que siga en el escenario. Los retratos son indicadores. Para ver a todos a la vez, usá **Mapa completo**.
+
+- **Mover la vista**. Arrastrá el tablero con el mouse o un dedo.
+- **Acercar y alejar**. Girá la rueda sobre la casilla que querés mantener bajo el puntero, separá o juntá dos dedos en la pantalla táctil o usá **+** y **−**. Los botones ajustan el zoom desde el centro.
+- **Manual**. Al arrastrar o cambiar el zoom, el encuadre queda a tu cargo incluso si hay ataques o cambia el turno. Tocá **Volver al personaje activo** para retomar el seguimiento.
+- **Mapa completo**. Pulsá el botón del mapa para ver todo el escenario. Volvé a pulsarlo para seguir al grupo. Si ajustás el zoom o arrastrás desde el mapa completo, pasás a la vista manual.
+
+Con **Reducir movimiento**, la cámara actualiza el encuadre sin transiciones animadas, planos de ataque ni vibración. Los controles manuales siguen disponibles. Mover la cámara conserva la posición de los personajes, las reglas de detección y el tiempo del turno.
+
+### Santuario de la Luna Sumergida
+
+Hay dos formas de jugar el segundo escenario.
+
+- **Desde el patio**, activá los cinco pilares en cualquier orden y derrotá al Rey de los Goblins. Pueden quedar otros enemigos vivos. En tu turno, llegá a la salida o a una casilla contigua en horizontal o vertical y tocá **Cruzar al Santuario**. Gastás la acción y termina tu turno. Esperás fuera de peligro mientras juegan los demás. Cada superviviente debe cruzar.
+- **Desde el inicio**, elegí **Explorar el nivel 2 → Jugar nivel 2** o abrí [el acceso directo](http://localhost:8088/#/santuario). Creá una mesa local u online con personajes de nivel 1 y equipo inicial. El recorrido de `/mapas/santuario` es una vista previa independiente.
+
+Al pasar desde el patio, el grupo conserva objetos propios, recursos y progreso. Cada superviviente recupera la mitad de la vida perdida, redondeada hacia arriba. Los caídos siguen a cero. Podés revivirlos en el patio antes de cruzar o llegar hasta el Altar de las almas en el Santuario.
+
+En las 43 × 51 casillas del Santuario hay 16 enemigos al empezar. Estos [valores de prueba](../packages/content/src/moon-enemies.ts) pueden cambiar.
+
+| Enemigo | Cantidad | Vida | Pasos | Alcance | Cómo enfrentarlo |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Espectro lunar | 4 | 25 | 3 | 1 | Salta hasta el final de un camino libre y ataca con magia. Mantené la distancia. |
+| Guardián de cristal | 4 | 46 | 1 | 1 | Golpea con daño físico. Refleja parte del daño mágico directo, así que vigilá la vida del lanzador. |
+| Sirena abisal | 4 | 27 | 1 | 3 | El canto mágico te atrae un paso si te daña y hay espacio. |
+| Sauce maldito | 3 | 38 | 0 | 3 | Está fijo. El daño físico de sus raíces anula el movimiento de tu próximo turno. Conservás la acción. |
+| Selene, reina del eclipse | 1 | 156 | 2 | 3 | Al bajar a 104 y 52 de vida, su ataque mágico se extiende a uno y dos pasos del blanco. Separá al grupo. |
+
+Derrotá a Selene con al menos un superviviente para ganar. Consultá las [reglas de transición y combate lunar](../rpg-cooperativo-reglas-v01.md#santuario-provisional-de-la-demo). En las campañas sin etapa guardada se mantiene el final anterior en el patio. Hay que eliminar a todos los enemigos y usar la salida.
+
+### Objetos del Santuario
+
+Los [13 puntos de interacción](../packages/content/src/moon-sites.ts) son opcionales. Aparecen al cruzar desde el patio o crear una partida directamente en el Santuario. Si retomás un guardado que ya estaba en la segunda etapa antes de incorporar los objetos, el escenario conserva sus listas vacías.
+
+En la **vista previa**, tocá un objeto del mapa o abrí **Objetos → Elegir ubicación**. La ficha indica sus coordenadas, su efecto y desde dónde se usa. **Acercarme** recorre la ruta sin gastar acciones ni entregar botín.
+
+En una **partida**, consultá **Personaje → Estados → Objetos del Santuario** desde el celular. En tu turno, ubicate en la casilla del objeto o a un paso horizontal o vertical. Los cofres y obeliscos se usan desde una casilla vecina. Tocá el botón de interacción que aparece cerca del objeto. Cada uso válido consume la acción y termina el movimiento.
+
+| Objeto | Cantidad | Uso en la partida |
+| --- | ---: | --- |
+| Cofre lunar | 5 | Al abrirlo puede salir un arma de tu clase, una poción o una serpiente, con un tercio de probabilidad cada una. Si falta espacio, una gema en el cofre abierto indica que queda botín. Un personaje compatible puede recogerlo después con otra acción. |
+| Loto de rocío | 4 | Cada flor entrega una poción menor. Necesitás una casilla libre de pociones. |
+| Altar de las almas | 1 | Revive a todos los caídos con 1 PV cerca del altar. El grupo puede usarlo una vez. |
+| Obelisco de marea | 2 | Recuperás hasta 100 puntos de tu recurso de clase. Cada obelisco tiene una única carga compartida. |
+| Fuente de loto | 1 | Recuperás hasta 8 PV. Cada personaje puede beber una vez en el Santuario, aunque ya haya usado la fuente del patio. |
+
+El celular indica cuánto recuperarías o por qué no podés usar un objeto. Por ejemplo, si tenés la vida al máximo, conservás tu acción y tu uso de la fuente. La fuente sigue marcada en la mesa porque otros integrantes pueden necesitarla.
+
 ### Habilidades del paladín
 
 **Impacto consagrado** consume 100 de Fe y la acción. No causa daño ni requiere tiradas. Aumenta un **75 %** la armadura (defensa física) y la resistencia mágica del paladín. Los aliados vivos que estén a una casilla de distancia Manhattan al lanzar la habilidad reciben un **25 %** adicional en ambos atributos. Cuentan las casillas de arriba, abajo, izquierda y derecha. Las diagonales quedan fuera. Moverse después del lanzamiento no cambia quién recibe la mejora.
@@ -12,7 +70,7 @@ El porcentaje se aplica a la suma de la base y el equipo de cada personaje. El i
 
 Al recuperar una partida anterior, una mejora que ya estaba activa conserva sus destinatarios y porcentajes originales hasta que venza. Los próximos lanzamientos usan los valores actuales.
 
-**Juicio del guardián** consume 300 de Fe y la acción. Afecta a los enemigos de las ocho casillas vecinas, incluidas las diagonales, sin dañar aliados ni elegir objetivo. Los objetivos se fijan al lanzar y comparten un D20 y un D6 de daño. Cada enemigo aplica su defensa. Este ataque de área no realiza comprobación de impacto. El multiplicador de ulti sigue siendo 2,5. El tablero reproduce una sola animación y muestra los resultados de todos los objetivos al terminar.
+**Juicio del guardián** consume 300 de Fe y la acción. Afecta a los enemigos de las ocho casillas vecinas, incluidas las diagonales, sin dañar aliados ni elegir objetivo. Los objetivos se fijan al lanzar y comparten un D20 y, salvo al abrir desde sigilo, un D6 de daño. Cada enemigo aplica su defensa. Este ataque de área no realiza comprobación de impacto. El multiplicador de ulti sigue siendo 2,5. El tablero reproduce una sola animación y muestra los resultados de todos los objetivos al terminar.
 
 Estas dos habilidades sustituyen para el paladín el comportamiento genérico de daño aumentado descrito más abajo.
 
@@ -129,7 +187,7 @@ Fuente ejecutable: [prototype.ts](../packages/content/src/prototype.ts). No es b
 | Mago     |   32 |         8 |       4 |        4 |       1 |           6 |       2 |
 | Arquera  |   34 |         9 |       6 |        7 |       1 |           2 |       3 |
 
-El escenario usa 58 × 70 casillas lógicas. La ventana inicial gana seis casillas visibles por eje respecto del encuadre sin zoom y se centra en el conjunto de jugadores presentes en sus apariciones. Durante los turnos, la cámara centra el conjunto cercano al activo, dejando contexto alrededor. Los compañeros muy separados no desplazan al activo fuera del encuadre. Hay 41 enemigos ya alertados, 11 cofres, una fuente y una salida. La silueta transitable provisional se genera desde el PNG. [collision.json](../assets/mapas/collision.json) registra la base de los muros y los troncos: solo esas casillas bloquean movimiento y ataques; las piedras del piso y las escaleras quedan libres. Los cuadrados sólidos de prueba dejaron de dibujarse. Las copas se superponen a los personajes según la posición de sus pies. El eje vertical crece hacia abajo; las flechas envían pasos cardinales. `caminata_W.gif` muestra subida (−Y), `caminata_s.gif` bajada (+Y), y la caminata lateral se refleja a la izquierda.
+El patio usa 58 × 70 casillas lógicas. Hay 41 enemigos, 11 cofres, una fuente y una salida. La silueta transitable provisional se genera desde el PNG. [collision.json](../assets/mapas/collision.json) registra la base de los muros y los troncos: solo esas casillas bloquean movimiento, visión y ataques; las piedras del piso y las escaleras quedan libres. Los cuadrados sólidos de prueba dejaron de dibujarse. Las copas se superponen a los personajes según la posición de sus pies. El eje vertical crece hacia abajo; las flechas envían pasos cardinales. `caminata_W.gif` muestra subida (−Y), `caminata_s.gif` bajada (+Y), y la caminata lateral se refleja a la izquierda.
 
 El nuevo preset se aplica al crear una campaña. Las campañas ya guardadas mantienen su arreglo de bloqueos persistido. El editor local `/map-editor.html` de Vite permite corregir el JSON; agregar otro mapa al juego requiere conectarlo expresamente al contenido. El trazado de prueba actual procede de [mapa_con_arqueros.json](../assets/mapas/mapa_con_arqueros.json): conserva 1197 casillas bloqueadas y seis copas generadas; el árbol noroeste no tiene silueta y tres árboles todavía no tienen tronco marcado. El mapa incluye 15 centinelas, un eco errante, 14 goblins y 11 goblins arqueros; las cuatro apariciones conservan sus coordenadas anteriores.
 
@@ -137,11 +195,11 @@ El editor permite agregar y mover apariciones de enemigos del [catálogo compart
 
 El editor registra también cuatro apariciones, cofres con objeto de botín e interactuables. La demo incluye ocho plantas de prueba que entregan una poción al personaje adyacente: se usa una vez, exige espacio libre en las casillas de pociones y consume la acción. Pueden estar dibujadas sobre un obstáculo si se alcanzan desde una casilla vecina. `object-5` aún no tiene ninguna casilla accesible adyacente en el mapa actual; queda pendiente corregirlo en el editor. Su estado y la identidad del objeto quedan guardados. Los guardados anteriores sin esta lista se recuperan con lista vacía. Esta política no define el comportamiento de palancas u otros mecanismos.
 
-- Centinela: 24 de vida, alcance 1, movimiento 1. Eco: 18 de vida, alcance 2, movimiento 1. Ataques enemigos físicos; buscan por anchura una casilla alcanzable desde la que puedan atacar a un jugador vivo, respetando alcance, línea de visión, obstáculos y ocupación; pueden alejarse temporalmente del objetivo para rodear un bloqueo.
+- Centinela: 24 de vida, alcance 1, movimiento 1. Eco: 18 de vida, alcance 2, movimiento 1. Los enemigos con un jugador a la vista buscan por anchura una casilla de ataque, respetando alcance, trayectoria, obstáculos y ocupación. Pueden alejarse temporalmente del objetivo para rodear un bloqueo.
 - Cada personaje empieza con poción (+12 vida y +1/3 recurso), botas de su clase (+1 defensa), equipo de su ranura `weapon` (+2 al atributo de daño físico o mágico) y pechera de su clase (+2 defensa, +1 resistencia). Paladín recibe escudo, guerrero espada, mago bastón y arquera arco. Son valores provisionales de prueba.
-- El mapa actual incorpora un revividor de prueba en `(10,-14)`. Un personaje vivo adyacente puede activarlo una sola vez, consumiendo su acción, para devolver a los caídos con 1 punto de vida. El primer compañero reaparece dos casillas al sur `(10,-12)`; los demás se ubican en casillas libres cercanas sin superponerse. Sin caídos o sin espacio legal se rechaza sin consumir la acción. El uso y las nuevas posiciones se guardan junto con el comando; las campañas existentes conservan sus interactuables. Si cae todo el grupo, la partida pasa a derrota y se muestra Game Over: ya no puede activarse el revividor. Esta es una política temporal de la demo.
+- El patio incorpora un revividor de prueba en `(10,-14)`. Un personaje vivo adyacente puede activarlo una sola vez, consumiendo su acción, para devolver a los caídos con 1 punto de vida. El primer compañero reaparece dos casillas al sur `(10,-12)`; los demás se ubican en casillas libres cercanas sin superponerse. Sin caídos o sin espacio legal se rechaza sin consumir la acción. El uso y las nuevas posiciones se guardan junto con el comando; las campañas existentes conservan sus interactuables. Si cae todo el grupo, la partida pasa a derrota y se muestra Game Over: ya no puede activarse el revividor. Esta es una política temporal de la demo.
 
-- Los 11 cofres del mapa actual tienen una poción configurada para su apertura automática al limpiar. La apertura manual usa el sorteo por tercios descrito abajo. El catálogo mantiene casco y variantes de clase del equipo anterior para campañas guardadas. Tras limpiar, el botín bueno se asigna por orden al primer vivo compatible con espacio; si no hay espacio o destinatario compatible queda asociado al cofre y puede recogerse cerca por la clase correspondiente.
+- Los 11 cofres del patio tienen una poción configurada para su apertura automática al limpiar. La apertura manual usa el sorteo por tercios descrito abajo. El catálogo mantiene casco y variantes de clase del equipo anterior para campañas guardadas. Tras limpiar, el botín bueno se asigna por orden al primer vivo compatible con espacio; si no hay espacio o destinatario compatible queda asociado al cofre y puede recogerse cerca por la clase correspondiente.
 - La fuente cura 8 una vez por personaje en este encuentro.
 
 ### Políticas temporales
@@ -149,25 +207,36 @@ El editor registra también cuatro apariciones, cofres con objeto de botín e in
 | Tema               | Implementación de esta demo                                                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Distancia          | Manhattan.                                                                                                                           |
-| Trayectoria        | Muestreo de la línea entre centros; bloqueada por los muros lógicos. No hay cobertura parcial ni visión orientada.                   |
+| Trayectoria        | Los muros lógicos bloquean la línea entre centros de casilla. No hay cobertura parcial. |
 | Redondeo y defensa | Redondeo hacia abajo tras multiplicar, suma de bonos fijos, descuento de la defensa y mínimo cero. Después se aplica Marca. |
 | Omisiones          | Se permite terminar movimiento o turno sin gastar todo.                                                                              |
 | Acciones           | Atacar, equipar, desequipar, consumir, descartar e interactuar gastan la acción y cierran el movimiento. Fallar un ataque también consume la acción. Reclamar equipo de nivel y aprender talentos la conservan. |
 | Cofres             | Abrir un cofre cercano gasta una acción. El arma de clase, la poción y la serpiente tienen un tercio de probabilidad cada una. Al limpiar se abren los cofres pendientes con botín bueno. |
-| Salida             | Finaliza la demo al limpiar el patio. No representa cruce individual ni cambio de stage.                                             |
+| Salida | En el patio de campañas nuevas cada superviviente cruza por separado tras derrotar al rey. En el Santuario gana el grupo que derrota a Selene. |
 | Enemigos           | La fase enemiga completa se confirma atómicamente con el fin del último turno. No existe un estado intermedio de enemigo persistido. |
 | Turno cronometrado | Cada jugador dispone de 20 segundos útiles. Las animaciones pausan la cuenta; su vencimiento avanza el turno en orden.             |
 | Desconexión        | La cuenta continúa si se desconecta el control activo. El turno vence aunque no se reconecte.                                      |
 | Resultado terminal | Se conserva en PostgreSQL; sus comandos de juego quedan bloqueados. Se puede crear otra mesa desde inicio.                           |
 
-El helper de daño contempla el multiplicador de sigilo sin d6 adicional y tiene una prueba controlada. La percepción orientada y la activación del beneficio de sigilo durante una aventura quedan pendientes; la exploración por proximidad es independiente de ese beneficio.
+## Percepción, alarmas y sigilo
+
+Estas reglas son provisionales y se aplican a las campañas nuevas. La mesa dibuja los campos de visión. El control muestra **Sigilo**, **¡Alerta!** o **Buscando**. En **Personaje → Estados** podés consultar la regla durante la partida.
+
+- **Vigilancia.** Un enemigo sin información permanece quieto. Ve hacia adelante en un cono de 90° que incluye ambos bordes. El alcance es de cinco pasos Manhattan, seis para el goblin arquero, el Rey de los Goblins y Selene. Los muros cortan la visión. Pasar justo por detrás no provoca detección por cercanía.
+- **Detección (!).** Si un enemigo ve a un héroe, comunica su posición a quienes pueden ver al enemigo que dio la alarma. Hay un solo salto. Un receptor que no ve al héroe no retransmite la noticia.
+- **Búsqueda (?).** Sin visión directa, el enemigo investiga la última casilla conocida durante dos fases enemigas. Para atacar necesita volver a ver a un héroe y cumplir las reglas de alcance y trayectoria.
+- **Sigilo grupal.** Cuando ningún enemigo está alertado ni buscando, todo el grupo explora. Atacar revela al atacante incluso si falla. Si acierta, el D20 recibe el factor ×1,50 sin tirar D6 de daño. Se mantiene la comprobación de impacto con D100 en los ataques que la requieren. Juicio del guardián sigue sin D100 y aplica el mismo beneficio a toda el área.
+
+Para probarlo, acercate por detrás de un goblin mientras el resto del grupo permanece fuera de los conos. Atacá desde una casilla válida y comprobá que la acción termine tras el D20. Si el goblin sobrevive, alejate de su vista y observá la búsqueda durante las fases enemigas.
+
+La serpiente de un cofre y el Rey de los Goblins aparecen con la posición de quien los invocó. El sigilo permite rodear a los demás enemigos y llegar hasta la salida tras derrotar al rey.
 
 ## Contratos ejecutables
 
 - [protocol](../packages/protocol/src/index.ts): comandos validados con Zod. Sobre `commandId + expectedRevision + action`. No acepta actor, daño, tirada ni posición elegidos por el cliente.
 - El protocolo acepta `START`, `ROLL_MOVEMENT`, `MOVE_STEP`, `FINISH_MOVEMENT`, `ATTACK`, `CAST_PALADIN`, `ROLL_ATTACK_D6`, `INTERACT`, `EQUIP`, `UNEQUIP`, `USE_ITEM`, `DISCARD_ITEM`, `LEARN_TALENT`, `CLAIM_GEAR` y `END_TURN`.
 - Los eventos confirmados `EQUIP`, `UNEQUIP` y `HEAL` incluyen `actorId` para ubicar la presentación en la mesa. `HEAL` conserva su tipo y distingue `source: "POTION" | "FOUNTAIN"`; ambos orígenes comparten el sonido de curación, pero sólo la poción produce el efecto verde. El origen es opcional para leer eventos de guardados anteriores de formato 2. No se publica el ID privado del objeto consumido.
-- HTTP: POST `/api/campaigns`, `/api/join`, `/api/recover`, `/api/connect`, `/api/reclaim` y `/api/claim`. La creación acepta `{ "mode": "LOCAL" | "ONLINE" }`; si falta, usa `LOCAL`. Las rutas de coordinación requieren token Bearer; los códigos privados van en el cuerpo, nunca en la URL.
+- HTTP: POST `/api/campaigns`, `/api/join`, `/api/recover`, `/api/connect`, `/api/reclaim` y `/api/claim`. La creación acepta `{ "mode": "LOCAL" | "ONLINE" }`; si falta, usa `LOCAL`. Agregá `"stage": 2` al crear para empezar en el Santuario. Si se omite la etapa, la campaña empieza en el patio. Las rutas de coordinación requieren token Bearer; los códigos privados van en el cuerpo, nunca en la URL.
 - Salud: `/health/live` y `/health/ready`. El segundo consulta PostgreSQL.
 - Colyseus envía mensajes `state`, `receipt`, `failure` y `storage-error`. El cliente envía `sync`, `select` y `command`. Se usan snapshots públicos dirigidos, sin clases Schema ni parches automáticos en esta versión.
 - La web valida sesiones guardadas, comandos pendientes, respuestas HTTP y mensajes de sala con esquemas de `protocol` antes de adoptarlos. Una respuesta inválida no reemplaza el estado confirmado ni borra un comando pendiente.
@@ -187,7 +256,7 @@ Los comandos pendientes se conservan en sessionStorage para conciliar tras recar
 
 ## Límites de esta entrega
 
-Sin cuentas, alojamiento público permanente, TLS propio configurado, backups/restauración operativa, limpieza programada de campañas o salas inactivas, múltiples réplicas ni CI. El acceso online de prueba depende de un túnel HTTPS temporal hacia la misma web, API y WebSocket; deja de funcionar cuando se detiene el túnel. Sin pruebas físicas Android/iOS ni mediciones de latencia/FPS. Los iconos de enemigos, cofres y zonas son placeholders explícitos; falta la caminata lateral del guerrero, reposo de mago y arquera, orientaciones definitivas, audio narrativo y arte dedicado de otros enemigos.
+Sin cuentas, alojamiento público permanente, TLS propio configurado, backups/restauración operativa, limpieza programada de campañas o salas inactivas, múltiples réplicas ni CI. El acceso online de prueba depende de un túnel HTTPS temporal hacia la misma web, API y WebSocket; deja de funcionar cuando se detiene el túnel. Sin pruebas físicas Android/iOS ni mediciones de latencia/FPS. El Santuario tiene animaciones propias para sus cinco tipos de enemigos. Siguen pendientes la caminata lateral del guerrero, orientaciones definitivas y audio narrativo.
 
 El Anfitrión es el guía visible. La decisión narrativa de que sea el villano final queda documentada en las reglas, sin textos de revelación ni encuentro final en el cliente actual.
 
@@ -213,7 +282,7 @@ La grilla se alinea con piedras de 16 px mediante el mapa ampliado; cuerpos de 1
 
 ## Exploración y goblin de demo
 
-La fase de proximidad se recalcula al resolver cada comando: **Exploración** cuando ningún enemigo vivo está a siete casillas Manhattan o menos de ningún jugador vivo; **Combate** en caso contrario. Exploración conserva turnos y una acción, pero da seis pasos sin D6. Política temporal de transición: al alejarse, el saldo es seis menos los pasos ya gastados; al acercarse a combate se limita a cuatro menos los pasos gastados, con mínimo cero. No se permite tirar movimiento después de haber recibido el cupo de exploración en ese turno. Cruzar repetidamente el umbral no repone pasos. El siguiente turno de combate vuelve al D6 habitual.
+En las campañas nuevas la alerta o búsqueda de cualquier enemigo pone al grupo en **Combate**. Las partidas anteriores conservan la proximidad como único criterio de combate, con al menos un enemigo vivo a siete pasos Manhattan o menos de un jugador vivo. Estas partidas no otorgan el crítico de sigilo. En ambas versiones, **Exploración** conserva turnos y una acción, pero da seis pasos sin D6. Política temporal de transición: al volver a explorar, el saldo es seis menos los pasos ya gastados; al entrar en combate se limita a cuatro menos los pasos gastados, con mínimo cero. No se permite tirar movimiento después de haber recibido el cupo de exploración en ese turno. Cambiar repetidamente de modo no repone pasos. El siguiente turno de combate vuelve al D6 habitual.
 
 La apertura manual de un cofre sortea una sola vez entre arma, poción de vida y recurso o serpiente. Si sale un arma, el servidor tira un D100 para determinar la [rareza](../rpg-cooperativo-reglas-v01.md#conjuntos-y-rarezas-provisionales-de-la-demo). El 65 % de las armas son raras, el 25 % épicas y el 10 % legendarias. Si falta espacio, el objeto queda junto al cofre con el mismo ID. Al volver a acercarte, solo aparece la opción de recogerlo si tu clase es compatible. Recargar y recoger conservan el resultado original.
 
@@ -231,7 +300,7 @@ Equipar una pieza confirmada emite partículas claras e ilumina al personaje con
 
 El ajuste local `tableSound` controla esos sonidos sólo en la mesa y comienza activado, aunque el ajuste previo `sound` de clics de los controles estuviera desactivado. Ambos usan el volumen local; `tableSound: false` persistido se conserva. Reducir movimiento omite partículas y brillos, pero no silencia el audio. Si el navegador bloquea la reproducción hasta un gesto, el anfitrión puede usar **Activar sonido de la mesa**; un fallo de audio no impide una acción confirmada.
 
-Los GIF originales D6 y D20 aparecen en una capa sobre Personaje durante cada tirada y en la mesa junto al actor. El botón D6 de movimiento se ubica sobre las flechas. Debajo de las habilidades hay dos botones con la forma visual de los dados: D20 y D6. El jugador selecciona objetivo y habilidad, tira D20 y ve el resultado; la comprobación porcentual de impacto sigue siendo independiente. Si falla, se muestra «Falló el ataque» y termina la acción. Si acierta, el servidor guarda el D20 como base, habilita D6 tras la presentación de la primera tirada y calcula el daño con el segundo comando. Se muestra el resultado final del D6, luego se reproduce el clip de ataque y finalmente aparecen daño y cambio de vida. La capa móvil se cierra tras mostrar cada resultado. El estado `pendingAttack` conserva actor, objetivo, habilidad y D20 entre los comandos; el recibo impide repetir tiradas o gastos al reintentar. Las partidas anteriores sin este campo siguen siendo válidas. Los ataques enemigos continúan con su presentación anterior. Cada GIF se reproduce al menos una pasada de 1,6 s; reducir movimiento omite la reproducción visual, pero el servidor mantiene el tiempo mínimo antes de habilitar la siguiente acción.
+Los GIF originales D6 y D20 aparecen en una capa sobre Personaje durante cada tirada y en la mesa junto al actor. El botón D6 de movimiento se ubica sobre las flechas. Debajo de las habilidades están el D20 y el D6 de daño. En sigilo, el indicador **×1,50 · Sin D6** ocupa el lugar del segundo botón. El jugador selecciona objetivo y habilidad, tira D20 y ve el resultado; la comprobación porcentual de impacto sigue siendo independiente. Si falla, se muestra «Falló el ataque» y termina la acción. Si acierta desde sigilo, el servidor resuelve el daño directamente tras el D20. En un acierto en combate, el servidor guarda el D20 como base, habilita D6 tras la presentación de la primera tirada y calcula el daño con el segundo comando. Se muestra el resultado final del D6, luego se reproduce el clip de ataque y finalmente aparecen daño y cambio de vida. La capa móvil se cierra tras mostrar cada resultado. El estado `pendingAttack` conserva actor, objetivo, habilidad y D20 entre los comandos; el recibo impide repetir tiradas o gastos al reintentar. Las partidas anteriores sin este campo siguen siendo válidas. Los ataques enemigos continúan con su presentación anterior. Cada GIF se reproduce al menos una pasada de 1,6 s; reducir movimiento omite la reproducción visual, pero el servidor mantiene el tiempo mínimo antes de habilitar la siguiente acción.
 
 En teléfonos altos, el retrato crece en la vista Personaje hasta aprovechar el espacio que dejan los controles; Inventario coloca un retrato grande debajo del equipo. En teléfonos bajos conserva el tamaño necesario para que los botones y ranuras sigan en una sola pantalla.
 
@@ -241,6 +310,6 @@ El reflejo horizontal también invierte el origen visual de cada clip (`1 − or
 
 La interfaz y los textos de Phaser usan la fuente bitmap local Pixel Operator (regular y negrita), distribuida bajo CC0; desarrollo y Docker sirven los mismos TTF desde `assets/fuentes`.
 
-Las [recetas de actores](../packages/content/actor-recipes.json) asignan carpeta, retrato, altura visual y clips a cada clase o tipo de enemigo. El generador y Phaser consumen la misma receta. Las estadísticas de clase y las plantillas de enemigo están en [prototype.ts](../packages/content/src/prototype.ts); cada aparición de enemigo conserva identidad y posición propias. `archetypeId` permite reutilizar una plantilla visual en varias apariciones y los guardados anteriores usan el ID como valor implícito. El lienzo Phaser adopta el tamaño del contenedor y la cámara usa su ancho y alto reales para llenarlo sin bandas vacías.
+Las [recetas de actores](../packages/content/actor-recipes.json) asignan carpeta, retrato, altura visual y clips a cada clase o tipo de enemigo. El generador y Phaser consumen la misma receta. Las estadísticas de clase y las plantillas de enemigo están en [prototype.ts](../packages/content/src/prototype.ts); cada aparición de enemigo conserva identidad y posición propias. `archetypeId` permite reutilizar una plantilla visual en varias apariciones y los guardados anteriores usan el ID como valor implícito. El lienzo Phaser adopta el tamaño del contenedor y la cámara recalcula el encuadre al cambiar las dimensiones de la pantalla.
 
 La [migración 0004](../apps/server/migrations/0004-explorable-courtyard.sql) respalda los snapshots 0.2, amplía sus límites y agrega el goblin únicamente en campañas no terminadas que aún no lo tienen. Conserva revisión, identidad, posición, turnos, recibos e ítems. La máscara de terreno pertenece al contenido versionado, no se duplica en cada guardado.

@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
-import { movementStepMs } from "@umbral/content";
+import { isMoonId, movementStepMs } from "@umbral/content";
+import { moonImpactMs } from "../animation/moon-effects";
 import { designs, type DesignId } from "../animation/enemy-designs";
 import { addPoseAtlas, type Clip } from "./pose-atlas";
 
@@ -37,10 +38,12 @@ export function playEnemyAttack(
   reducedMotion: () => boolean,
   impact: () => void,
   done: () => void,
+  phase: 1 | 2 | 3 = 1,
 ) {
   const key = "enemy-strike-" + ++serial;
   const body = scene.textures.createCanvas(key, 240, 240);
-  const fx = scene.textures.createCanvas(key + "-fx", 420, 420);
+  const fxSize = designs[id].range === 3 ? 630 : 420;
+  const fx = scene.textures.createCanvas(key + "-fx", fxSize, fxSize);
   if (!body || !fx) {
     if (body) scene.textures.remove(key);
     if (fx) scene.textures.remove(key + "-fx");
@@ -76,24 +79,30 @@ export function playEnemyAttack(
       effectsOnly,
       hit,
       effectsOnly,
+      phase,
     );
     ctx.restore();
     surface.refresh();
   };
   let resolved = false;
+  const hitTime = isMoonId(id) ? moonImpactMs : duration;
   const resolve = () => {
     if (resolved) return;
     resolved = true;
+    impact();
+  };
+  const finishPose = () => {
+    if (!pose.active) return;
     if (sprite.active) sprite.setVisible(true);
     pose.destroy();
-    impact();
   };
   const update = () => {
     if (reducedMotion()) {
       effect.destroy();
       return;
     }
-    if (clock.ms >= duration) resolve();
+    if (clock.ms >= hitTime) resolve();
+    if (clock.ms >= duration) finishPose();
     else if (pose.active) render(body, false);
     render(fx, true);
   };
@@ -109,6 +118,7 @@ export function playEnemyAttack(
   effect.once("destroy", () => {
     tween.stop();
     if (scene.sys.isActive()) {
+      finishPose();
       resolve();
       done();
     }

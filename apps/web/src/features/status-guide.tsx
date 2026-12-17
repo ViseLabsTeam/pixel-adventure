@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Activity } from "lucide-react";
-import { abilities } from "@umbral/content";
+import { abilities, moonEnemies, moonSites, moonSkills } from "@umbral/content";
 import type { PlayerView, EnemyView } from "@umbral/protocol";
 import {
   combatBadges,
@@ -96,12 +96,21 @@ const skills = {
   paladin: [["basic", "taunt", 1, ""]],
 } as const;
 
+const sanctuary = new Map(moonEnemies.map((e) => [e.archetypeId, e.name]));
+const sites = new Map(moonSites.map((s) => [s.kind, s]));
+
 export function StatusGuide({
+  stage,
+  lunarSites,
   player,
   enemies,
+  perception,
 }: {
   player: PlayerView;
+  stage?: 1 | 2;
+  lunarSites?: boolean;
   enemies: EnemyView[];
+  perception?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const active = [player, ...enemies].filter(
@@ -168,6 +177,25 @@ export function StatusGuide({
           })}
         </section>
         <section>
+          {perception && (
+            <>
+              <h3>Sigilo y alarmas</h3>
+              <p>
+                Mientras nadie vea ni busque al grupo, tenés seis pasos sin
+                tirar. Evitá los conos del tablero. Los muros cortan la visión.
+              </p>
+              <p>
+                Si abrís el combate y acertás, el ataque multiplica la base del
+                D20 por 1,50 sin tirar el D6. Incluso si fallás, revelás tu
+                posición.
+              </p>
+              <p>
+                ¡Alerta! indica que un enemigo ve al grupo. Quienes lo vean
+                reciben la alarma. El signo de pregunta indica que investigan la
+                última posición conocida durante dos fases enemigas.
+              </p>
+            </>
+          )}
           <h3>Crítico</h3>
           <p>
             Un 6 en el D6 de daño es crítico si el golpe causa daño. Tanto el 5
@@ -193,13 +221,37 @@ export function StatusGuide({
             Armadura rota y Marca. No se activan pasivas ni se aplican estados.
           </p>
         </section>
+        {lunarSites && (
+          <section>
+            <h3>Objetos del Santuario</h3>
+            <p>
+              Acercate hasta la casilla o a un paso horizontal o vertical. Cada
+              uso consume la acción del turno.
+            </p>
+            {Array.from(sites.values(), (site) => (
+              <p key={site.kind}>
+                <strong>{site.name}</strong> · {site.description}
+              </p>
+            ))}
+          </section>
+        )}
         <section>
           <h3>Enemigos</h3>
-          <p>El Eco errante inflige daño mágico.</p>
-          <p>
-            La serpiente del cofre envenena al acertar con daño.{" "}
-            {effectSymbols.poison.detail}
-          </p>
+          {stage === 2 ? (
+            Array.from(sanctuary, ([id, name]) => (
+              <p key={id}>
+                <strong>{name}</strong> · {moonSkills[id]}
+              </p>
+            ))
+          ) : (
+            <p>El Eco errante inflige daño mágico.</p>
+          )}
+          {(stage !== 2 || lunarSites) && (
+            <p>
+              La serpiente del cofre envenena al acertar con daño.{" "}
+              {effectSymbols.poison.detail}
+            </p>
+          )}
         </section>
       </dialog>
     </>

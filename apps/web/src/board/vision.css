@@ -1,0 +1,57 @@
+.vision-tools {
+  position: absolute;
+  z-index: 7;
+  bottom: 18px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  filter: drop-shadow(0 2px 5px #06100999);
+}
+.vision-tools button,
+.vision-tools [role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 12px;
+  font-size: 13px;
+  border-radius: 5px;
+  background: #101b16ee;
+  color: #c4ceb9;
+  border: 1px solid #647057;
+}
+.vision-tools button[aria-pressed="true"] {
+  color: #ffe2a0;
+  border-color: #b6995b;
+  background: #2b2818f5;
+}
+.vision-tools [role="status"] {
+  color: #b4ebd3;
+  border-color: #557e6c;
+}
+.vision-tools [role="status"]::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+@media (max-width: 740px) {
+  .vision-tools {
+    flex-direction: column;
+    align-items: end;
+    bottom: 10px;
+    right: 9px;
+    gap: 4px;
+  }
+  .vision-tools button,
+  .vision-tools [role="status"] {
+    min-height: 31px;
+    font-size: 11px;
+    padding: 4px 7px;
+  }
+  .table-view:has(.vision-tools) .table-chronicle {
+    max-width: calc(100vw - 140px);
+  }
+}

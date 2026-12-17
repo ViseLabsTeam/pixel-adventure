@@ -8,6 +8,10 @@ import {
   courtyardEnemies,
 } from "./courtyard-placements";
 import enemyRecipes from "../enemy-recipes.json";
+import { moonSanctuary } from "./moon-sanctuary";
+import { moonEnemies } from "./moon-enemies";
+import { moonSites } from "./moon-sites";
+import lunarPlan from "../moon-sanctuary.json";
 import {
   itemDefinitions,
   starterItems,
@@ -33,6 +37,51 @@ export function spawnEnemy(
 }
 const basePrototype = {
   version: "prototype-content-0.3.0",
+  sanctuary: {
+    enemies: moonEnemies,
+    chests: moonSites
+      .filter((s) => s.kind === "chest")
+      .map(({ id, x, y }) => ({
+        id,
+        x,
+        y,
+        opened: false,
+        itemDefinition: "potion",
+      })),
+    zones: moonSites
+      .filter((s) => s.kind === "fountain")
+      .map(({ id, x, y, name }) => ({
+        id,
+        x,
+        y,
+        name,
+        kind: "fountain" as const,
+      })),
+    interactables: moonSites
+      .filter((s) => s.kind !== "chest" && s.kind !== "fountain")
+      .map(({ id, x, y, name, kind }) => ({
+        id,
+        x,
+        y,
+        name,
+        kind,
+        used: false,
+        itemDefinition: kind === "lotus" ? "potion" : "",
+      })),
+    map: {
+      minX: 0,
+      minY: 0,
+      width: moonSanctuary.width,
+      height: moonSanctuary.height,
+      terrain: moonSanctuary.terrain,
+      spawns: moonSanctuary.spawns,
+      walls: lunarPlan.grid.flatMap((row, y) =>
+        Array.from(row).flatMap((c, x) =>
+          c === "o" || c === "#" ? [{ x, y }] : [],
+        ),
+      ),
+    },
+  },
   classes: {
     paladin: {
       maxHp: 60,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPlayer, createGame } from "@umbral/core";
+import { addPlayer, createGame, enableSanctuary, resolve } from "@umbral/core";
 import {
   animationTimings,
   combatPresentation,
@@ -100,6 +100,55 @@ describe("duración de presentación", () => {
       ),
     ).toBe(animationTimings.paladin.special);
   });
+
+  it.each([false, true])(
+    "suma el turno enemigo al ataque que mata al mago por reflejo (sorpresa %s)",
+    (surprise) => {
+      const initial = createGame("moon", "ABC234", prototype);
+      enableSanctuary(initial, prototype);
+      let game = addPlayer(initial, "one", "Ada", "warrior", prototype);
+      game = addPlayer(game, "two", "Bea", "mage", prototype);
+      const guardian = game.enemies.find(
+        (e) => e.archetypeId === "crystal-guardian",
+      )!;
+      for (const enemy of game.enemies)
+        if (enemy !== guardian && enemy.archetypeId !== "selene") enemy.hp = 0;
+      // Al caer el mago, el guardián ocupa su casilla y ataca al guerrero.
+      Object.assign(guardian, {
+        x: 21,
+        y: 44,
+        awareness: { facing: surprise ? "W" : "E" },
+      });
+      game.players[0].x = 23;
+      game.players[1].hp = 1;
+      const hit = (sides: number) => (sides === 20 ? 20 : 1);
+      game = resolve(game, null, { type: "START" }, prototype, hit);
+      game = resolve(game, "one", { type: "END_TURN" }, prototype, hit);
+      const attack = {
+        type: "ATTACK",
+        ability: "basic",
+        targetId: guardian.id,
+      } as const;
+      if (!surprise) game = resolve(game, "two", attack, prototype, hit);
+      const action = surprise ? attack : ({ type: "ROLL_ATTACK_D6" } as const);
+      const after = resolve(game, "two", action, prototype, hit);
+      expect(after.players[1].hp).toBe(0);
+      expect(after.round).toBe(game.round + 1);
+      expect(after.enemies.find((e) => e.id === guardian.id)?.x).toBe(22);
+      expect(
+        after.events.filter((event) => event.kind === "ENEMY"),
+      ).toMatchObject([{ actorId: guardian.id, targetId: "one" }]);
+      expect(animationDuration(game, after, action, "two")).toBe(
+        (surprise ? diceTimings.d20 : diceTimings.d6) +
+          combatPresentation.rollResultMs +
+          animationTimings.mage.basic +
+          combatPresentation.totalMs +
+          movementStepMs +
+          1100 +
+          combatPresentation.totalMs,
+      );
+    },
+  );
 
   it("Juicio contra tres enemigos comparte un D6, una animación y una presentación del daño", () => {
     const before = gameWithPlayer();

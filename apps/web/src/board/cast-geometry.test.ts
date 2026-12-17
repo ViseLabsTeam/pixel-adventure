@@ -33,7 +33,7 @@ describe("una animación por lanzamiento", () => {
     const targets = castTargets(events, 1);
     expect(targets).toEqual([attack, second, third]);
     const { byAttack } = passiveImpacts(events);
-    expect(targets.map((e) => byAttack.get(e.id)?.cue.id)).toEqual([
+    expect(targets.map((e) => byAttack.get(e.id)?.cue?.id)).toEqual([
       "r1",
       undefined,
       "r3",

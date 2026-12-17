@@ -83,4 +83,23 @@ describe("impactos de pasivas", () => {
     expect(byAttack.size).toBe(0);
     expect(splash.size).toBe(0);
   });
+  it("presenta el reflejo y el eclipse en el impacto, aun con protección", () => {
+    const reflection = { ...damage, actorId: "guardian", targetId: "mage" };
+    const eclipse = {
+      ...damage,
+      id: "e",
+      actorId: "selene",
+      targetId: "paladin",
+    };
+    const { byAttack, splash } = passiveImpacts([
+      reflection,
+      { ...spell, targetId: "guardian" },
+      guard,
+      { ...attack, actorId: "selene" },
+      eclipse,
+    ]);
+    expect(byAttack.get("s")?.extra).toEqual([reflection]);
+    expect(byAttack.get("a")?.extra.map((e) => e.id)).toEqual(["g", "e"]);
+    expect([...splash]).toEqual(["d", "e"]);
+  });
 });

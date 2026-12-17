@@ -12,14 +12,15 @@ Revisión de enemigos del **16 de diciembre de 2026**. Este inventario cubre las
 | Guerrero  |              7 GIF | 720 × 486                  | [Pasiva duplicada recibida; W/S integradas, lateral temporal](../assets/guerrero/README.md). |
 | Mago      |              8 GIF | 720 × 486                  | [Reposo, tres caminatas y tres lanzamientos temporales en juego](../assets/mago/README.md). |
 | Arquera   |              7 GIF | 720 px de ancho            | [Jugable; reposo integrado](../assets/arquera/README.md).                                    |
-| Escenario |              1 PNG | 1200 × 1200                | [Fondo recibido; grilla de demo implementada aparte](../assets/mapas/README.md).             |
+| Patio de las ruinas | 1 PNG | 1200 × 1200 | [Fondo de la campaña y grilla lógica](../assets/mapas/README.md#patio-de-las-ruinas). |
+| Santuario de la Luna Sumergida | 1 PNG | 1254 × 1254 | [Hoja de objetos del nivel 2](../assets/mapas/README.md#santuario-de-la-luna-sumergida) y [enemigos dibujados por código](#enemigos-del-santuario). |
 | Maestro   |              3 PNG | 1920 × 1080 (2) y 75 × 111 | [Guía integrado en las pantallas](../assets/maestro/README.md).                              |
 | Goblin    |              2 GIF | 160 × 160                  | [Reposo, caminata lateral y ataque en cuatro direcciones en juego](../assets/enemigos/goblin/README.md). |
 | Goblin arquero |         16 GIF | 320 × 320                  | [Nueve animaciones refinadas en juego y flecha independiente](../assets/enemigos/goblin_archer/README.md). |
 | Eco errante |            2 GIF | 32 × 32                    | [GIF de referencia y animaciones en juego de reposo, vuelo y orbe espectral](../assets/enemigos/wisp/README.md). |
 | Dados     |              2 GIF | 320 × 320                  | [D6 y D20 integrados en el control y la mesa](../assets/dados/README.md).                    |
 
-Las **55 imágenes fuente** incluyen 53 archivos recibidos (49 GIF y 4 PNG, 111.945.917 bytes en total) y dos GIF creados para el Eco errante. El recuento excluye los derivados de `generated/` y las [animaciones de enemigos dibujadas por código](#animaciones-de-enemigos-en-juego).
+Las **56 imágenes fuente** incluyen 53 archivos recibidos (49 GIF y 4 PNG, 111.945.917 bytes en total), dos GIF creados para el Eco errante y la hoja de objetos [moon-props.png](../assets/mapas/moon-props.png). El recuento excluye los derivados de `generated/` y las [animaciones de enemigos dibujadas por código](#animaciones-de-enemigos-en-juego).
 
 El [audio de la mesa](../assets/audio/README.md) consta de cuatro WAV mono de menos de un segundo: daño, equipar, desequipar y curarse. Proceden de un generador determinista propio, sin muestras de terceros; no forman parte del conteo de imágenes. Las partículas y los brillos de daño, equipo y poción se dibujan en Phaser y no requieren imágenes adicionales.
 
@@ -64,8 +65,8 @@ Los tres GIF de lanzamiento del mago se conservan para comparar las secuencias o
 | Mago                     | Caminatas W/S recibidas; reposo integrado desde `animacion_pasiva.gif`.                                                                                                                                    | Integración.                                                                        |
 | Mago                     | Asignar los lanzamientos y el tornado a las acciones visuales; identificar si hace falta otra animación tras esa asignación.                                                                               | Decisión de mapeo, no ausencia confirmada de todos los ataques.                     |
 | Arquera                  | Reposo integrado desde `animacion_pasiva.gif`.                                                                                                                                                             | Integración.                                                                        |
-| Escenario                | Mundo 58 × 70 con silueta transitable provisional, trazado manual de muros/troncos y seis copas separadas; la silueta noroeste quedó vacía para redibujarla. Falta revisar objetos menores y diseño final. | Demo implementada; una copa y el diseño final pendientes.                           |
-| Escenario                | Capas, tileset o fuente editable si se necesita animar, separar o reutilizar elementos de la imagen.                                                                                                       | Material separado no recibido; no es imprescindible para usar la imagen como fondo. |
+| Patio de las ruinas      | Mundo 58 × 70 con silueta transitable provisional, trazado manual de muros/troncos y seis copas separadas; la silueta noroeste quedó vacía para redibujarla. Falta revisar objetos menores y diseño final. | Demo implementada; una copa y el diseño final pendientes.                           |
+| Patio de las ruinas      | Capas, tileset o fuente editable si se necesita animar, separar o reutilizar elementos de la imagen.                                                                                                       | Material separado no recibido; no es imprescindible para usar la imagen como fondo. |
 | Maestro                  | Sprite e ilustraciones recibidos; falta animación dedicada.                                                                                                                                                | Sprite estático integrado.                                                          |
 | Enemigos, cofres y zonas | Los cofres y las zonas siguen con marcadores Phaser. El [goblin](../assets/enemigos/goblin/README.md#tablero-y-visor) reutiliza el paso lateral al subir y bajar porque falta arte vertical propio. | Integración parcial de demo. |
 
@@ -77,7 +78,7 @@ Los [dados D6/D20](../assets/dados/README.md) están integrados en las tiradas m
 
 El editor de mapas permite colocar y mover apariciones del [catálogo de enemigos](../packages/content/enemy-recipes.json). Las ubicaciones se guardan en `collision.json` y se generan para las partidas nuevas. El [tutorial](tutorial-editor-mapas.md) describe la edición y la incorporación al juego.
 
-Los cofres, árboles, escaleras y otros elementos visibles en el PNG llegaron integrados en una sola imagen. Siete árboles grandes tienen ahora recortes transparentes derivados del PNG para ordenar su copa frente a los personajes; no son objetos interactivos. Cofres y zonas mantienen marcadores de demo. No se encontraron archivos separados de iconos de inventario o interfaz; su necesidad y alcance se evalúan en la iteración correspondiente. Los cuatro sonidos de acción fueron creados en este proyecto y no provienen de los recursos gráficos recibidos.
+Los cofres, árboles, escaleras y otros elementos visibles en el PNG del patio llegaron integrados en una sola imagen. Siete árboles grandes tienen ahora recortes transparentes derivados del PNG para ordenar su copa frente a los personajes; no son objetos interactivos. Cofres y zonas mantienen marcadores de demo. No se encontraron archivos separados de iconos de inventario o interfaz; su necesidad y alcance se evalúan en la iteración correspondiente. Los cuatro sonidos de acción fueron creados en este proyecto y no provienen de los recursos gráficos recibidos.
 
 ## Comparar animaciones
 
@@ -104,7 +105,7 @@ En el [paladín](../assets/paladin/README.md#tablero-y-visor), solo el básico s
 
 ### Animaciones de enemigos en juego
 
-El tablero y el visor comparten los [cuatro diseños aprobados](../apps/web/src/animation/enemy-designs.ts). La vista **En juego** permite revisar el reposo, el desplazamiento y el ataque de cada enemigo. Elegí distintas casillas para comprobar la dirección del efecto.
+El tablero y el visor comparten estos [cuatro diseños del patio](../apps/web/src/animation/enemy-designs.ts). La vista **En juego** permite revisar el reposo, el desplazamiento y el ataque de cada enemigo. Elegí distintas casillas para comprobar la dirección del efecto.
 
 | Enemigo en el visor | Desplazamiento | Ataque | Fuente de dibujo |
 | --- | --- | --- | --- |
@@ -114,6 +115,26 @@ El tablero y el visor comparten los [cuatro diseños aprobados](../apps/web/src/
 | [Rey de los Goblins](http://127.0.0.1:8088/animaciones?personaje=final-boss) | Marcha | Onda del cetro | [goblin-king.ts](../apps/web/src/animation/goblin-king.ts) |
 
 El Eco errante conserva la vista **Original** para comparar sus GIF de reposo y ataque con las animaciones del tablero. Los nombres de los ataques describen su presentación visual y las reglas de combate se mantienen.
+
+### Enemigos del Santuario
+
+En la [vista previa del mapa](http://localhost:5173/mapas/santuario), tocá un enemigo o elegí un retrato. La ficha reproduce el gesto y dirige el efecto a una losa de muestra. Los [cinco personajes](../apps/web/src/animation/moon-enemies.ts) y sus [efectos](../apps/web/src/animation/moon-effects.ts) se dibujan por código en Canvas y se animan por separado del fondo. La hoja de objetos del escenario contiene los árboles violetas decorativos. El Sauce maldito tiene su propio dibujo animado.
+
+| Ataque en el visor local | Habilidad de prueba |
+| --- | --- |
+| [Espectro lunar](http://localhost:5173/animaciones?personaje=moon-specter&animacion=basic) | Se teletransporta y ataca cuerpo a cuerpo. |
+| [Guardián de cristal](http://localhost:5173/animaciones?personaje=crystal-guardian&animacion=basic) | Refleja parte del daño mágico directo. |
+| [Sirena abisal](http://localhost:5173/animaciones?personaje=abyss-siren&animacion=basic) | Atrae al objetivo con su canto. |
+| [Sauce maldito](http://localhost:5173/animaciones?personaje=cursed-willow&animacion=basic) | Inmoviliza al objetivo con raíces. |
+| [Selene, reina del eclipse](http://localhost:5173/animaciones?personaje=selene&animacion=basic) | Amplía el área de su magia lunar a medida que pierde vida. |
+
+Consultá el [catálogo de habilidades y apariciones](../packages/content/src/moon-enemies.ts) y los [controles del recorrido](../assets/mapas/README.md#recorrer-la-vista-previa). La demostración del visor no cambia la vida ni la posición de los personajes del mapa.
+
+### Objetos del Santuario
+
+Los [dibujos de los objetos](../apps/web/src/animation/moon-sites.ts) se superponen al fondo. El [catálogo](../packages/content/src/moon-sites.ts) identifica los cinco cofres, los cuatro lotos, el altar de las almas, los dos obeliscos de marea y la fuente de loto. Sus iconos se dibujan en Canvas y no añaden imágenes fuente al inventario.
+
+En el [visor local](http://localhost:5173/mapas/santuario), tocá un icono o abrí **Objetos** para ver el dibujo ampliado y consultar su uso en una partida. **Acercarme** muestra la [ruta de visita](../assets/mapas/README.md#objetos-del-santuario). Los objetos del visor permanecen disponibles y la ficha de un cofre describe las posibilidades sin sortear botín.
 
 ## Preparación para integrar
 

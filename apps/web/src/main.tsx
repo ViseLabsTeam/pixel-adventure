@@ -1,5 +1,5 @@
 import { Recovery } from "./features/recovery";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Session } from "@umbral/protocol";
 import {
@@ -30,6 +30,26 @@ function App() {
       sessionStorage.getItem(`umbral.recovery.${session?.campaignId}`),
     );
   const connection = useCampaign(session);
+  const [liveTable, setLiveTable] = useState<string | null>(null);
+  const current = connection.game;
+  const showFinalStrike =
+    !!current &&
+    current.stage === 2 &&
+    liveTable === current.id &&
+    (current.status === "WON" || current.status === "LOST") &&
+    !preferences.reducedMotion;
+  useEffect(() => {
+    if (showFinalStrike) {
+      // Si el renderizador se interrumpe, el resumen sigue siendo accesible.
+      const timer = window.setTimeout(() => setLiveTable(null), 24000);
+      return () => window.clearTimeout(timer);
+    }
+    setLiveTable(
+      session && session.role !== "PLAYER" && current?.status === "ACTIVE"
+        ? current.id
+        : null,
+    );
+  }, [session, current?.status, current?.id, showFinalStrike]);
   function enter(next: Session, recovery?: string) {
     saveSession(next);
     setSession(next);
@@ -62,7 +82,7 @@ function App() {
   const tableMode =
     !!session &&
     session.role !== "PLAYER" &&
-    connection.game?.status === "ACTIVE";
+    (connection.game?.status === "ACTIVE" || showFinalStrike);
   return (
     <div
       className={`app ${tableMode ? "table-mode" : ""} ${preferences.reducedMotion ? "reduced-motion" : ""}`}
@@ -95,8 +115,9 @@ function App() {
           session={session}
           recoveryCode={recoveryCode}
         />
-      ) : connection.game.status === "LOST" ||
-        connection.game.status === "WON" ? (
+      ) : !showFinalStrike &&
+        (connection.game.status === "LOST" ||
+          connection.game.status === "WON") ? (
         <GameOver game={connection.game} onHome={home} />
       ) : session.role === "PLAYER" ? (
         <Controller
@@ -106,6 +127,7 @@ function App() {
         />
       ) : (
         <Table
+          onFinalStrike={() => setLiveTable(null)}
           connection={activeConnection}
           session={session}
           preferences={preferences}
@@ -128,7 +150,11 @@ function App() {
   );
 }
 const root = createRoot(document.getElementById("root")!);
-if (
+if (/^\/mapas\/santuario\/?$/.test(location.pathname)) {
+  void import("./preview/moon-sanctuary").then(({ MoonSanctuary }) =>
+    root.render(<MoonSanctuary />),
+  );
+} else if (
   location.pathname === "/animaciones" ||
   location.pathname === "/animaciones/"
 ) {

@@ -162,7 +162,9 @@ export function awardProgress(previous: Game, game: Game, content: Content) {
     if (enemy.hp > 0 || !alive.delete(enemy.id)) continue;
     const kind = enemy.archetypeId ?? enemy.id;
     reward +=
-      kind === "final-boss" || enemy.id === content.finalBoss?.id
+      kind === "final-boss" ||
+      kind === "selene" ||
+      enemy.id === content.finalBoss?.id
         ? rewards.boss
         : kind === "sentinel"
           ? rewards.sentinel

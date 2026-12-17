@@ -41,7 +41,8 @@ export function counterattack(
     enemy,
     damage(8, 1, defense - bonus, false, hero.stats.damageMultiplier),
   );
-  damageEnemy(hero, enemy, amount);
+  const lost = damageEnemy(hero, enemy, amount);
+  reflectCrystal(game, hero, enemy, lost);
   addEvent(
     game,
     "COUNTER",
@@ -80,6 +81,7 @@ export function addEvent(
     | "hits"
     | "path"
     | "outcome"
+    | "surprise"
   >,
 ) {
   game.events.push({
@@ -89,6 +91,36 @@ export function addEvent(
     ...(dice ? { dice } : {}),
     ...detail,
   });
+}
+export function damagePlayer(player: Player, amount: number) {
+  const lostHp = Math.min(player.hp, amount);
+  player.hp -= lostHp;
+  if (player.battleStats) player.battleStats.damageTaken += lostHp;
+  if (!player.hp) {
+    delete player.effects;
+    delete player.consecratedBuff;
+  }
+  return lostHp;
+}
+export function reflectCrystal(
+  game: Game,
+  player: Player,
+  enemy: Enemy,
+  lost: number,
+) {
+  if (
+    enemy.archetypeId === "crystal-guardian" &&
+    player.stats.damageType === "magic" &&
+    lost > 0 &&
+    player.hp > 0
+  )
+    statusDamage(
+      game,
+      player,
+      "Reflejo de cristal",
+      damagePlayer(player, Math.ceil(lost / 4)),
+      enemy.id,
+    );
 }
 export function damageEnemy(
   player: Player | undefined,
@@ -109,12 +141,13 @@ export function statusDamage(
   target: Player | Enemy,
   name: string,
   amount: number,
+  actorId?: string,
 ) {
   addEvent(
     game,
     "STATUS_DAMAGE",
     `${name} causa ${amount} de daño a ${target.name}.`,
     undefined,
-    { targetId: target.id, amount },
+    { targetId: target.id, amount, ...(actorId && { actorId }) },
   );
 }

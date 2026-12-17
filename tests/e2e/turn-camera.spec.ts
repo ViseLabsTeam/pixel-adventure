@@ -55,6 +55,12 @@ test("la mesa centra el respawn, amplía la vista y sigue la exploración", asyn
       timeout: 45_000,
     });
     await expect(board).toHaveAttribute("data-camera-zoom", /0\./);
+    const cones = host.getByTestId("vision-toggle");
+    await expect(board).toHaveAttribute("data-vision-cells", /^[1-9]\d*$/);
+    await cones.click();
+    await expect(board).toHaveAttribute("data-vision-cells", "0");
+    await cones.click();
+    await expect(board).toHaveAttribute("data-vision-cells", /^[1-9]\d*$/);
     const canvasBounds = await board.boundingBox();
     expect(canvasBounds).not.toBeNull();
     expect(canvasBounds!.x).toBe(0);
@@ -121,8 +127,9 @@ test("la mesa centra el respawn, amplía la vista y sigue la exploración", asyn
     const actorX = adaActive ? 9 : 12;
     const beforeMove = await cameraState(board);
     await expect(
-      controller.getByRole("heading", { name: "Exploración" }),
+      controller.getByRole("heading", { name: "Sigilo" }),
     ).toBeVisible();
+    await expect(controller.locator(".surprise-bonus")).toContainText("Sin D6");
     await expect(
       controller.getByRole("button", { name: "Tirar movimiento D6" }),
     ).toBeDisabled();

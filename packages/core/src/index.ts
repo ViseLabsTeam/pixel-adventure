@@ -2,6 +2,7 @@ import {
   addEvent,
   damage,
   damageEnemy,
+  damagePlayer,
   statusDamage,
   evasion,
   dodged,
@@ -17,6 +18,32 @@ import {
 } from "./targeting";
 export { validPendingAttack };
 import { resolveHits } from "./resolve-hits";
+import {
+  enableSanctuary,
+  moonImpact,
+  onBoard,
+  stageMap,
+  selenePhase,
+} from "./sanctuary";
+export { enableSanctuary, validateStage, selenePhase } from "./sanctuary";
+import {
+  ageMemory,
+  assertPerception,
+  canSee,
+  face,
+  isStealth,
+  observe,
+  visibleHeroes,
+  type Awareness,
+} from "./perception";
+export {
+  enablePerception,
+  enemyVisions,
+  visionView,
+  canSee,
+  isStealth,
+  assertPerception,
+} from "./perception";
 import {
   equipmentBonuses,
   equipmentDamage,
@@ -75,6 +102,7 @@ export interface Stats {
 }
 export type Ability = "basic" | "special" | "ultimate";
 export interface Player extends Point {
+  crossed?: true;
   claimedGearLevel?: number;
   progress?: { xp: number; talents: string[] };
   guardRound?: number;
@@ -112,6 +140,7 @@ export interface Item {
   magicDamage?: number;
 }
 export interface Enemy extends Point {
+  awareness?: Awareness;
   effects?: StatusEffect[];
   id: string;
   archetypeId?: string;
@@ -127,6 +156,7 @@ export interface Enemy extends Point {
   movement: number;
 }
 export interface Event {
+  surprise?: true;
   outcome?: "critical" | "dodge";
   path?: Point[];
   hits?: number[];
@@ -159,6 +189,13 @@ export interface Interactable extends Point {
   used: boolean;
 }
 export interface Content {
+  sanctuary: {
+    map: Content["map"];
+    enemies: Enemy[];
+    chests: Chest[];
+    interactables: Interactable[];
+    zones: Zone[];
+  };
   levelGear: Record<ClassId, string[]>;
   progression: Progression;
   version: string;
@@ -214,6 +251,9 @@ export interface Content {
   };
 }
 export interface Game {
+  stage?: 1 | 2;
+  sanctuaryVersion?: 1;
+  perceptionVersion?: 1;
   fissure?: { sourceId: string; cells: Point[]; remaining: 1 | 2 };
   mode: "LOCAL" | "ONLINE";
   itemClassRulesVersion: 1;
@@ -416,7 +456,7 @@ export function addPlayer(
     progress: { xp: 0, talents: [] },
     resource: content.resource.initial,
     stats: { ...content.classes[classId] },
-    ...content.map.spawns[slot],
+    ...stageMap(game, content).spawns[slot],
     inventory: [null, null, null, null],
     potions: [null, null, null, null],
     equipment: {
@@ -505,9 +545,11 @@ function passable(game: Game, content: Content, p: Point, exceptId: string) {
     p.y >= game.map.minY &&
     p.x < game.map.minX + game.map.width &&
     p.y < game.map.minY + game.map.height &&
-    content.map.terrain[p.y - game.map.minY]?.[p.x - game.map.minX] === "1" &&
+    stageMap(game, content).terrain[p.y - game.map.minY]?.[
+      p.x - game.map.minX
+    ] === "1" &&
     !game.map.walls.some((w) => same(w, p)) &&
-    !game.players.some((a) => a.id !== exceptId && a.hp > 0 && same(a, p)) &&
+    !game.players.some((a) => a.id !== exceptId && onBoard(a) && same(a, p)) &&
     !game.enemies.some((a) => a.id !== exceptId && a.hp > 0 && same(a, p)) &&
     !game.chests.some((c) => same(c, p))
   );
@@ -531,7 +573,7 @@ function safeLoot(game: Game, content: Content) {
     chest.lootId = id;
     const player = game.players.find(
       (p) =>
-        p.hp > 0 &&
+        onBoard(p) &&
         canOwnItem(content, chest.itemDefinition, p.classId) &&
         itemSlots(p, content.items[chest.itemDefinition].slot).includes(null),
     );
@@ -607,7 +649,7 @@ function activatePillar(
     "NO_SPAWN_SPACE",
     "Despejá un espacio junto al pilar para invocar al jefe.",
   );
-  game.enemies.push({ ...boss, ...position });
+  spawnThreat(game, { ...boss, ...position }, player);
   addEvent(
     game,
     "BOSS_SUMMONED",
@@ -617,19 +659,32 @@ function activatePillar(
   );
 }
 
+function spawnThreat(game: Game, enemy: Enemy, player: Player) {
+  game.enemies.push(enemy);
+  if (game.perceptionVersion) {
+    enemy.awareness = { facing: "N" };
+    observe(game, { actor: player, targets: [enemy] });
+  }
+}
+
 // Search attack positions, not the occupied target tile. Breadth-first search
 // may temporarily increase distance to get around walls or another actor.
 function enemyRoute(game: Game, content: Content, enemy: Enemy) {
   const forcedId = findEffect(enemy, "taunt")?.sourceId;
-  const forced = game.players.find((p) => p.id === forcedId && p.hp > 0);
-  const targets = game.players
-    .filter((p) => p.hp > 0 && (!forced || p === forced))
+  const known = game.perceptionVersion
+    ? visibleHeroes(game, enemy)
+    : game.players;
+  const forced = known.find((p) => p.id === forcedId && p.hp > 0);
+  const targets = known
+    .filter((p) => onBoard(p) && (!forced || p === forced))
     .sort((a, b) => a.slot - b.slot);
+  const trail = targets.length === 0 ? enemy.awareness?.memory : undefined;
+  if (!targets.length && !trail) return null;
   const blocked = new Set(
     [
       ...game.map.walls,
       ...game.chests,
-      ...game.players.filter((p) => p.hp > 0),
+      ...game.players.filter(onBoard),
       ...game.enemies.filter((e) => e.hp > 0 && e.id !== enemy.id),
     ].map(pointKey),
   );
@@ -644,7 +699,12 @@ function enemyRoute(game: Game, content: Content, enemy: Enemy) {
         distance(node.point, p) <= enemy.range &&
         clearPath(game, node.point, p),
     );
-    if (target) {
+    if (
+      target ||
+      (trail &&
+        (same(node.point, trail) ||
+          (blocked.has(pointKey(trail)) && distance(node.point, trail) === 1)))
+    ) {
       const path: Point[] = [];
       for (
         let cursor = head;
@@ -652,7 +712,7 @@ function enemyRoute(game: Game, content: Content, enemy: Enemy) {
         cursor = queue[cursor].parent
       )
         path.push(queue[cursor].point);
-      return { target, path: path.reverse() };
+      return { target, trail, path: path.reverse() };
     }
     for (const point of neighbors(node.point)) {
       const key = pointKey(point);
@@ -663,7 +723,7 @@ function enemyRoute(game: Game, content: Content, enemy: Enemy) {
         point.y < game.map.minY ||
         point.x >= game.map.minX + game.map.width ||
         point.y >= game.map.minY + game.map.height ||
-        content.map.terrain[point.y - game.map.minY]?.[
+        stageMap(game, content).terrain[point.y - game.map.minY]?.[
           point.x - game.map.minX
         ] !== "1"
       )
@@ -676,15 +736,17 @@ function enemyRoute(game: Game, content: Content, enemy: Enemy) {
 }
 
 function updateEncounter(game: Game, newTurn = false) {
-  const mode = game.enemies.some(
-    (enemy) =>
-      enemy.hp > 0 &&
-      game.players.some(
-        (player) => player.hp > 0 && distance(enemy, player) <= 7,
-      ),
-  )
-    ? "COMBAT"
-    : "EXPLORATION";
+  observe(game);
+  const combat = game.perceptionVersion
+    ? !isStealth(game)
+    : game.enemies.some(
+        (enemy) =>
+          enemy.hp > 0 &&
+          game.players.some(
+            (player) => onBoard(player) && distance(enemy, player) <= 7,
+          ),
+      );
+  const mode = combat ? "COMBAT" : "EXPLORATION";
   const previous = game.encounterMode;
   game.encounterMode = mode;
   if (newTurn) {
@@ -701,13 +763,20 @@ function updateEncounter(game: Game, newTurn = false) {
       game.movementLeft = Math.min(game.movementLeft, Math.max(0, 4 - spent));
     }
   }
+  const actor = game.players.find((p) => p.id === game.activePlayerId);
+  if (actor && findEffect(actor, "root")) {
+    game.movementLeft = 0;
+    game.phase = "ACTION";
+  }
   if (previous && previous !== mode)
     addEvent(
       game,
       "ENCOUNTER",
       mode === "EXPLORATION"
         ? "Exploración: seis movimientos por turno sin tirar el dado."
-        : "Hay enemigos cerca: comienza el combate.",
+        : game.perceptionVersion
+          ? "¡Alerta! El grupo perdió el sigilo."
+          : "Hay enemigos cerca: comienza el combate.",
     );
 }
 
@@ -762,11 +831,15 @@ function openChest(
   const outcome = dice(3);
   chest.opened = true;
   if (outcome === 3) {
-    game.enemies.push({
-      ...content.chestSnake,
-      ...snakePosition,
-      id: `${game.id}:${chest.id}:snake`,
-    });
+    spawnThreat(
+      game,
+      {
+        ...content.chestSnake,
+        ...snakePosition,
+        id: `${game.id}:${chest.id}:snake`,
+      },
+      player,
+    );
     addEvent(
       game,
       "CHEST",
@@ -789,7 +862,13 @@ function openChest(
   chest.lootId = id;
   if (itemSlots(player, content.items[definitionId].slot).includes(null)) {
     giveItem(game, player, id, definitionId, content);
-    addEvent(game, "LOOT", `${player.name} recibe ${game.items[id].name}.`);
+    addEvent(
+      game,
+      "LOOT",
+      `${player.name} recibe ${game.items[id].name}.`,
+      undefined,
+      { actorId: player.id, targetId: chest.id },
+    );
   } else {
     game.items[id] = {
       id,
@@ -801,19 +880,38 @@ function openChest(
       game,
       "LOOT",
       "El botín espera junto al cofre: no hay espacio disponible.",
+      undefined,
+      { actorId: player.id, targetId: chest.id },
     );
   }
 }
-function damagePlayer(player: Player, amount: number) {
-  const lostHp = Math.min(player.hp, amount);
-  player.hp -= lostHp;
-  if (player.battleStats) player.battleStats.damageTaken += lostHp;
-  if (!player.hp) {
-    delete player.effects;
-    delete player.consecratedBuff;
+function beginAttack(
+  game: Game,
+  content: Content,
+  player: Player,
+  attack: NonNullable<Game["pendingAttack"]>,
+  label: string,
+) {
+  const targets = (attack.targetIds ?? [attack.targetId]).map(
+    (id) => game.enemies.find((e) => e.id === id)!,
+  );
+  const surprise = isStealth(game);
+  observe(game, { actor: player, targets });
+  if (surprise) {
+    resolveHits(game, content, player, targets, attack, null);
+    safeLoot(game, content);
+    return;
   }
-  return lostHp;
+  game.pendingAttack = attack;
+  addEvent(
+    game,
+    "ATTACK_D20",
+    `${player.name} tira D20 para ${label}: ${attack.d20}. Ahora debe tirar D6.`,
+    [attack.d20],
+    { actorId: player.id, targetId: attack.targetId, ability: attack.ability },
+  );
 }
+
 function enemyTurn(
   game: Game,
   content: Content,
@@ -834,7 +932,7 @@ function enemyTurn(
   }
   const route = enemyRoute(game, content, enemy);
   if (!route) return;
-  const { target, path } = route;
+  const { target, trail, path } = route;
   const steps = findEffect(enemy, "freeze")
     ? 0
     : Math.min(
@@ -847,7 +945,10 @@ function enemyTurn(
   const fissure = game.fissure;
   let scorched = false;
   for (let i = 0; i < steps && enemy.hp > 0; i++) {
+    // El espectro se materializa únicamente en el destino del salto.
+    if (enemy.archetypeId === "moon-specter" && i < steps - 1) continue;
     const wasInside = fissure?.cells.some((p) => same(p, enemy));
+    face(enemy, path[i]);
     enemy.x = path[i].x;
     enemy.y = path[i].y;
     if (bleed) bloodLoss += damageEnemy(source, enemy, 2);
@@ -871,12 +972,20 @@ function enemyTurn(
   }
   if (bloodLoss) statusDamage(game, enemy, "Sangrado", bloodLoss);
   if (!enemy.hp || findEffect(enemy, "stun")) return;
+  if (trail) face(enemy, trail);
+  if (!target) return;
+  face(enemy, target);
   if (
+    (!game.perceptionVersion || canSee(game, enemy, target)) &&
     distance(enemy, target) <= enemy.range &&
     clearPath(game, enemy, target)
   ) {
     const species = enemy.archetypeId ?? enemy.id;
-    const magic = species === "wisp";
+    const magic =
+      species === "wisp" ||
+      species === "moon-specter" ||
+      species === "abyss-siren" ||
+      species === "selene";
     const defense = effectiveStats(game, target),
       chance = hitChance(
         { ...enemy, damageType: magic ? "magic" : "physical" },
@@ -935,6 +1044,9 @@ function enemyTurn(
           ability: "basic",
         },
       );
+      moonImpact(game, enemy, target, amount, (x, y) =>
+        passable(game, content, { x, y }, target.id),
+      );
     } else {
       const dodge = dodged(roll, chance, defense);
       addEvent(
@@ -969,32 +1081,43 @@ function enemyPhase(game: Game, content: Content, dice: Dice) {
   const counters = new Set<string>();
   for (const enemy of game.enemies) {
     if (!enemy.hp) continue;
+    const searching =
+      game.perceptionVersion && !visibleHeroes(game, enemy).length;
     enemyTurn(game, content, enemy, dice, counters);
+    if (searching) ageMemory(enemy);
     expireEffects(enemy);
     if (!enemy.hp) safeLoot(game, content);
+    if (!enemy.hp && enemy.archetypeId === "selene") break;
   }
   if (game.fissure) {
     if (game.fissure.remaining === 1) delete game.fissure;
     else game.fissure.remaining = 1;
   }
 }
-function endTurn(game: Game, content: Content, dice: Dice) {
+function endTurn(game: Game, content: Content, dice: Dice, previous: Game) {
   const current = game.players.find((p) => p.id === game.activePlayerId)!;
   const poison = findEffect(current, "poison");
-  if (poison) {
+  if (poison && !current.crossed) {
     statusDamage(
       game,
       current,
       "Veneno",
       damagePlayer(current, poison.remaining === 2 ? 2 : 4),
     );
-    expireEffects(current);
   }
-  let next = game.players.find((p) => p.slot > current.slot && p.hp > 0);
+  expireEffects(current);
+  let next = game.players.find((p) => p.slot > current.slot && onBoard(p));
   if (!next) {
-    enemyPhase(game, content, dice);
+    if (game.players.some(onBoard)) enemyPhase(game, content, dice);
     game.round++;
-    next = game.players.find((p) => p.hp > 0);
+    if (
+      !game.players.some(onBoard) &&
+      game.players.some((p) => p.crossed && p.hp > 0)
+    ) {
+      awardProgress(previous, game, content);
+      enableSanctuary(game, content);
+    }
+    next = game.players.find(onBoard);
   }
   if (!next) {
     game.status = "LOST";
@@ -1035,6 +1158,7 @@ export function resolve(
   dice: Dice,
 ): Game {
   assertInventory(input, content);
+  assertPerception(input);
   const game = structuredClone(input);
   if (action.type === "START") {
     requireRule(
@@ -1075,6 +1199,7 @@ export function resolve(
   const player = game.players.find((p) => p.id === actorId)!;
   game.movementSpent ??= spentSteps(game);
   requireRule(player.hp > 0, "PLAYER_DEAD", "Tu personaje ha caído.");
+  requireRule(!player.crossed, "ALREADY_CROSSED", "Ya cruzaste la puerta.");
   requireRule(
     !game.pendingAttack || action.type === "ROLL_ATTACK_D6",
     "ATTACK_PENDING",
@@ -1116,6 +1241,11 @@ export function resolve(
     }
     case "ROLL_MOVEMENT":
       requireRule(
+        !findEffect(player, "root"),
+        "ROOTED",
+        "Las raíces impiden moverte este turno.",
+      );
+      requireRule(
         game.phase === "MOVEMENT" &&
           game.movementRoll === null &&
           game.movementMode !== "EXPLORATION",
@@ -1133,6 +1263,11 @@ export function resolve(
       );
       break;
     case "MOVE_STEP": {
+      requireRule(
+        !findEffect(player, "root"),
+        "ROOTED",
+        "Las raíces impiden moverte este turno.",
+      );
       requireRule(
         game.phase === "MOVEMENT" && game.movementLeft > 0,
         "NO_MOVEMENT",
@@ -1184,7 +1319,7 @@ export function resolve(
         const healing = talentBonus(player, content, "wardHealing");
         for (const member of game.players.filter(
           (candidate) =>
-            candidate.hp > 0 &&
+            onBoard(candidate) &&
             (candidate.id === player.id || distance(player, candidate) === 1),
         )) {
           member.consecratedBuff = {
@@ -1229,23 +1364,18 @@ export function resolve(
       consumeAction(game);
       player.resource -= cost;
       const d20 = dice(20);
-      game.pendingAttack = {
-        actorId: player.id,
-        targetId: targets[0].id,
-        targetIds: targets.map((target) => target.id),
-        ability: "ultimate",
-        d20,
-      };
-      addEvent(
+      beginAttack(
         game,
-        "ATTACK_D20",
-        `${player.name} tira D20 para Juicio del guardián: ${d20}. Ahora debe tirar D6.`,
-        [d20],
+        content,
+        player,
         {
           actorId: player.id,
           targetId: targets[0].id,
+          targetIds: targets.map((target) => target.id),
           ability: "ultimate",
+          d20,
         },
+        "Juicio del guardián",
       );
       break;
     }
@@ -1301,25 +1431,21 @@ export function resolve(
       const hit = roll <= chance;
       const d20 = dice(20);
       if (hit) {
-        game.pendingAttack = {
-          actorId: player.id,
-          targetId: enemy.id,
-          ...(plan && { targetIds: plan.targetIds, path: plan.cells }),
-          ability,
-          d20,
-        };
-        addEvent(
+        beginAttack(
           game,
-          "ATTACK_D20",
-          `${player.name} tira D20 para ${label}: ${d20}. Ahora debe tirar D6.`,
-          [d20],
+          content,
+          player,
           {
             actorId: player.id,
             targetId: enemy.id,
+            ...(plan && { targetIds: plan.targetIds, path: plan.cells }),
             ability,
+            d20,
           },
+          label,
         );
       } else {
+        observe(game, { actor: player, targets: [enemy] });
         const dodge = dodged(roll, chance, enemy);
         addEvent(
           game,
@@ -1489,12 +1615,33 @@ export function resolve(
         requireRule(
           !object.used,
           "ALREADY_USED",
-          object.kind === "reviver" || object.kind === "pillar"
+          object.kind === "reviver" ||
+            object.kind === "pillar" ||
+            object.kind === "obelisk"
             ? "Ya se usó ese interactuable."
             : "Ya se recogió ese objeto.",
         );
         if (object.kind === "pillar") {
           activatePillar(game, content, player, object);
+          break;
+        }
+        if (object.kind === "obelisk" && game.stage === 2) {
+          const amount = Math.min(100, content.resource.max - player.resource);
+          requireRule(
+            amount > 0,
+            "RESOURCE_FULL",
+            "Ya tenés el recurso de clase al máximo.",
+          );
+          consumeAction(game);
+          player.resource += amount;
+          object.used = true;
+          addEvent(
+            game,
+            "OBELISK",
+            `${player.name} absorbe la luz del obelisco y recupera ${amount} de recurso.`,
+            undefined,
+            { actorId: player.id, targetId: object.id, amount },
+          );
           break;
         }
         if (object.kind === "reviver") {
@@ -1571,6 +1718,11 @@ export function resolve(
           "ALREADY_USED",
           "Ya usaste la fuente en esta expedición.",
         );
+        requireRule(
+          game.stage !== 2 || player.hp < player.stats.maxHp,
+          "HP_FULL",
+          "Ya tenés la vida al máximo.",
+        );
         consumeAction(game);
         player.hp = Math.min(player.stats.maxHp, player.hp + 8);
         game.fountainUsed.push(player.id);
@@ -1594,6 +1746,19 @@ export function resolve(
             "Derrotá al jefe antes de cruzar la puerta.",
           );
         }
+        if (game.stage === 1 && pillars.length) {
+          consumeAction(game);
+          player.crossed = true;
+          addEvent(
+            game,
+            "CROSS",
+            `${player.name} cruzó la puerta del Santuario.`,
+            undefined,
+            { actorId: player.id },
+          );
+          endTurn(game, content, dice, input);
+          break;
+        }
         requireRule(
           !game.enemies.some((e) => e.hp > 0),
           "ENEMIES_REMAIN",
@@ -1606,18 +1771,56 @@ export function resolve(
       break;
     }
     case "END_TURN":
-      endTurn(game, content, dice);
+      endTurn(game, content, dice, input);
       break;
   }
+  if (game.stage === 2 && game.status === "ACTIVE") {
+    const boss = game.enemies.find((e) => e.archetypeId === "selene");
+    const before = input.enemies.find((e) => e.archetypeId === "selene");
+    // Un reflejo letal puede cerrar la ronda y resolver quemaduras o contragolpes.
+    if (
+      !player.hp &&
+      game.activePlayerId === player.id &&
+      (boss?.hp || !game.players.some(onBoard))
+    )
+      endTurn(game, content, dice, input);
+    if (boss && boss.hp === 0 && game.players.some(onBoard)) {
+      game.status = "WON";
+      game.activePlayerId = null;
+      addEvent(
+        game,
+        "WON",
+        "Selene ha caído. La luna vuelve a iluminar el Santuario.",
+      );
+    } else {
+      if (
+        boss &&
+        before &&
+        boss.hp > 0 &&
+        selenePhase(boss) !== selenePhase(before)
+      )
+        addEvent(
+          game,
+          "LUNAR_PHASE",
+          `Selene entra en ${selenePhase(boss) === 3 ? "eclipse" : "luna llena"}. Radio de daño: ${selenePhase(boss) - 1}.`,
+          undefined,
+          { actorId: boss.id },
+        );
+    }
+  }
   if (
-    action.type === "ROLL_ATTACK_D6" ||
-    action.type === "END_TURN" ||
-    action.type === "INTERACT"
+    input.stage === game.stage &&
+    (action.type === "ATTACK" ||
+      action.type === "CAST_PALADIN" ||
+      action.type === "ROLL_ATTACK_D6" ||
+      action.type === "END_TURN" ||
+      action.type === "INTERACT")
   )
     awardProgress(input, game, content);
   if (game.status === "ACTIVE") updateEncounter(game);
   game.revision++;
   assertInventory(game, content);
+  assertPerception(game);
   return game;
 }
 export function assertInventory(game: Game, content: Content) {

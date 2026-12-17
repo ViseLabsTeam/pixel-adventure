@@ -18,6 +18,7 @@ import {
   WandSparkles,
   MoveHorizontal,
   Eye,
+  EyeOff,
 } from "lucide-react";
 import {
   classes,
@@ -33,12 +34,14 @@ import { useImpactPresentation } from "../ui/use-impact-presentation";
 import { DieButtonArt } from "../ui/die-button-art";
 import { DiceRoll } from "../ui/dice-roll";
 import { InventoryDialog, type InventorySelection } from "./inventory-dialog";
-import { chestButtons, GearReward, rarityName } from "./gear-info";
+import { GearReward, rarityName } from "./gear-info";
+import { siteActions } from "./site-actions";
 import { StatusGuide, StatusBadges } from "./status-guide";
 import { PassiveGuide } from "./passive-guide";
 import { TalentMenu } from "./talent-menu";
 import { UltimatePreview } from "./ultimate-preview";
 import { combatNotice } from "./combat-notice";
+import "./stealth.css";
 import { perceivedEnemies, perceptionRange } from "./perceived-enemies";
 import { expeditionObjective } from "./expedition-objective";
 import type { Preferences } from "../ui/shared";
@@ -217,18 +220,16 @@ export function Controller({
       ? (prior.players.find((old) => old.id === player.id) ?? player)
       : player;
   const shownTargets = attackInFlight && prior ? prior.targets : game.targets;
+  const visibleGame = attackInFlight && prior ? prior : game;
+  const stealth = visibleGame.stealth;
+  const watching = visibleGame.enemies.some(
+    (enemy) => enemy.vision?.state === "alert",
+  );
   const preview =
     !paladinAbility && selectedAbility === "ultimate"
       ? shownTargets[target]?.ultimate
       : undefined;
-  const nearby = [
-    ...chestButtons(game),
-    ...game.zones,
-    ...game.interactables.filter((object) => !object.used),
-  ].filter(
-    (object) =>
-      Math.abs(player.x - object.x) + Math.abs(player.y - object.y) <= 1,
-  );
+  const nearby = siteActions(game, player);
   const classInfo = classes[player.classId];
   const objective = expeditionObjective(attackInFlight && prior ? prior : game);
   const stats = [
@@ -325,31 +326,41 @@ export function Controller({
           <span className="live-dot" />
           <div>
             <strong>
-              {connection.animating
-                ? "Animación en curso"
-                : game.status === "WON"
-                  ? "Encuentro completado"
-                  : game.status === "LOST"
-                    ? "La expedición ha caído"
-                    : active
-                      ? "Es tu turno"
-                      : `Turno de ${current?.name ?? "la mesa"}`}
+              {player.crossed
+                ? "Cruzaste la puerta"
+                : connection.animating
+                  ? "Animación en curso"
+                  : game.status === "WON"
+                    ? "Encuentro completado"
+                    : game.status === "LOST"
+                      ? "La expedición ha caído"
+                      : active
+                        ? "Es tu turno"
+                        : `Turno de ${current?.name ?? "la mesa"}`}
             </strong>
             <small>
               RONDA {game.round} ·{" "}
-              {connection.animating
-                ? "ESPERANDO A QUE TERMINE"
-                : game.actionUsed
-                  ? "ACCIÓN REALIZADA"
-                  : game.phase === "MOVEMENT"
-                    ? "MOVIMIENTO"
-                    : "ACCIÓN"}
+              {player.crossed
+                ? "ESPERANDO AL GRUPO"
+                : connection.animating
+                  ? "ESPERANDO A QUE TERMINE"
+                  : game.actionUsed
+                    ? "ACCIÓN REALIZADA"
+                    : game.phase === "MOVEMENT"
+                      ? "MOVIMIENTO"
+                      : "ACCIÓN"}
             </small>
           </div>
           <span className="pill" title={objective?.detail}>
             {objective?.short ?? `#${player.slot + 1}`}
           </span>
-          <StatusGuide player={shownPlayer} enemies={shownEnemies} />
+          <StatusGuide
+            stage={game.stage}
+            lunarSites={game.stage === 2 && game.chests.length > 0}
+            player={shownPlayer}
+            enemies={shownEnemies}
+            perception={stealth !== undefined}
+          />
           <PassiveGuide
             player={shownPlayer}
             players={game.players}
@@ -430,10 +441,28 @@ export function Controller({
         <div className="control-columns">
           <section className="panel movement-panel">
             <div className="panel-heading">
-              <h2>
-                {game.encounterMode === "EXPLORATION"
-                  ? "Exploración"
-                  : "Movimiento"}
+              <h2
+                data-sight={
+                  stealth === undefined
+                    ? undefined
+                    : stealth
+                      ? "hidden"
+                      : watching
+                        ? "alert"
+                        : "searching"
+                }
+              >
+                {player.effects?.some((e) => e.kind === "root")
+                  ? "Raíces"
+                  : stealth !== undefined
+                    ? stealth
+                      ? "Sigilo"
+                      : watching
+                        ? "¡Alerta!"
+                        : "Buscando"
+                    : game.encounterMode === "EXPLORATION"
+                      ? "Exploración"
+                      : "Movimiento"}
               </h2>
               <span>{game.movementLeft} CASILLAS</span>
             </div>
@@ -533,7 +562,8 @@ export function Controller({
               <p className="muted">
                 {selectedAbility === "special"
                   ? "Aumenta tu armadura y resistencia mágica un 75%. Los aliados vivos a una casilla al activar reciben un 25%, sin diagonales. No causa daño."
-                  : "Daña a los enemigos en las ocho casillas alrededor de tu personaje."}
+                  : "Daña a los enemigos en las ocho casillas alrededor de tu personaje." +
+                    (stealth ? " Sigilo ×1,50 sin D6." : "")}
               </p>
             )}
             {!paladinAbility && (
@@ -553,6 +583,11 @@ export function Controller({
                       }}
                     >
                       <span>
+                        {enemy.vision?.state === "alert"
+                          ? "! "
+                          : enemy.vision?.state === "searching"
+                            ? "? "
+                            : ""}
                         {enemy.name}
                         <small>
                           {enemy.hp}/{enemy.maxHp} vida
@@ -652,40 +687,52 @@ export function Controller({
                     <span>D20 · ataque</span>
                   </button>
                 )}
-                <button
-                  className="die-button attack-die"
-                  aria-label="Tirar D6 para calcular el daño"
-                  disabled={!canRollDamage}
-                  onClick={() => command({ type: "ROLL_ATTACK_D6" })}
-                >
-                  <DieButtonArt
-                    sides={6}
-                    enabled={canRollDamage}
-                    reducedMotion={preferences.reducedMotion}
-                  />
-                  <span>D6 · daño</span>
-                </button>
+                {stealth && !canRollDamage ? (
+                  <div
+                    className="surprise-bonus"
+                    aria-label="Ataque sorpresa. Si impactás, daño por 1,50 sin tirar el D6."
+                  >
+                    <EyeOff size={18} aria-hidden />
+                    <strong>×1,50</strong>
+                    <span>Sin D6</span>
+                  </div>
+                ) : (
+                  <button
+                    className="die-button attack-die"
+                    aria-label="Tirar D6 para calcular el daño"
+                    disabled={!canRollDamage}
+                    onClick={() => command({ type: "ROLL_ATTACK_D6" })}
+                  >
+                    <DieButtonArt
+                      sides={6}
+                      enabled={canRollDamage}
+                      reducedMotion={preferences.reducedMotion}
+                    />
+                    <span>D6 · daño</span>
+                  </button>
+                )}
               </div>
             )}
             {nearby.length > 0 && active && !game.actionUsed && (
               <div
-                className="nearby-actions"
+                className={
+                  game.stage === 2
+                    ? "nearby-actions lunar-actions"
+                    : "nearby-actions"
+                }
                 aria-label="Interacciones disponibles"
               >
                 {nearby.map((object) => (
                   <button
                     key={object.id}
                     className="button small"
-                    disabled={!canAct}
+                    title={object.description}
+                    disabled={!canAct || object.disabled}
                     onClick={() =>
                       command({ type: "INTERACT", targetId: object.id })
                     }
                   >
-                    {"lootId" in object && object.lootId && object.opened
-                      ? `Recoger ${object.name}`
-                      : "kind" in object && object.kind === "pillar"
-                        ? `Activar ${object.name}`
-                        : `Interactuar: ${object.name}`}
+                    {object.label}
                   </button>
                 ))}
               </div>

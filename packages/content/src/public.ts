@@ -1,5 +1,8 @@
 import actorRecipes from "../actor-recipes.json";
 export { actorRecipes };
+export { moonSanctuary } from "./moon-sanctuary";
+export { moonEnemies, moonSkills, isMoonId, type MoonId } from "./moon-enemies";
+export { moonSites, type MoonSiteKind } from "./moon-sites";
 export { levelThresholds, talentTrees } from "./progression";
 export const classes = {
   paladin: {

@@ -1,6 +1,7 @@
 // Duraciones de la demo. La unidad es una activación del portador,
 // nunca un comando, una actualización del tablero o un segundo del reloj.
 const definitions = {
+  root: { name: "Raíces", duration: 1 },
   burn: { name: "Quemadura", duration: 2 },
   blaze: { name: "Quemadura intensa", duration: 2 },
   frost: { name: "Escarcha", duration: 1 },

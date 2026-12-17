@@ -27,6 +27,7 @@ import {
 const GameBoard = lazy(() => import("../board/game-board"));
 
 export function Table({
+  onFinalStrike,
   connection,
   session,
   preferences,
@@ -34,6 +35,7 @@ export function Table({
   onSettings,
 }: {
   connection: CampaignConnection;
+  onFinalStrike: () => void;
   session: Session;
   preferences: Preferences;
   onHome: () => void;
@@ -156,9 +158,12 @@ export function Table({
           fallback={<div className="loading">Desplegando el tablero…</div>}
         >
           <GameBoard
+            key={game.stage ?? 0}
             game={game}
+            visionView={attackInFlight && prior ? prior : game}
             preferences={preferences}
             onAnimationComplete={connection.animationComplete}
+            onFinalStrike={onFinalStrike}
           />
         </Suspense>
         <TableDiceSpotlight
@@ -210,8 +215,9 @@ export function Table({
               hp,
               stats: { maxHp },
             } = shownPlayer;
-            const playerState =
-              player.id === active?.id
+            const playerState = player.crossed
+              ? "EN LA PUERTA"
+              : player.id === active?.id
                 ? "SU TURNO"
                 : !game.onlinePlayerIds.includes(player.id)
                   ? "SIN CONEXIÓN"

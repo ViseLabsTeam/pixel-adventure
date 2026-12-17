@@ -5,6 +5,11 @@ import type { PoolClient } from "pg";
 import {
   addPlayer,
   createGame,
+  enablePerception,
+  enableSanctuary,
+  selenePhase,
+  isStealth,
+  enemyVisions,
   resolve,
   effectiveStats,
   canOwnItem,
@@ -190,12 +195,17 @@ export async function authenticate(credential: string): Promise<Auth> {
   };
 }
 export async function createCampaign(input: unknown = {}) {
-  const { mode } = createCampaignSchema.parse(input);
+  const { mode, stage } = createCampaignSchema.parse(input);
   const id = randomUUID(),
     credential = token(),
     recoveryCode = token(),
     joinCode = code(),
     game = createGame(id, joinCode, prototype);
+  if (stage === 2) enableSanctuary(game, prototype);
+  else {
+    game.stage = 1;
+    enablePerception(game);
+  }
   game.mode = mode;
   await transaction(async (client) => {
     await client.query(
@@ -590,10 +600,12 @@ export function projectView(
 ): GameView {
   const player = game.players.find((p) => p.id === auth.playerId);
   const reward = player && nextGearReward(player, prototype);
+  const visions = enemyVisions(game);
   const visibleLoot = (definitionId: string) =>
     !!player && canOwnItem(prototype, definitionId, player.classId);
   return {
     mode: game.mode,
+    ...(game.stage && { stage: game.stage }),
     animationPending: game.animationPending ?? false,
     animationUntil: game.animationUntil ?? 0,
     serverNow: Date.now(),
@@ -606,6 +618,7 @@ export function projectView(
     round: game.round,
     phase: game.phase,
     encounterMode: game.encounterMode ?? "COMBAT",
+    ...(game.perceptionVersion && { stealth: isStealth(game) }),
     movementMode: game.movementMode ?? "COMBAT",
     activePlayerId: game.activePlayerId,
     movementRoll: game.movementRoll,
@@ -625,8 +638,12 @@ export function projectView(
         stats: effectiveStats(game, player),
       }),
     ),
-    enemies: game.enemies.map(
-      ({ id, archetypeId, name, x, y, hp, maxHp, effects }) => ({
+    enemies: game.enemies.map((enemy, index) => {
+      const { id, archetypeId, name, x, y, hp, maxHp, effects } = enemy;
+      const vision = visions?.[index];
+      return {
+        ...(vision && { vision }),
+        ...(archetypeId === "selene" && { lunarPhase: selenePhase(enemy) }),
         id,
         archetypeId: archetypeId ?? id,
         ...(effects && { effects }),
@@ -635,13 +652,18 @@ export function projectView(
         y,
         hp,
         maxHp,
-      }),
-    ),
+      };
+    }),
     chests: game.chests.map(({ id, x, y, opened, lootId }) => ({
       id,
       x,
       y,
       opened,
+      ...(game.stage === 2 &&
+        !player &&
+        opened &&
+        lootId &&
+        game.items[lootId]?.ownerId === "" && { pendingLoot: true }),
       ...(opened &&
         lootId &&
         game.items[lootId]?.ownerId === "" &&
@@ -653,6 +675,7 @@ export function projectView(
           !player ||
           entry.kind === "pillar" ||
           entry.kind === "reviver" ||
+          (game.stage === 2 && entry.kind === "obelisk") ||
           visibleLoot(entry.itemDefinition),
       )
       .map(({ id, kind, name, x, y, used }) => ({
@@ -663,7 +686,11 @@ export function projectView(
         y,
         used,
       })),
-    zones: game.zones,
+    zones: game.zones.map((zone) =>
+      game.stage === 2 && player && zone.kind === "fountain"
+        ? { ...zone, used: game.fountainUsed.includes(player.id) }
+        : zone,
+    ),
     map: game.map,
     items: Object.fromEntries(
       Object.entries(game.items)

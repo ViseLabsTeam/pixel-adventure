@@ -3,6 +3,8 @@ import { Pool, type PoolClient } from "pg";
 import { createHash } from "node:crypto";
 import {
   assertInventory,
+  assertPerception,
+  validateStage,
   validPendingAttack,
   validProgress,
   RuleError,
@@ -123,6 +125,8 @@ export function validateSave(input: unknown): Game {
       "El ataque pendiente tiene objetivos o un recorrido incompatibles.",
     );
   assertInventory(value, prototype);
+  assertPerception(value);
+  validateStage(value, prototype);
   return value;
 }
 export async function readGame(id: string) {
@@ -140,6 +144,8 @@ export async function writeGame(
   next: Game,
 ) {
   assertInventory(next, prototype);
+  assertPerception(next);
+  validateStage(next, prototype);
   const previousIds = new Set(previous.events.map((event) => event.id));
   const added = next.events.filter((event) => !previousIds.has(event.id));
   // Keep a complete batch for presentation, even when a single enemy phase

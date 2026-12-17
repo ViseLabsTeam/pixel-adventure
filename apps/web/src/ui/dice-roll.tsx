@@ -13,6 +13,8 @@ export function rollResult(event: RollEvent, dice: number[], damage: boolean) {
     .map((value, index) => `d${dice[index]}: ${value}`)
     .join(" · ");
   const critical = event.outcome === "critical" ? "¡Crítico! " : "";
+  if (event.surprise)
+    return `¡Sorpresa! ${values} · ${event.amount ?? 0} de daño`;
   return (
     critical + values + (damage ? ` · ${event.amount ?? 0} de daño final` : "")
   );

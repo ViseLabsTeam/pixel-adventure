@@ -3,6 +3,7 @@ import {
   addEvent,
   damage,
   damageEnemy,
+  reflectCrystal,
   statusDamage,
   isCritical,
 } from "./combat";
@@ -41,7 +42,7 @@ function strike(
   player: Player,
   enemy: Enemy,
   pending: Pending,
-  d6: number,
+  d6: number | null,
   index: number,
 ) {
   const { ability, d20 } = pending;
@@ -68,7 +69,7 @@ function strike(
       : 0);
   const amount = markedDamage(
     enemy,
-    damage(d20, d6, defense - flat, false, power),
+    damage(d20, d6 ?? 1, defense - flat, d6 === null, power),
   );
   // Las tres flechas comparten tirada y defensa. Distribuir el resto evita
   // perder daño por redondeo o contar tres veces una baja o una marca.
@@ -77,7 +78,10 @@ function strike(
       ? [2, 1, 0].map((rest) => Math.floor((amount + rest) / 3))
       : undefined;
   if (amount > 0) {
-    for (const part of hits ?? [amount]) damageEnemy(player, enemy, part);
+    let lost = 0;
+    for (const part of hits ?? [amount])
+      lost += damageEnemy(player, enemy, part);
+    reflectCrystal(game, player, enemy, lost);
     const effect = attackEffects[player.classId][ability];
     if (effect && enemy.hp > 0 && reaction !== "Choque térmico") {
       const name = applyEffect(enemy, effect, player.id);
@@ -113,7 +117,7 @@ export function resolveHits(
   player: Player,
   targets: Enemy[],
   pending: Pending,
-  d6: number,
+  d6: number | null,
 ) {
   const { ability, path, d20, targetId } = pending;
   const actorId = player.id;
@@ -124,31 +128,36 @@ export function resolveHits(
     game.fissure = { cells: path, remaining: 2, sourceId: actorId };
   }
   const total = results.reduce((sum, r) => sum + r.amount, 0);
-  const critical = isCritical(d6, total);
+  const surprise = d6 === null;
+  const critical = surprise ? total > 0 : isCritical(d6, total);
   addEvent(
     game,
-    "ATTACK_D6",
-    `${critical ? "¡Crítico! " : ""}${player.name} tira D6: ${d6}. Daño final: ${total}.`,
-    [d6],
+    surprise ? "ATTACK_D20" : "ATTACK_D6",
+    surprise
+      ? `¡Sorpresa! ${player.name} tira D20: ${d20}. Daño ×1,50 sin D6. Total: ${total}.`
+      : `${critical ? "¡Crítico! " : ""}${player.name} tira D6: ${d6}. Daño final: ${total}.`,
+    [d6 ?? d20],
     {
       actorId,
       targetId,
       ability,
       amount: total,
+      ...(surprise && { surprise: true as const }),
       ...(critical && { outcome: "critical" }),
     },
   );
   for (const { enemy, amount, hits, reaction } of results) {
     const detail = { actorId, targetId: enemy.id, ability };
-    const criticalHit = isCritical(d6, amount);
+    const criticalHit = surprise ? amount > 0 : isCritical(d6, amount);
     if (reaction) addEvent(game, "REACTION", reaction, undefined, detail);
     addEvent(
       game,
       "ATTACK",
-      `${criticalHit ? "¡Crítico! " : ""}${player.name} causa ${amount} de daño a ${enemy.name}.`,
-      [d20, d6],
+      `${surprise ? "¡Sorpresa! " : criticalHit ? "¡Crítico! " : ""}${player.name} causa ${amount} de daño a ${enemy.name}.`,
+      surprise ? [d20] : [d20, d6],
       {
         ...detail,
+        ...(surprise && { surprise: true as const }),
         amount,
         ...(criticalHit && { outcome: "critical" }),
         ...(hits && { hits }),

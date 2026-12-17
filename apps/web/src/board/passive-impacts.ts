@@ -26,7 +26,7 @@ export function castTargets(events: Event[], index: number) {
 // A guard or reaction belongs to one attack. The extra health changes happen
 // on the same frame, without starting another attack or extending its delay.
 export function passiveImpacts(events: Event[]) {
-  const byAttack = new Map<string, { cue: Event; extra: Event[] }>();
+  const byAttack = new Map<string, { cue?: Event; extra: Event[] }>();
   const splash = new Set<string>();
   for (const [index, cue] of events.entries()) {
     if (!cue.actorId || !cue.targetId) continue;
@@ -57,6 +57,36 @@ export function passiveImpacts(events: Event[]) {
       splash.add(damage.id);
     }
     byAttack.set(attack.id, { cue, extra });
+  }
+  // El reflejo se resuelve durante el cálculo del golpe. El área de
+  // Selene llega después. Ambos deben verse al impactar el ataque original.
+  for (const [i, damage] of events.entries()) {
+    if (
+      damage.kind !== "STATUS_DAMAGE" ||
+      !damage.actorId ||
+      !damage.targetId ||
+      splash.has(damage.id)
+    )
+      continue;
+    const attack =
+      damage.actorId === "selene"
+        ? events
+            .slice(0, i)
+            .reverse()
+            .find((e) => e.kind === "ENEMY" && e.actorId === damage.actorId)
+        : events
+            .slice(i + 1)
+            .find(
+              (e) =>
+                (e.kind === "ATTACK" || e.kind === "COUNTER") &&
+                e.targetId === damage.actorId &&
+                e.actorId === damage.targetId,
+            );
+    if (!attack) continue;
+    const group = byAttack.get(attack.id) ?? { extra: [] };
+    group.extra.push(damage);
+    byAttack.set(attack.id, group);
+    splash.add(damage.id);
   }
   return { byAttack, splash };
 }

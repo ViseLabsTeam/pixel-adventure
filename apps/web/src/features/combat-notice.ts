@@ -14,6 +14,8 @@ export function combatNotice(
       return `¡Subiste al nivel ${e.amount}! Abrí Nivel para elegir talentos.`;
     if (e.kind === "XP_GAINED" && !notice) notice = e.text;
     if (e.kind === "TALENT_LEARNED" && e.actorId === playerId) return e.text;
+    if (e.kind === "ATTACK_D20" && e.surprise && e.actorId === playerId)
+      notice = `Sorpresa ×1,50 · ${e.amount ?? 0} de daño total`;
     if (e.kind === "COUNTER" && e.actorId === playerId)
       return `Esquivaste · Contraataque automático · ${e.amount ?? 0} de daño`;
     if (e.kind === "MISS" && e.targetId === playerId && e.outcome === "dodge")

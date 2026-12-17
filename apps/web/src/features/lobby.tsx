@@ -51,7 +51,11 @@ export function Lobby({
     <main className="lobby">
       <div className="section-heading">
         <div>
-          <span className="eyebrow">ANTES DE CRUZAR</span>
+          <span className="eyebrow">
+            {game.stage === 2
+              ? "NIVEL 2 · SANTUARIO DE LA LUNA SUMERGIDA"
+              : "ANTES DE CRUZAR"}
+          </span>
           <h1>La mesa está servida.</h1>
           <p>
             {game.mode === "ONLINE"

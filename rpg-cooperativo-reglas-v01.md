@@ -9,7 +9,7 @@ Este documento consolida las decisiones de la conversación. Las reglas marcadas
 - Juego web cooperativo para entre dos y cuatro jugadores.
 - Diseñado principalmente para jugar presencialmente, todos en la misma habitación, con Internet.
 - Una notebook conectada al televisor muestra el tablero, personajes, enemigos, barras de vida y fases de la partida.
-- Al iniciar el encuentro, la cámara de la pantalla compartida se centra en los jugadores presentes en sus apariciones. Añade seis casillas visibles por eje respecto del encuadre sin zoom y sigue el centro de los compañeros cercanos al jugador activo.
+- Al iniciar el encuentro, la cámara de la pantalla compartida se centra en el grupo en sus apariciones. El seguimiento automático da prioridad al personaje activo y a sus compañeros cercanos. La mesa puede ajustar el [modo de cámara](docs/demo.md#cámara-de-la-mesa), explorar manualmente el tablero o ver el mapa completo. Estos controles solo cambian el encuadre. Mantienen el turno, el reloj, las acciones disponibles y las reglas de percepción.
 - Cada celular presenta una tarjeta de personaje con estadísticas, ataques, dados habilitados cuando corresponde por turno, flechas e inventario. El personaje se desplaza solo en la pantalla compartida.
 - La salud aparece con una barra en el celular y junto al retrato del personaje en la pantalla compartida.
 - La demo debe incluir inicio, lobby, configuración y entrada a partida; las cifras actuales son valores de prueba.
@@ -59,7 +59,7 @@ Cada personaje dispone de dos casillas base más una bonificación determinada p
 | 3–4              |            1 |                3 |
 | 5–6              |            2 |                4 |
 
-Se mantiene la interpretación de una tirada de movimiento por turno, antes de moverse. Confirmado el 06/11/2026: cuando no hay enemigos vivos a siete casillas alrededor de los jugadores vivos, se activa exploración con seis movimientos por turno sin tirar el dado. La demo utiliza distancia Manhattan para ese radio.
+En combate se tira movimiento una vez por turno, antes de moverse. En exploración cada jugador tiene seis pasos sin tirar el dado. Las campañas anteriores mantienen el criterio del 06/11/2026, que exige que ningún enemigo vivo esté a siete casillas Manhattan o menos de un jugador vivo. En las nuevas se usa el [sigilo grupal](#8-sigilo-y-entrada-en-combate).
 
 - Movimiento por casillas en cuatro direcciones: arriba, abajo, izquierda y derecha.
 - Los personajes no se mueven en diagonal.
@@ -80,7 +80,7 @@ Se mantiene la interpretación de una tirada de movimiento por turno, antes de m
 - Métrica definitiva de la percepción enemiga y de futuras habilidades; el filtro de objetivos del control usa provisionalmente pasos horizontales y verticales.
 - Ocupación por enemigos, cuerpos de jugadores muertos y objetos interactivos.
 - Si los enemigos comparten las mismas restricciones de movimiento que los jugadores.
-- Percepción orientada y sigilo; la exploración por proximidad conserva el orden de turnos y una acción.
+- Ajuste definitivo de las alertas y la búsqueda en la aventura.
 
 ## 4. Obstáculos y visión
 
@@ -98,7 +98,7 @@ La iluminación no modifica la probabilidad de ataque. La geometría del mapa si
 
 - Cómo se representa la cobertura parcial de la fórmula de impacto, dado que el bloqueo de visión está definido mediante propiedades binarias.
 - Qué ataques atraviesan obstáculos transitables que ocultan la visión.
-- Forma, amplitud y distancia del campo de visión orientado de cada enemigo.
+- Ajuste definitivo del campo de visión de cada enemigo. La sección 7 describe los valores de prueba.
 - Regla de esquinas para calcular la línea de visión.
 
 ## 5. Probabilidad de impacto
@@ -124,7 +124,7 @@ Antes de calcular una probabilidad se valida que el personaje pueda actuar, que 
 
 La comprobación de impacto se realiza en el servidor. El d20 determina el daño base y el d6 determina su bonificación porcentual. El modelo numérico es la base inicial aceptada; el balance podrá ajustarse mediante pruebas.
 
-En la demo, el control presenta esos dados en secuencia: primero D20, con la comprobación de impacto por separado; si falla, muestra el fallo y no pide D6. Si acierta, el jugador tira D6 después de ver el D20 y el daño final se muestra antes del clip de ataque y la reducción de vida. La tirada pendiente y sus resultados son decisiones del servidor guardadas entre ambos pasos; recargar o reintentar no vuelve a tirar.
+En la demo, el control presenta esos dados en secuencia: primero D20, con la comprobación de impacto por separado; si falla, muestra el fallo y no pide D6. Si acierta desde sigilo, se resuelve el daño tras el D20. Si acierta en combate, el jugador tira D6 después de ver el D20 y el daño final se muestra antes del clip de ataque y la reducción de vida. La tirada pendiente y sus resultados son decisiones del servidor guardadas entre ambos pasos; recargar o reintentar no vuelve a tirar.
 
 ## 6. Daño, defensas y críticos
 
@@ -179,7 +179,7 @@ En los ataques y contraataques de la demo, el equipo suma una cantidad fija del 
 
 Cada enemigo dispone de vida, movimiento, alcance, percepción y daño. Las estadísticas necesarias para impacto y defensa deben incorporarse al catálogo cuando se definan sus valores.
 
-- Si no ve a nadie, permanece idle en su posición.
+- Si no ve a nadie y carece de información reciente, permanece quieto en su posición.
 - Puede detectar jugadores cuando estos atraviesan su campo de visión orientado, respetando obstáculos.
 - Los enemigos se mueven y actúan durante la fase enemiga.
 - La alarma se comunica mediante percepción entre enemigos: cuando B puede percibir a A y A detectó a un jugador, B recibe también la información de dónde está ese jugador.
@@ -187,15 +187,16 @@ Cada enemigo dispone de vida, movimiento, alcance, percepción y daño. Las esta
 
 Esta información compartida no elimina las comprobaciones de alcance y trayectoria necesarias para atacar.
 
+### Percepción y alarma provisionales de la demo
+
+- Cada enemigo mira en una dirección cardinal. Su cono abarca 90° con los bordes incluidos. El alcance Manhattan es de cinco casillas, seis para el goblin arquero, el Rey de los Goblins y Selene. Los muros interrumpen la visión, incluso por una diagonal entre dos muros que se tocan en una esquina. La cercanía por detrás no basta para detectar.
+- Un testigo directo (!) comunica una posición a los enemigos que pueden verlo. La alarma recorre un único salto. Un receptor solo puede dar su propia alarma cuando ve a un héroe.
+- Sin visión directa, el enemigo investiga la última posición conocida (?) durante dos fases enemigas desde la última información. No sigue los desplazamientos ocultos del jugador ni ataca a ciegas. Si vuelve a ver a un héroe, necesita además alcance y trayectoria para atacar.
+
 ### Pendiente
 
-- Aplicación exacta del campo de visión y de los obstáculos a la percepción del enemigo que comunica la alarma.
-- Si la alarma se propaga en cadena a través de enemigos recién alertados.
-- Qué hace un enemigo alertado que no tiene visión directa del jugador: investigar, perseguir la posición comunicada o permanecer idle. La regla idle debe distinguir enemigos sin conocimiento y enemigos con información compartida.
-- Si la posición compartida se actualiza y cuándo caduca.
-- Cómo elige entre varios jugadores visibles.
-- Cómo cambia su orientación y qué hace cuando no existe un camino disponible.
-- Orden interno de los turnos enemigos.
+- Balance definitivo de alcances, propagación y duración de la búsqueda.
+- Prioridad definitiva entre jugadores visibles, giros, rutas bloqueadas y orden interno de los turnos enemigos.
 
 ## 8. Sigilo y entrada en combate
 
@@ -206,16 +207,11 @@ Esta información compartida no elimina las comprobaciones de alcance y trayecto
 - Atacar y revelar al personaje rompe esa situación de sigilo.
 - La detección visual depende de la orientación del enemigo y de los obstáculos.
 
-### Interpretación propuesta
+### Sigilo provisional de la demo
 
-El crítico está garantizado si el ataque inicial impacta; la tirada de impacto sigue usando el modelo acordado. Debe confirmarse esta interacción si se pretende que el ataque inicial también acierte automáticamente.
+En las campañas nuevas todo el grupo explora mientras ningún enemigo vivo vea a un héroe ni esté buscando. Se conservan el orden de turnos y una acción por turno. Si un aliado está en combate, esconderse individualmente no concede el crítico. El grupo recupera el sigilo cuando terminan todas las alertas y búsquedas.
 
-### Pendiente
-
-- Si un ataque inicial fallido también revela al atacante y dispara la alarma.
-- Si el crítico se concede individualmente a un atacante oculto durante un combate ya iniciado o únicamente al abrir el combate de la sala.
-- Si puede recuperarse el sigilo al perder todos los enemigos la percepción.
-- Cómo se combina la exploración con el orden de turnos.
+El ataque inicial revela la posición del atacante incluso al fallar y consume la acción habitual. Se conserva la comprobación de impacto con D100 cuando corresponde. Un acierto aplica ×1,50 al D20 sin D6 de daño. Juicio del guardián mantiene su excepción al D100 y aplica el beneficio a todos sus blancos. Las campañas con la regla antigua de proximidad conservan el daño habitual.
 
 ## 9. Muerte, altares y derrota
 
@@ -226,6 +222,10 @@ El crítico está garantizado si el ataque inicial impacta; la tirada de impacto
 - Las stages 1 y 2 no contienen altares de resurrección.
 - Los altares comienzan a aparecer a partir de la stage 3.
 - Si muere todo el grupo, la partida termina y se inicia una nueva.
+
+### Excepción provisional de la demo
+
+Para probar la resurrección en los dos escenarios disponibles, el patio incluye un revividor y el Santuario tiene el Altar de las almas. Un superviviente gasta su acción para revivir a todos los caídos con 1 PV cada uno. Cada altar admite un solo uso compartido. Si no hay caídos o faltan casillas libres para alguno, se rechaza la interacción sin gastar la acción ni el altar. La derrota de todo el grupo sigue siendo definitiva.
 
 ### Pendiente
 
@@ -291,7 +291,7 @@ Del nivel 2 al 6, cada personaje obtiene además una [recompensa de equipo por n
 
 ### Experiencia y talentos provisionales de la demo
 
-Cada integrante del grupo recibe la recompensa completa, incluidos los personajes caídos. Activar un pilar otorga **25 XP**. Derrotar a un enemigo otorga **25 XP**, salvo un centinela (**50 XP**) o el Rey de los Goblins (**100 XP**). Cada recompensa se concede una sola vez.
+Cada integrante del grupo recibe la recompensa completa, incluidos los personajes caídos. Activar un pilar otorga **25 XP**. Derrotar a un enemigo otorga **25 XP**, salvo un centinela (**50 XP**) o cualquiera de los dos jefes, el Rey de los Goblins y Selene (**100 XP** cada uno). Cada recompensa se concede una sola vez.
 
 | Nivel | 1 | 2 | 3 | 4 | 5 | 6 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -316,7 +316,30 @@ Solo un personaje vivo puede aprender talentos durante su propio turno y sin una
 
 Los personajes muertos avanzan con el estado del grupo a las stages siguientes y conservan su condición de muertos. Solo reviven al activar un altar según las reglas de resurrección. No tienen que cruzar físicamente la puerta ni recuperan vida por la transición de stage.
 
-También falta concretar si un personaje que ya cruzó queda fuera del tablero y deja de ser objetivo de ataques. No se ha establecido inmunidad mientras espera.
+### Santuario provisional de la demo
+
+En el patio de una campaña nueva hay que activar los cinco pilares y derrotar al Rey de los Goblins. El resto de los enemigos puede quedar vivo. Cruzar exige estar sobre la salida o a distancia Manhattan 1. Consume la acción y termina el turno. Quien cruza espera fuera del tablero, sin turnos, ataques enemigos ni daño final por veneno. Esta protección es provisional.
+
+El Santuario comienza cuando todos los supervivientes han cruzado, incluso si el último personaje que quedaba en el patio cayó. El grupo conserva recursos, progreso, inventario y equipo. Los vivos recuperan la mitad de la vida perdida, redondeada hacia arriba. Se eliminan los efectos temporales y el botín abandonado. No hay regreso al patio. El [inicio directo](docs/demo.md#santuario-de-la-luna-sumergida) crea personajes nuevos con su equipo inicial.
+
+Los [objetos del Santuario](docs/demo.md#objetos-del-santuario) son opcionales y se habilitan al entrar en la etapa, tanto por cruce como por inicio directo. Los guardados que ya estaban en el Santuario sin objetos conservan esa modalidad. Para interactuar hace falta estar sobre el objeto o a distancia Manhattan 1 y disponer de la acción. Un uso válido consume la acción y cierra el movimiento.
+
+- Los cinco cofres lunares siguen las reglas de apertura y botín. Abrir un cofre no libera su casilla. Si queda botín pendiente, recogerlo requiere compatibilidad de clase, espacio y otra acción.
+- Cada uno de los cuatro lotos de rocío entrega una poción menor una sola vez. Sin espacio de pociones, la flor queda disponible.
+- Los dos obeliscos de marea tienen una carga compartida por obelisco. Quien usa uno recupera hasta 100 puntos de su recurso de clase, sin superar el máximo.
+- La fuente de loto cura hasta 8 PV una vez por personaje en esta etapa. El uso de la fuente del patio se cuenta por separado.
+- Con el recurso o la vida al máximo se rechaza el uso del obelisco o de la fuente, respectivamente. Se conservan la acción y el uso.
+- El Altar de las almas aplica la [excepción de resurrección de la demo](#excepción-provisional-de-la-demo).
+
+Las siguientes mecánicas y cifras son provisionales.
+
+- **Espectro lunar**. Puede recorrer hasta tres pasos de ruta libre en un salto. Solo se materializa en la última casilla, así que el sangrado cuenta un paso y la fisura comprueba la entrada en el destino. Su garra mágica alcanza una casilla.
+- **Guardián de cristal**. Ataca a un paso con daño físico. Cada golpe mágico directo que le quita vida devuelve al atacante el 25 % de los puntos realmente perdidos, redondeado hacia arriba. También puede reflejar un golpe letal.
+- **Sirena abisal**. Su canto mágico alcanza tres pasos. Si causa daño y el blanco sobrevive, lo atrae una casilla cardinal libre hacia ella. Prioriza el eje con mayor separación y, en empate, el horizontal. Si no hay paso libre, el blanco permanece en su lugar.
+- **Sauce maldito**. Está fijo y causa daño físico hasta a tres pasos. Si daña al blanco y este sobrevive, **Raíces** impide su movimiento durante el próximo turno. El personaje conserva su acción.
+- **Selene, reina del eclipse**. Ataca con magia a tres pasos. Con más de dos tercios de vida solo daña al blanco. Al quedar en dos tercios o menos entra en **luna llena** y alcanza también a los compañeros a distancia Manhattan 1 del blanco. Con un tercio o menos entra en **eclipse** y el radio sube a 2. El área exige trayectoria libre desde el blanco. Cada compañero afectado recibe la mitad del daño principal tras la protección del paladín, redondeada hacia abajo.
+
+Si Selene cae y queda al menos un personaje vivo, el grupo gana sin tener que eliminar a los demás enemigos ni usar otra puerta. Si cae todo el grupo, pierde.
 
 ### Recuperación entre stages: interpretación operativa
 
@@ -333,9 +356,9 @@ Un personaje muerto permanece muerto: la recuperación entre stages no sustituye
 - Recompensas, reparto de experiencia, crecimiento y talentos definitivos de la aventura.
 - Cantidad y estructura de salas y stages.
 - Cómo se distinguen las puertas internas de una sala y las salidas de stage, si son mecanismos diferentes.
-- Qué sucede con enemigos y cofres de una sala abandonada y si se puede volver.
-- Recuperación de recursos de habilidades entre stages.
-- Redondeo de la recuperación de vida.
+- Definir para la aventura completa qué sucede con enemigos y cofres de una sala abandonada y si se puede volver.
+- Recuperación de recursos de habilidades entre etapas. En la demo se conserva el saldo.
+- Redondeo definitivo de la recuperación de vida. En la demo se redondea hacia arriba.
 
 ## 12. Guardado y continuación
 
@@ -396,8 +419,8 @@ La arquitectura debe permitir completar esas tablas de contenido más adelante s
 ## 14. Próximas decisiones de mayor impacto
 
 1. Concretar el redondeo y el mínimo de daño después de aplicar defensa.
-2. Determinar dónde esperan quienes cruzaron la salida y si pueden recibir ataques.
-3. Resolver el comportamiento de alarma sin visión directa y el orden de exploración.
+2. Decidir si se mantiene en la aventura completa la protección durante la espera que usa la demo.
+3. Ajustar los parámetros de percepción, alarma y búsqueda tras probar la exploración por turnos.
 4. Determinar costos de abrir cofres, pasar objetos y revivir, además del reparto del botín automático.
 5. Definir quién controla la recuperación mediante código y las políticas de desconexión.
 

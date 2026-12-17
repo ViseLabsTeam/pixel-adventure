@@ -25,6 +25,33 @@ const counter: GameView["events"][number] = {
 };
 
 describe("resultados confirmados en mando y mesa", () => {
+  it("la sorpresa revela una sola tirada de D20 y el daño total sin pedir un D6", () => {
+    const roll: GameView["events"][number] = {
+      id: "game:7:1:ATTACK_D20",
+      kind: "ATTACK_D20",
+      text: "Sorpresa",
+      actorId: "ada",
+      targetId: "goblin",
+      ability: "basic",
+      dice: [16],
+      amount: 22,
+      surprise: true,
+      outcome: "critical",
+    };
+    const game = { id: "game", revision: 7, events: [roll] };
+    expect(isRoll(roll)).toBe(true);
+    expect(rollResult(roll, [20], false)).toBe(
+      "¡Sorpresa! d20: 16 · 22 de daño",
+    );
+    expect(combatNotice(game, "ada")).toContain("×1,50 · 22");
+    expect(combatNotice(game, "otro")).toBe("");
+    expect(
+      recentActionEvents([
+        roll,
+        { ...roll, id: "game:7:2:ATTACK", kind: "ATTACK" },
+      ]).map((e) => e.kind),
+    ).toEqual(["ATTACK"]);
+  });
   it("muestra la experiencia grupal y avisa de la subida solo a su dueño", () => {
     const xp = {
       id: "game:7:2:XP_GAINED",

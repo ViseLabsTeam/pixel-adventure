@@ -1,5 +1,6 @@
 import { Compass, Heart, Settings2, Volume2, VolumeX, X } from "lucide-react";
 import { useState } from "react";
+import "../board/camera-controls.css";
 export function Health({
   hp,
   max,
@@ -32,12 +33,29 @@ export function Health({
     </div>
   );
 }
+export type CameraMode = "strategic" | "dynamic" | "cinematic";
+export const cameraModes = {
+  strategic: { name: "Estratégico", help: "Vista amplia y estable del grupo." },
+  dynamic: { name: "Dinámico", help: "Sigue al grupo y encuadra cada ataque." },
+  cinematic: {
+    name: "Cinematográfico",
+    help: "Suma acercamientos, seguimiento de ultis y vibración suave.",
+  },
+} satisfies Record<CameraMode, { name: string; help: string }>;
+
+function readCameraMode(value: unknown): CameraMode {
+  return value === "strategic" || value === "cinematic" || value === "dynamic"
+    ? value
+    : defaultPreferences.cameraMode;
+}
+
 export interface Preferences {
   sound: boolean;
   tableSound: boolean;
   volume: number;
   reducedMotion: boolean;
   grid: boolean;
+  cameraMode: CameraMode;
 }
 const defaultPreferences: Preferences = {
   sound: false,
@@ -45,6 +63,7 @@ const defaultPreferences: Preferences = {
   volume: 0.3,
   reducedMotion: false,
   grid: true,
+  cameraMode: "dynamic",
 };
 export function readPreferences(): Preferences {
   try {
@@ -64,6 +83,7 @@ export function readPreferences(): Preferences {
       reducedMotion:
         typeof value.reducedMotion === "boolean" ? value.reducedMotion : false,
       grid: typeof value.grid === "boolean" ? value.grid : true,
+      cameraMode: readCameraMode(value.cameraMode),
     };
   } catch {
     return defaultPreferences;
@@ -118,7 +138,7 @@ export function Settings({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <section
-        className="modal"
+        className="modal preferences-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
@@ -190,6 +210,33 @@ export function Settings({
             onChange={(e) => onChange({ ...value, grid: e.target.checked })}
           />
         </label>
+        <div className="camera-setting">
+          <label className="setting-row">
+            <span>Modo de cámara</span>
+            <select
+              aria-label="Modo de cámara"
+              aria-describedby="camera-help"
+              value={value.cameraMode}
+              onChange={(e) =>
+                onChange({
+                  ...value,
+                  cameraMode: readCameraMode(e.target.value),
+                })
+              }
+            >
+              {Object.entries(cameraModes).map(([id, mode]) => (
+                <option key={id} value={id}>
+                  {mode.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p id="camera-help">
+            {cameraModes[value.cameraMode].help}
+            {value.reducedMotion &&
+              " Con movimiento reducido, la cámara cambia de posición sin animación ni vibración."}
+          </p>
+        </div>
         <button className="button gold full" onClick={onClose}>
           Guardar y volver
         </button>

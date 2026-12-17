@@ -12,6 +12,12 @@ export function actionIcon(event: GameEvent) {
 }
 
 const actionKinds = new Set([
+  "ALARM",
+  "CROSS",
+  "STAGE",
+  "PULL",
+  "LUNAR_PHASE",
+  "ENCOUNTER",
   "XP_GAINED",
   "TALENT_LEARNED",
   "DICE",
@@ -31,6 +37,9 @@ const actionKinds = new Set([
   "HEAL",
   "DISCARD",
   "GATHER",
+  "CHEST",
+  "REVIVE",
+  "OBELISK",
   "PILLAR",
   "BOSS_SUMMONED",
 ]);
@@ -38,7 +47,11 @@ const actionKinds = new Set([
 export function recentActionEvents(events: readonly GameEvent[]): GameEvent[] {
   const actions: GameEvent[] = [];
   for (const event of events) {
-    if (!actionKinds.has(event.kind)) continue;
+    if (
+      !actionKinds.has(event.kind) &&
+      !(event.kind === "LOOT" && event.actorId)
+    )
+      continue;
     if (event.kind === "ATTACK") {
       const previous = actions.at(-1);
       if (

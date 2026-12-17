@@ -11,6 +11,12 @@ type EffectSymbol = {
 
 // A shared 20 × 20 outline for the board and the handheld controls.
 export const effectSymbols: Record<Kind, EffectSymbol> = {
+  root: {
+    name: "Raíces",
+    color: "#b7df78",
+    path: "M10 2V11L5 15V19M10 11L15 15V19M10 7L5 4H2L5 8L10 9M10 7L16 3H19L16 8L10 9M10 11V18",
+    detail: "No podés moverte este turno. Conservás tu acción.",
+  },
   burn: {
     name: "Quemadura",
     color: "#ff9969",
@@ -92,7 +98,7 @@ export function combatBadges(entity: Combatant): Badge[] {
   if (entity.hp <= 0) return [];
   const list: Badge[] = (entity.effects ?? []).map(({ kind, remaining }) => {
     const unit =
-      kind === "poison"
+      kind === "poison" || kind === "root"
         ? remaining === 1
           ? "turno"
           : "turnos"

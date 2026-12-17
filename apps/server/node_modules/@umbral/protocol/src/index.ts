@@ -4,7 +4,10 @@ export const SESSION_REPLACED = 4401;
 export const campaignModeSchema = z.enum(["LOCAL", "ONLINE"]);
 export type CampaignMode = z.infer<typeof campaignModeSchema>;
 export const createCampaignSchema = z
-  .object({ mode: campaignModeSchema.default("LOCAL") })
+  .object({
+    mode: campaignModeSchema.default("LOCAL"),
+    stage: z.literal(2).optional(),
+  })
   .strict();
 export const classSchema = z.enum(["paladin", "warrior", "mage", "archer"]);
 const gearLevel = z.number().int().min(2).max(6);
@@ -82,6 +85,7 @@ const statusEffectSchema = z
       "slow",
       "stun",
       "poison",
+      "root",
       "bleed",
       "mark",
       "taunt",
@@ -92,7 +96,8 @@ const statusEffectSchema = z
   })
   .refine(
     ({ kind, remaining }) =>
-      remaining === 1 || !["freeze", "taunt", "frost", "slow"].includes(kind),
+      remaining === 1 ||
+      !["freeze", "taunt", "frost", "slow", "root"].includes(kind),
   );
 export type StatusEffectView = z.infer<typeof statusEffectSchema>;
 const effectsSchema = z
@@ -102,10 +107,10 @@ const effectsSchema = z
       new Set(effects.map(({ kind }) => kind)).size === effects.length,
   );
 export const playerEffectsSchema = effectsSchema.refine((effects) =>
-  effects.every(({ kind }) => kind === "poison"),
+  effects.every(({ kind }) => kind === "poison" || kind === "root"),
 );
 export const enemyEffectsSchema = effectsSchema.refine((effects) =>
-  effects.every(({ kind }) => kind !== "poison"),
+  effects.every(({ kind }) => kind !== "poison" && kind !== "root"),
 );
 export const reservationTokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const availabilitySchema = z.object({
@@ -228,6 +233,7 @@ export interface Stats {
   damageMultiplier?: number;
 }
 export interface PlayerView {
+  crossed?: true;
   gearReward?: z.infer<typeof rewardSchema>;
   progress?: z.infer<typeof progressViewSchema>;
   passive?: z.infer<typeof passiveSchema>;
@@ -270,6 +276,8 @@ export interface ItemView {
   magicDamage?: number;
 }
 export interface EnemyView {
+  lunarPhase?: 1 | 2 | 3;
+  vision?: z.infer<typeof visionSchema>;
   effects?: StatusEffectView[];
   id: string;
   archetypeId: string;
@@ -280,6 +288,8 @@ export interface EnemyView {
   maxHp: number;
 }
 export interface GameView {
+  stage?: 1 | 2;
+  stealth?: boolean;
   mode: CampaignMode;
   animationUntil: number;
   animationPending: boolean;
@@ -315,6 +325,7 @@ export interface GameView {
     x: number;
     y: number;
     opened: boolean;
+    pendingLoot?: boolean;
     lootId?: string;
   }[];
   interactables: {
@@ -331,6 +342,7 @@ export interface GameView {
     x: number;
     y: number;
     kind: "fountain" | "exit";
+    used?: boolean;
   }[];
   map: {
     minX: number;
@@ -350,6 +362,7 @@ export interface GameView {
     amount?: number;
     hits?: number[];
     outcome?: "critical" | "dodge";
+    surprise?: true;
     path?: { x: number; y: number }[];
     source?: "POTION" | "FOUNTAIN";
   }[];
@@ -374,6 +387,12 @@ export interface Receipt {
 
 const nonnegative = z.number().int().nonnegative();
 const pointSchema = z.object({ x: z.number().int(), y: z.number().int() });
+export const facingSchema = z.enum(["N", "S", "E", "W"]);
+const visionSchema = z.strictObject({
+  facing: facingSchema,
+  state: z.enum(["idle", "alert", "searching"]),
+  cells: z.array(pointSchema).max(32),
+});
 export const attackPathSchema = z.array(pointSchema).min(1).max(6);
 export const hitPartsSchema = z.array(z.number().int().nonnegative()).length(3);
 export const fissureSchema = z.object({
@@ -407,12 +426,26 @@ export const eventSchema = z
     ability: z.enum(["basic", "special", "ultimate"]).optional(),
     amount: nonnegative.optional(),
     outcome: z.enum(["critical", "dodge"]).optional(),
+    surprise: z.literal(true).optional(),
     hits: hitPartsSchema.optional(),
     path: attackPathSchema.optional(),
     source: z.enum(["POTION", "FOUNTAIN"]).optional(),
   })
   .refine((event) => {
     const { kind, dice, amount } = event;
+    if (event.surprise)
+      return (
+        (kind === "ATTACK_D20" || kind === "ATTACK") &&
+        !!event.actorId &&
+        !!event.targetId &&
+        !!event.ability &&
+        dice?.length === 1 &&
+        dice[0] <= 20 &&
+        amount !== undefined &&
+        (amount > 0
+          ? event.outcome === "critical"
+          : event.outcome === undefined)
+      );
     if (event.outcome === "critical") {
       if (!amount || dice?.at(-1) !== 6) return false;
       if (kind === "ATTACK_D6") return dice.length === 1;
@@ -466,6 +499,8 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
   round: nonnegative,
   phase: z.enum(["MOVEMENT", "ACTION"]),
   encounterMode: z.enum(["EXPLORATION", "COMBAT"]).optional(),
+  stealth: z.boolean().optional(),
+  stage: z.union([z.literal(1), z.literal(2)]).optional(),
   movementMode: z.enum(["EXPLORATION", "COMBAT"]).optional(),
   activePlayerId: z.uuid().nullable(),
   movementRoll: z.number().int().min(1).max(6).nullable(),
@@ -492,6 +527,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
       name: z.string(),
       classId: classSchema,
       progress: progressViewSchema.optional(),
+      crossed: z.literal(true).optional(),
       gearReward: rewardSchema.optional(),
       slot: nonnegative,
       hp: nonnegative,
@@ -537,6 +573,10 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
   enemies: z.array(
     pointSchema.extend({
       effects: enemyEffectsSchema.optional(),
+      vision: visionSchema.optional(),
+      lunarPhase: z
+        .union([z.literal(1), z.literal(2), z.literal(3)])
+        .optional(),
       id: z.string(),
       archetypeId: z.string(),
       name: z.string(),
@@ -566,6 +606,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
     pointSchema.extend({
       id: z.string(),
       opened: z.boolean(),
+      pendingLoot: z.boolean().optional(),
       lootId: z.string().min(1).optional(),
     }),
   ),
@@ -582,6 +623,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
       id: z.string(),
       name: z.string(),
       kind: z.enum(["fountain", "exit"]),
+      used: z.boolean().optional(),
     }),
   ),
   map: z.object({
