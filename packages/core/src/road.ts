@@ -200,18 +200,19 @@ export function makeDeal(
     "El encuentro ya se resolvió.",
   );
   const id = player.id + ":road:" + game.stage + ":" + d.room;
+  const cost =
+    choice === "gear" ||
+    choice === "potion" ||
+    choice === "weapon" ||
+    choice === "chest"
+      ? content.roadPrices[choice]
+      : 0;
+  requireRule((player.coins ?? 0) >= cost, "NO_COINS", "Te faltan monedas.");
   let result: string;
   switch (choice) {
     case "gear":
     case "potion": {
-      const cost = choice === "gear" ? 2 : 1;
-      requireRule(
-        (player.coins ?? 0) >= cost,
-        "NO_COINS",
-        "Te faltan monedas.",
-      );
       give(game, player, id, rewardId(game.stage!, player, choice), content);
-      player.coins = (player.coins ?? 0) - cost;
       result = "Compra · " + game.items[id].name;
       break;
     }
@@ -258,6 +259,7 @@ export function makeDeal(
       }
       break;
   }
+  if (cost) player.coins = (player.coins ?? 0) - cost;
   stop.deals.push({ playerId: player.id, choice, result });
   addEvent(game, "ROAD_DEAL", player.name + " · " + result, undefined, {
     actorId: player.id,

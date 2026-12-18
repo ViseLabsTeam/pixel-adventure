@@ -25,8 +25,18 @@ function verifySteps(
 describe("rutas del visor del segundo mapa", () => {
   it("encuentra rutas desde cada aparición a la fuente y a la salida del santuario", () => {
     for (const [index, start] of map.spawns.entries()) {
-      verifySteps(map.terrain, start, map.fountain, [20, 20, 21, 21][index]);
-      verifySteps(map.terrain, start, map.exit, [42, 42, 43, 43][index]);
+      verifySteps(
+        map.terrain,
+        start,
+        map.fountain,
+        [20, 20, 21, 21, 23, 23][index],
+      );
+      verifySteps(
+        map.terrain,
+        start,
+        map.exit,
+        [42, 42, 43, 43, 45, 45][index],
+      );
     }
   });
   it("devuelve pasos cardinales sin el origen y con el destino, incluso en el borde", () => {

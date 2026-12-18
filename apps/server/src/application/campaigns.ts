@@ -4,6 +4,9 @@ import { EventEmitter } from "node:events";
 import type { PoolClient } from "pg";
 import {
   addPlayer,
+  classBlocked,
+  partyLimit,
+  type ClassId,
   createGame,
   enablePerception,
   enableSanctuary,
@@ -31,6 +34,8 @@ import {
   commandSchema,
   joinSchema,
   availabilitySchema,
+  classSchema,
+  turnDurationMs,
   reserveClassSchema,
   type Command,
   type Session,
@@ -48,7 +53,6 @@ import {
 } from "../persistence/database.js";
 export const updates = new EventEmitter();
 updates.setMaxListeners(1000);
-const turnDurationMs = 20_000;
 
 function settleTurnClock(game: Game, now: number): Game {
   if (game.status !== "ACTIVE") return game;
@@ -246,23 +250,59 @@ export async function classAvailability(
 ): Promise<ClassAvailability> {
   const data = availabilitySchema.parse(input);
   const result = await pool.query(
-    "SELECT id,snapshot FROM campaigns WHERE code=$1",
-    [data.code],
+    `SELECT snapshot, ARRAY(
+        SELECT class_id FROM class_reservations
+        WHERE campaign_id=campaigns.id AND expires_at>now() AND token_hash<>$2
+      ) AS reserved
+     FROM campaigns WHERE code=$1`,
+    [data.code, hash(data.reservationToken ?? "")],
   );
   if (!result.rows[0])
     throw new RuleError("NOT_FOUND", "Ese código no corresponde a una mesa.");
   const game = validateSave(result.rows[0].snapshot);
-  const reservations = await pool.query(
-    "SELECT class_id,token_hash FROM class_reservations WHERE campaign_id=$1 AND expires_at>now()",
-    [game.id],
+  const playerCount = game.players.length;
+  const reserved: ClassId[] = result.rows[0].reserved;
+  const occupied = classSchema.options.filter(
+    (id) => playerCount >= partyLimit || classBlocked(game.players, id),
   );
   return {
     status: game.status,
-    occupied: game.players.map((player) => player.classId),
-    reserved: reservations.rows
-      .filter((row) => row.token_hash !== hash(data.reservationToken ?? ""))
-      .map((row) => row.class_id),
+    playerCount,
+    occupied,
+    reserved:
+      playerCount + reserved.length >= partyLimit
+        ? classSchema.options.filter((id) => !occupied.includes(id))
+        : reserved,
   };
+}
+
+// Call only under the campaign row lock. A reservation holds one seat,
+// even if its owner switches classes or reconnects before joining.
+async function checkSeat(
+  client: PoolClient,
+  game: Game,
+  classId: ClassId,
+  tokenHash: string,
+) {
+  if (game.players.length >= partyLimit)
+    throw new RuleError("LOBBY_FULL", "La mesa ya tiene seis viajeros.");
+  if (classBlocked(game.players, classId))
+    throw new RuleError("CLASS_TAKEN", "No quedan plazas para esa clase.");
+  await client.query(
+    "DELETE FROM class_reservations WHERE campaign_id=$1 AND expires_at<=now()",
+    [game.id],
+  );
+  const { rows } = await client.query(
+    "SELECT class_id FROM class_reservations WHERE campaign_id=$1 AND token_hash<>$2",
+    [game.id, tokenHash],
+  );
+  if (rows.some((row) => row.class_id === classId))
+    throw new RuleError(
+      "CLASS_TAKEN",
+      "Ese personaje está reservado por otra persona.",
+    );
+  if (game.players.length + rows.length >= partyLimit)
+    throw new RuleError("LOBBY_FULL", "Las plazas restantes están reservadas.");
 }
 export async function reserveClass(input: unknown) {
   const data = reserveClassSchema.parse(input);
@@ -278,27 +318,8 @@ export async function reserveClass(input: unknown) {
     const game = validateSave(row.snapshot);
     if (game.status !== "LOBBY")
       throw new RuleError("ALREADY_STARTED", "La aventura ya comenzó.");
-    if (game.players.some((player) => player.classId === data.classId))
-      throw new RuleError(
-        "CLASS_TAKEN",
-        "Ese personaje ya fue elegido en esta mesa.",
-      );
-    await client.query(
-      "DELETE FROM class_reservations WHERE campaign_id=$1 AND expires_at<=now()",
-      [game.id],
-    );
-    const existing = (
-      await client.query(
-        "SELECT token_hash FROM class_reservations WHERE campaign_id=$1 AND class_id=$2",
-        [game.id, data.classId],
-      )
-    ).rows[0];
     const tokenHash = hash(data.reservationToken);
-    if (existing && existing.token_hash !== tokenHash)
-      throw new RuleError(
-        "CLASS_TAKEN",
-        "Ese personaje está reservado por otra persona.",
-      );
+    await checkSeat(client, game, data.classId, tokenHash);
     await client.query(
       "DELETE FROM class_reservations WHERE campaign_id=$1 AND token_hash=$2",
       [game.id, tokenHash],
@@ -332,24 +353,12 @@ export async function joinCampaign(input: unknown) {
       throw new RuleError("NOT_FOUND", "Ese código no corresponde a una mesa.");
     const previous = validateSave(result.rows[0].snapshot),
       next = addPlayer(previous, id, data.name, data.classId, prototype);
-    await client.query(
-      "DELETE FROM class_reservations WHERE campaign_id=$1 AND expires_at<=now()",
-      [previous.id],
+    await checkSeat(
+      client,
+      previous,
+      data.classId,
+      hash(data.reservationToken ?? ""),
     );
-    const reservation = (
-      await client.query(
-        "SELECT token_hash FROM class_reservations WHERE campaign_id=$1 AND class_id=$2",
-        [previous.id, data.classId],
-      )
-    ).rows[0];
-    if (
-      reservation &&
-      reservation.token_hash !== hash(data.reservationToken ?? "")
-    )
-      throw new RuleError(
-        "CLASS_TAKEN",
-        "Ese personaje está reservado por otra persona.",
-      );
     await client.query(
       "INSERT INTO campaign_players(id,campaign_id,slot) VALUES($1,$2,$3)",
       [id, previous.id, next.players.length - 1],
@@ -486,26 +495,33 @@ export async function claimPlayer(claimCode: string) {
   updates.emit(session.campaignId);
   return { session };
 }
-// Una apertura o confirmación personal no modifica a los otros viajeros.
+// Abrir, confirmar, grabar una runa y desafiar al mimético son acciones personales.
 // Bajo el bloqueo de la campaña, exigir un evento persistido por cada revisión
 // omitida. Nunca atravesar una transición, un cambio de equipo ni un hueco.
 function concurrentTreasure(game: Game, auth: Auth, command: Command) {
   const room = game.dungeon;
   const type = command.action.type;
+  const stop = game.roadStop;
+  const personalDeal =
+    type === "ROAD_DEAL" && (stop?.kind === "smith" || stop?.kind === "mimic");
   const gap = game.revision - command.expectedRevision;
   if (
     !room?.treasure ||
     game.status !== "ACTIVE" ||
     auth.role !== "PLAYER" ||
     !auth.playerId ||
-    (type !== "OPEN_TREASURE" && type !== "READY_ROOM") ||
+    (type !== "OPEN_TREASURE" && type !== "READY_ROOM" && !personalDeal) ||
     gap < 1 ||
     gap >= game.players.length
   )
     return false;
   const opening = type === "OPEN_TREASURE";
-  const kind = opening ? "CHEST_OPEN" : "READY";
-  const actors = opening ? room.claimed : room.ready;
+  const kind = opening ? "CHEST_OPEN" : personalDeal ? "ROAD_DEAL" : "READY";
+  const actors = opening
+    ? room.claimed
+    : personalDeal
+      ? stop.deals.map((deal) => deal.playerId)
+      : room.ready;
   const recent = game.events.slice(-gap);
   if (
     recent.length !== gap ||
@@ -712,7 +728,11 @@ export function projectView(
         ...player,
         ...(reward && player.id === auth.playerId && { gearReward: reward }),
         progress: progressView(player, prototype),
-        passive: passiveState(game, { ...player, guardRound }),
+        passive: passiveState(
+          game,
+          { ...player, guardRound },
+          prototype.resource.max,
+        ),
         ...(game.status === "WON" || game.status === "LOST"
           ? { battleStats }
           : {}),

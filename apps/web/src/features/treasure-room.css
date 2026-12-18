@@ -29,6 +29,8 @@
   color: #fff3d1;
   line-height: 1.18;
   font-size: 18px;
+}
+.treasure-room[data-player="false"] {
   animation: vault-in 0.66s steps(10) both;
 }
 .treasure-room[data-moon="true"] {
@@ -45,6 +47,24 @@
   height: clamp(425px, calc(100svh - 192px), 62vw);
   overflow: hidden;
   border-bottom: 2px solid var(--vault-rim);
+}
+.vault-scene .vault-audio {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  background: #111827eb;
+  border: 1px solid var(--vault-rim);
+  color: var(--vault-gold);
+  font-size: 16px;
+  padding: 7px 10px;
+}
+@media (max-width: 720px) {
+  .vault-scene .vault-audio {
+    font-size: 0;
+    gap: 0;
+    padding: 7px;
+  }
 }
 .vault-backdrop {
   position: absolute;
@@ -215,41 +235,172 @@
   max-width: 540px;
   margin: auto;
 }
-.treasure-room[data-player="true"] .vault-scene {
-  height: clamp(266px, 38svh, 372px);
+.vault-controls-heading {
+  text-align: center;
+  padding: 14px 10px 4px;
 }
-.treasure-room[data-player="true"] .vault-heading {
-  top: 12px;
+.vault-purse {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--vault-gold);
+  font-size: 17px;
+  margin-top: 8px;
 }
-.treasure-room[data-player="true"] .vault-heading h1 {
-  font-size: 32px;
-  margin: 4px auto;
+.vault-purse i {
+  width: 13px;
+  height: 15px;
+  background: linear-gradient(
+    90deg,
+    #fff198 0 28%,
+    #eda92e 28% 66%,
+    #bc6617 66%
+  );
+  border-block: 2px solid #ffd868;
+  box-shadow:
+    -2px 0 #a56523,
+    2px 0 #a56523;
+  clip-path: polygon(
+    20% 0,
+    80% 0,
+    80% 14%,
+    100% 14%,
+    100% 86%,
+    80% 86%,
+    80% 100%,
+    20% 100%,
+    20% 86%,
+    0 86%,
+    0 14%,
+    20% 14%
+  );
 }
-.treasure-room[data-player="true"] .vault-company {
-  inset: 0 7% 2%;
+.vault-purse span {
+  color: var(--vault-sky);
+  padding-left: 8px;
+  border-left: 1px solid #78633b;
 }
-.treasure-room[data-player="true"] .vault-pedestal {
+.vault-controls-heading p {
+  font-size: 16px;
+  color: var(--vault-sky);
+  overflow-wrap: anywhere;
+}
+.vault-controls-heading h1 {
+  font-size: clamp(26px, 7.5vw, 36px);
+  line-height: 1.05;
+  color: var(--vault-gold);
+  margin-top: 4px;
+}
+.treasure-offer summary {
+  cursor: pointer;
+  color: var(--vault-gold);
+  text-align: center;
+  font-size: 16px;
+  padding: 5px;
+}
+.vault-revealing {
+  border-block: 1px solid var(--vault-rim);
+  margin-block: 28px;
+  background: #13202e;
+}
+.treasure-room[data-player="true"] .road-stop {
+  grid-template-columns: 1fr;
+}
+.road-offer [data-bite="true"] {
+  color: #ffac91;
+}
+.road-stop[data-kind="mimic"] .button {
+  background: linear-gradient(#783747, #512439);
+  border: 2px solid #db9362;
+  font-weight: bold;
+  font-size: 19px;
+}
+.vault-actor canvas {
   width: 100%;
+  height: auto;
+  display: block;
+  image-rendering: pixelated;
 }
-.treasure-room[data-player="true"] .vault-actor {
-  width: clamp(149px, 22.5svh, 226px);
-  max-width: 68%;
+.mimic-heading,
+.vault-scene:has([data-duel]) .vault-heading:not(.mimic-heading) {
+  display: none;
 }
-.treasure-room[data-player="true"] .vault-plaque {
-  min-height: 40px;
-  max-width: 90%;
-  width: auto;
-  padding: 5px 12px;
+.vault-scene:has([data-duel]) .mimic-heading {
   display: block;
 }
-.treasure-room[data-player="true"] .vault-plaque strong {
-  font-size: 17px;
+.mimic-heading h1 {
+  color: #ffe9b2;
+  text-shadow:
+    0 3px #a94624,
+    0 6px #480f25,
+    0 0 20px #ff562880;
 }
-.treasure-room[data-player="true"] .vault-plaque span {
-  font-size: 16px;
+.vault-scene:has([data-duel]) .vault-backdrop {
+  filter: brightness(0.48) saturate(0.72);
 }
-.treasure-room[data-player="true"] .vault-plaque span::before {
-  content: " · ";
+.vault-backdrop,
+.vault-actor {
+  transition: filter 0.28s steps(5);
+}
+.vault-pedestal[data-mimic="waking"] {
+  --loot: #ffa364;
+}
+.vault-pedestal[data-mimic="win"] {
+  --loot: #ffda70;
+}
+.vault-pedestal[data-mimic="bite"] {
+  --loot: #ff826e;
+}
+.vault-pedestal[data-mimic] .vault-plaque {
+  border-color: var(--loot);
+}
+.vault-pedestal[data-mimic="bite"] .vault-plaque {
+  background: linear-gradient(#461c2d, #1b111b);
+}
+.vault-pedestal[data-mimic="win"] .vault-plaque {
+  background: linear-gradient(#422914, #181321);
+}
+.vault-pedestal[data-duel] .vault-actor {
+  filter: drop-shadow(
+    0 0 11px color-mix(in srgb, var(--loot), transparent 42%)
+  );
+}
+.vault-pedestal[data-duel] {
+  z-index: 1;
+  background: radial-gradient(
+    ellipse closest-side at 50% 58%,
+    color-mix(in srgb, var(--loot), transparent 75%),
+    transparent
+  );
+}
+.vault-pedestal[data-duel][data-state="lifting"] .vault-actor {
+  animation: mimic-impact 0.37s steps(6);
+}
+@keyframes mimic-impact {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  25% {
+    transform: translateY(-6px);
+  }
+  50% {
+    transform: translateY(2px);
+  }
+  75% {
+    transform: translateY(-2px);
+  }
+}
+.reduced-motion .vault-backdrop,
+.reduced-motion .vault-actor {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vault-backdrop,
+  .vault-actor {
+    animation: none !important;
+    transition: none;
+  }
 }
 .vault-control {
   margin: auto;
@@ -461,6 +612,13 @@
     transform: scale(1);
   }
 }
+.vault-scene:is([data-count="5"], [data-count="6"]) .vault-company {
+  inset-inline: 4%;
+  gap: 6px;
+}
+.vault-scene:is([data-count="5"], [data-count="6"]) .vault-plaque strong {
+  font-size: clamp(16px, 1.45vw, 23px);
+}
 @media (max-width: 950px) {
   .vault-company {
     inset-inline: 4%;
@@ -510,12 +668,39 @@
   .treasure-room[data-player="false"] .vault-pedestal {
     width: 47%;
   }
+}
+@media (max-width: 950px) {
+  .treasure-room[data-player="false"]
+    .vault-scene:is([data-count="5"], [data-count="6"]) {
+    height: auto;
+    padding-top: 125px;
+  }
+  .treasure-room[data-player="false"]
+    .vault-scene:is([data-count="5"], [data-count="6"])
+    .vault-company {
+    position: relative;
+    inset: auto;
+    flex-wrap: wrap;
+    padding: 0 6px 12px;
+  }
+  .vault-scene:is([data-count="5"], [data-count="6"]) .vault-actor {
+    max-width: 156px;
+  }
+}
+@media (min-width: 651px) and (max-width: 950px) {
+  .vault-scene:is([data-count="5"], [data-count="6"]) .vault-pedestal {
+    width: 31%;
+  }
+}
+@media (max-width: 650px) {
   .treasure-room[data-player="false"]
     .vault-scene:is([data-count="3"], [data-count="4"]) {
     height: auto;
     padding-top: 110px;
   }
-  .vault-scene:is([data-count="3"], [data-count="4"]) .vault-company {
+  .treasure-room[data-player="false"]
+    .vault-scene:is([data-count="3"], [data-count="4"])
+    .vault-company {
     position: relative;
     inset: auto;
     flex-wrap: wrap;
@@ -525,7 +710,7 @@
   .vault-scene:is([data-count="3"], [data-count="4"]) .vault-actor {
     max-width: 156px;
   }
-  .vault-scene:is([data-count="3"], [data-count="4"]) .vault-plaque {
+  .treasure-room[data-player="false"] .vault-plaque {
     min-height: 80px;
   }
 }

@@ -135,8 +135,8 @@ describe("segundo mapa del visor", () => {
   });
 
   it("conecta origen, fuente, salida y todo el suelo por pasos cardinales", () => {
-    expect(map.spawns).toHaveLength(4);
-    expect(new Set(map.spawns.map(key)).size).toBe(4);
+    expect(map.spawns).toHaveLength(6);
+    expect(new Set(map.spawns.map(key)).size).toBe(6);
     const walkable = map.terrain.join("").replaceAll("0", "").length;
     const reached = reachable(map.spawns[0]);
     for (const point of [...map.spawns, map.fountain, map.exit]) {

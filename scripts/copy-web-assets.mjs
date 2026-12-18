@@ -14,6 +14,8 @@ const paths = [
   "guerrero/generated",
   "mago/generated",
   "arquera/generated",
+  "druida/generated",
+  "bardo/generated",
   "enemigos/goblin/generated",
   "enemigos/goblin_archer/generated",
   "enemigos/wisp/generated",

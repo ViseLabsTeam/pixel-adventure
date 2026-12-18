@@ -5,6 +5,7 @@ import {
   assertInventory,
   assertPerception,
   validateStage,
+  validParty,
   validPendingAttack,
   validProgress,
   RuleError,
@@ -59,6 +60,16 @@ export function validateSave(input: unknown): Game {
     })),
   };
   if (
+    !validParty(value.players) ||
+    value.enemies.some((enemy) =>
+      enemy.effects?.some(
+        (effect) =>
+          effect.kind === "root" &&
+          !value.players.some(
+            (p) => p.id === effect.sourceId && p.classId === "druid",
+          ),
+      ),
+    ) ||
     value.saveSchemaVersion !== 2 ||
     value.contentVersion !== prototype.version ||
     value.rulesVersion !== "0.5-demo"

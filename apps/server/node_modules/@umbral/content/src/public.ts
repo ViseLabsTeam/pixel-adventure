@@ -1,5 +1,6 @@
 import actorRecipes from "../actor-recipes.json";
 export { actorRecipes };
+export { roadPrices, treasureCoins } from "./road-economy";
 export { moonSanctuary } from "./moon-sanctuary";
 export { moonEnemies, moonSkills, isMoonId, type MoonId } from "./moon-enemies";
 export { moonSites, type MoonSiteKind } from "./moon-sites";
@@ -49,6 +50,30 @@ export const classes = {
     attack: "Disparo certero",
     range: 3,
   },
+  druid: {
+    name: "Druida",
+    title: "Elyra, guardiana del brote",
+    description:
+      "Enreda a los enemigos y devuelve vida al grupo con cada espina.",
+    color: "#54e4b7",
+    portrait: "/assets/druida/generated/portrait.png",
+    idlePortrait: "/assets/druida/generated/idle-portrait.webp",
+    demoDamage: { physical: 1, magic: 7 },
+    attack: "Espina silvestre",
+    range: 3,
+  },
+  bard: {
+    name: "Bardo",
+    title: "El trovador del trueno",
+    description:
+      "Su laúd inspira a los aliados y aturde a los enemigos con un acorde.",
+    color: "#ffaf62",
+    portrait: "/assets/bardo/generated/portrait.png",
+    idlePortrait: "/assets/bardo/generated/idle-portrait.webp",
+    demoDamage: { physical: 2, magic: 6 },
+    attack: "Nota punzante",
+    range: 3,
+  },
 } as const;
 export type ClassId = keyof typeof classes;
 export const equipmentSlots = {
@@ -68,17 +93,21 @@ export const resources = {
   warrior: { name: "Furia", color: "#e45c58" },
   mage: { name: "Maná", color: "#65bdf4" },
   archer: { name: "Enfoque", color: "#acdb76" },
+  druid: { name: "Savia", color: "#54e4b7" },
+  bard: { name: "Inspiración", color: "#ffaf62" },
 } as const;
 export const abilities = {
   paladin: { special: "Impacto consagrado", ultimate: "Juicio del guardián" },
   warrior: { special: "Corte furioso", ultimate: "Furia desatada" },
   mage: { special: "Lanza de hielo", ultimate: "Sobrecarga arcana" },
   archer: { special: "Disparo triple", ultimate: "Flecha del firmamento" },
+  druid: { special: "Raíces ancestrales", ultimate: "Florecer eterno" },
+  bard: { special: "Himno de valor", ultimate: "Acorde de trueno" },
 } as const;
 
 export { animationTimings, movementStepMs } from "./animation-timings";
 export { diceTimings } from "./dice-timings";
-export { courtyardSpawns } from "./courtyard-placements";
+export { courtyardSpawns } from "./courtyard-spawns";
 export const animationGraceMs = 300;
 export const combatPresentation = {
   rollResultMs: 1250,

@@ -61,9 +61,19 @@ El [tutorial](../../docs/tutorial-editor-mapas.md) explica cómo marcar también
 
 El editor también coloca, arrastra, selecciona y elimina enemigos desde el [catálogo](../../packages/content/enemy-recipes.json). `collision.json` guarda cada aparición con ID propio, tipo y coordenadas; `prepare-map.mjs` genera `courtyardEnemies` y el preset crea los enemigos desde esas ubicaciones. Los JSON anteriores sin esa sección conservan los tres enemigos originales definidos en [legacy-enemies.json](legacy-enemies.json); una lista vacía explícita elimina todos los enemigos para las partidas nuevas. No se modificaron los originales `collisionV1.json` ni `collision (1).json`.
 
+## Apariciones para seis jugadores
+
+En los mapas abiertos se conservan las cuatro posiciones originales de cada JSON. El catálogo agrega dos posiciones para el quinto y el sexto jugador según el orden del lobby. Las salas de la expedición tienen su propia distribución.
+
+| Escenario | Jugador 5 | Jugador 6 |
+| --- | --- | --- |
+| [Patio abierto](../../packages/content/src/courtyard-spawns.ts) | `(7, -16)` | `(14, -16)` |
+| [Santuario abierto](../../packages/content/src/moon-sanctuary.ts) | `(18, 45)` | `(24, 45)` |
+| [Salas de la expedición](../../packages/core/src/dungeon.ts) | `(1, 5)` | `(0, 3)` |
+
 ## Santuario de la Luna Sumergida
 
-El nivel 2 tiene una entrada al sur, cuatro casillas de aparición y una salida al norte. Los caminos sobre el agua permiten elegir rutas alternativas. La fuente de loto, los obeliscos y los árboles violetas sirven de referencia para orientarse. El [catálogo del Santuario](../../packages/content/src/moon-enemies.ts) distribuye 16 enemigos de cinco tipos, incluida Selene junto al portal norte.
+El nivel 2 tiene una entrada al sur, seis casillas de aparición y una salida al norte. Los caminos sobre el agua permiten elegir rutas alternativas. La fuente de loto, los obeliscos y los árboles violetas sirven de referencia para orientarse. El [catálogo del Santuario](../../packages/content/src/moon-enemies.ts) distribuye 16 enemigos de cinco tipos, incluida Selene junto al portal norte.
 
 ### Plano y pasos
 
@@ -79,7 +89,7 @@ El [diseño editable](../../packages/content/moon-sanctuary.json) tiene 43 colum
 | `o` | Pilar | No |
 | `#` | Fuente | No |
 
-Las apariciones están en `(20, 44)`, `(22, 44)`, `(20, 45)` y `(22, 45)`. Para visitar la fuente, elegí la losa de sus pies en `(21, 25)`. La salida norte también se puede pisar en `(21, 7)`.
+Las cuatro primeras apariciones están en `(20, 44)`, `(22, 44)`, `(20, 45)` y `(22, 45)`. Para visitar la fuente, elegí la losa de sus pies en `(21, 25)`. La salida norte también se puede pisar en `(21, 7)`.
 
 ### Recorrer la vista previa
 

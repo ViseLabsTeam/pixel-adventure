@@ -186,6 +186,13 @@ dialog.boss-intro::backdrop {
   width: 36px;
   filter: drop-shadow(0 0 4px var(--blood));
 }
+.boss-health .royal-ward {
+  display: block;
+  font-size: 13px;
+  line-height: 1.05;
+  color: #cef296;
+  padding-top: 4px;
+}
 .boss-health > div {
   flex: 1;
 }

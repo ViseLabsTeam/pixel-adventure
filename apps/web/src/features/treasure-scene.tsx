@@ -1,8 +1,15 @@
-import { useEffect, useState } from "react";
+import { travelerName } from "../ui/party";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { GameView, PlayerView } from "@umbral/protocol";
 import type { Preferences } from "../ui/shared";
-import { playTableSound } from "../ui/table-sound";
+import { Volume2 } from "lucide-react";
+import {
+  playTableSound,
+  tableSoundReady,
+  unlockTableSound,
+} from "../ui/table-sound";
 import { rarityName } from "./gear-info";
+import { MimicActor, mimicTiming, mimicFor, type Cue } from "./mimic";
 import { TreasureActor } from "./treasure-actor";
 import { routeLabels } from "./room-victory";
 
@@ -18,18 +25,22 @@ export function treasureFor(game: GameView, player: PlayerView) {
 
 // Mounting in an already-open room restores the final pose without playing
 // the fanfare again. Incoming revisions of the same room keep their own timers.
-export function useChestReveal(claimed: boolean, reduced: boolean): Reveal {
+export function useChestReveal(
+  claimed: boolean,
+  reduced: boolean,
+  timing = { reveal: revealAt, end: finishAt },
+): Reveal {
   const [phase, setPhase] = useState<Reveal>(claimed ? "shown" : "closed");
   const live = claimed && !reduced && phase !== "shown";
   useEffect(() => {
     if (!live) return;
-    const lift = window.setTimeout(() => setPhase("lifting"), revealAt);
-    const end = window.setTimeout(() => setPhase("shown"), finishAt);
+    const lift = window.setTimeout(() => setPhase("lifting"), timing.reveal);
+    const end = window.setTimeout(() => setPhase("shown"), timing.end);
     return () => {
       window.clearTimeout(lift);
       window.clearTimeout(end);
     };
-  }, [live]);
+  }, [live, timing.reveal, timing.end]);
   useEffect(() => {
     if (claimed && reduced) setPhase("shown");
   }, [claimed, reduced]);
@@ -46,69 +57,101 @@ function Pedestal({
   game,
   player,
   preferences,
-  soloPhase,
+  cue,
 }: {
   game: GameView;
   player: PlayerView;
   preferences: Preferences;
-  soloPhase?: Reveal;
+  cue: Cue;
 }) {
   const d = game.dungeon!;
   const claimed = d.claimed.includes(player.id);
   const ready = d.ready.includes(player.id);
   const item = treasureFor(game, player);
   const online = game.onlinePlayerIds.includes(player.id);
-  const tablePhase = useChestReveal(
-    !soloPhase && claimed,
+  const mimic = mimicFor(game, player);
+  const [restored] = useState(!!mimic);
+  const mimicPhase = useChestReveal(
+    !!mimic,
     preferences.reducedMotion,
+    mimicTiming,
   );
-  const phase = soloPhase ?? tablePhase;
+  const phase = useChestReveal(claimed, preferences.reducedMotion);
+  const active = !!mimic && mimicPhase !== "shown";
+  const suspense = mimicPhase === "opening";
   const playing = phase === "opening" || phase === "lifting";
   const visible = phase === "lifting" || phase === "shown";
-  const [sounded, setSounded] = useState(false);
   useEffect(() => {
-    if (!soloPhase && !sounded && phase === "lifting") {
-      playTableSound("loot", preferences);
-      setSounded(true);
-    }
-  }, [phase, preferences, soloPhase, sounded]);
-  const caption = visible
-    ? (item?.name ?? "Tesoro recibido")
-    : phase === "opening"
-      ? "Abriendo…"
-      : online
-        ? "Cofre cerrado"
-        : "Sin conexión";
+    if (phase === "lifting") cue("loot");
+  }, [phase, cue]);
+  const caption = mimic
+    ? suspense
+      ? "Algo se mueve…"
+      : mimic.bitten
+        ? "¡Mordida!"
+        : (mimic.weapon?.name ?? mimic.result)
+    : visible
+      ? (item?.name ?? "Tesoro recibido")
+      : phase === "opening"
+        ? "Abriendo…"
+        : online
+          ? "Cofre cerrado"
+          : "Sin conexión";
   return (
     <div
       className="vault-pedestal"
-      data-state={phase}
-      data-rarity={visible ? item?.gear?.rarity : undefined}
+      data-state={mimic ? mimicPhase : phase}
+      data-mimic={
+        mimic
+          ? suspense
+            ? "waking"
+            : mimic.bitten
+              ? "bite"
+              : "win"
+          : undefined
+      }
+      data-duel={active || undefined}
+      data-rarity={mimic ? undefined : visible ? item?.gear?.rarity : undefined}
     >
       <div className="vault-actor">
-        <TreasureActor
-          classId={player.classId}
-          item={item}
-          opened={claimed}
-          playing={playing}
-          reducedMotion={preferences.reducedMotion}
-          moon={game.stage === 2}
-        />
+        {mimic ? (
+          <MimicActor
+            player={player}
+            outcome={mimic}
+            initial={restored}
+            moon={game.stage === 2}
+            reduced={preferences.reducedMotion}
+            cue={cue}
+          />
+        ) : (
+          <TreasureActor
+            classId={player.classId}
+            item={item}
+            opened={claimed}
+            playing={playing}
+            reducedMotion={preferences.reducedMotion}
+            moon={game.stage === 2}
+          />
+        )}
       </div>
       <div className="vault-plaque" aria-live="polite">
-        <strong>{player.name}</strong>
+        <strong>{travelerName(player, game.players.length)}</strong>
         <span>{caption}</span>
-        {!soloPhase && (
-          <small data-ready={ready}>
-            {ready
+        <small data-ready={ready}>
+          {active && suspense
+            ? "Cofre mimético"
+            : ready
               ? "✓ Listo"
-              : !online
-                ? "Sin conexión"
-                : visible
-                  ? rarityName(item?.gear)
-                  : "Nivel " + (player.progress?.level ?? 1)}
-          </small>
-        )}
+              : mimic
+                ? mimic.bitten
+                  ? "75% de vida al avanzar"
+                  : "Arma legendaria"
+                : !online
+                  ? "Sin conexión"
+                  : visible
+                    ? rarityName(item?.gear)
+                    : "Nivel " + (player.progress?.level ?? 1)}
+        </small>
       </div>
     </div>
   );
@@ -117,11 +160,33 @@ function Pedestal({
 type SceneProps = {
   game: GameView;
   preferences: Preferences;
-  solo?: { player: PlayerView; phase: Reveal };
 };
-export function TreasureScene({ game, preferences, solo }: SceneProps) {
+export function TreasureScene({ game, preferences }: SceneProps) {
   const d = game.dungeon!;
-  const group = solo ? [solo.player] : game.players;
+  const group = game.players;
+  const [audioReady, setAudioReady] = useState(tableSoundReady);
+  useEffect(() => {
+    if (audioReady || !preferences.tableSound || !preferences.volume) return;
+    const refresh = () => setAudioReady(tableSoundReady());
+    window.addEventListener("click", refresh);
+    window.addEventListener("keyup", refresh);
+    return () => {
+      window.removeEventListener("click", refresh);
+      window.removeEventListener("keyup", refresh);
+    };
+  }, [audioReady, preferences.tableSound, preferences.volume]);
+  const lastCue = useRef(new Map<string, number>());
+  const prefs = useRef(preferences);
+  useEffect(() => {
+    prefs.current = preferences;
+  }, [preferences]);
+  // Varias aperturas a la vez comparten un mismo golpe de sonido.
+  const cue = useCallback<Cue>((kind) => {
+    const now = performance.now();
+    if (now - (lastCue.current.get(kind) ?? -Infinity) < 100) return;
+    lastCue.current.set(kind, now);
+    playTableSound(kind, prefs.current);
+  }, []);
   const boss = d.room === 3;
   const title = boss ? "Tesoro del jefe" : "Sala del tesoro";
   return (
@@ -131,19 +196,34 @@ export function TreasureScene({ game, preferences, solo }: SceneProps) {
       data-count={group.length}
     >
       <div className="vault-backdrop" aria-hidden="true" />
+      {preferences.tableSound && preferences.volume > 0 && !audioReady && (
+        <button
+          type="button"
+          className="button vault-audio"
+          onClick={() => void unlockTableSound().then(setAudioReady)}
+        >
+          <Volume2 size={18} aria-hidden="true" /> Activar sonido
+        </button>
+      )}
       <div className="vault-heading">
         <p className="vault-kicker">
           Nivel {game.stage} · Fase {d.room} de 3
         </p>
         <h1>{title}</h1>
-        {!solo && (
-          <p>
-            {d.claimed.length === game.players.length
-              ? "El grupo se prepara para avanzar"
-              : "Cada viajero abre su cofre desde su celular"}
-          </p>
-        )}
+
+        <p>
+          {d.claimed.length === game.players.length
+            ? "El grupo se prepara para avanzar"
+            : "Cada viajero abre su cofre desde su celular"}
+        </p>
       </div>
+      {game.roadStop?.kind === "mimic" && (
+        <div className="vault-heading mimic-heading" aria-hidden="true">
+          <p className="vault-kicker">ENCUENTRO · ENTRE FASES</p>
+          <h1>¡Cofre mimético!</h1>
+          <p>Arma legendaria o mordida</p>
+        </div>
+      )}
       <div className="vault-company">
         {group.map((player) => (
           <Pedestal
@@ -151,7 +231,7 @@ export function TreasureScene({ game, preferences, solo }: SceneProps) {
             game={game}
             player={player}
             preferences={preferences}
-            soloPhase={solo?.phase}
+            cue={cue}
           />
         ))}
       </div>
@@ -180,9 +260,11 @@ export function TreasureProgress({ game }: { game: GameView }) {
       <small>
         {game.stage === 3 && d.room === 3
           ? "Todos deben confirmar para ver el desenlace."
-          : game.players.some((p) => p.boon === "fury" || p.boon === "bite")
-            ? "El pacto y la mordida reducen la vida inicial al 75%."
-            : "Al avanzar, todo el grupo recupera la vida."}
+          : game.roadStop?.kind === "mimic"
+            ? "Si te muerde, empezás la fase con el 75% de vida."
+            : game.players.some((p) => p.boon === "fury" || p.boon === "bite")
+              ? "El pacto y la mordida reducen la vida inicial al 75%."
+              : "Al avanzar, todo el grupo recupera la vida."}
       </small>
     </div>
   );

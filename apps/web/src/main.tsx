@@ -92,7 +92,7 @@ function App() {
   const activeConnection = {
     ...connection,
     command: (...args: Parameters<typeof connection.command>) => {
-      clickSound(preferences);
+      if (!(inVault && session?.role === "PLAYER")) clickSound(preferences);
       connection.command(...args);
     },
   };
@@ -136,6 +136,10 @@ function App() {
         (connection.game.status === "LOST" ||
           connection.game.status === "WON") ? (
         <GameOver game={connection.game} onHome={home} />
+      ) : victory && session.role === "PLAYER" ? (
+        <main className="vault-waiting" role="status">
+          ¡Victoria! Mirá la pantalla principal.
+        </main>
       ) : inVault ? (
         <TreasureRoom
           key={
@@ -165,7 +169,9 @@ function App() {
           onSettings={() => setSettings(true)}
         />
       )}
-      {victory && current && <RoomVictory game={current} />}
+      {victory && current && session?.role !== "PLAYER" && (
+        <RoomVictory game={current} />
+      )}
       {current?.status === "ACTIVE" &&
         current.dungeon?.room === 3 &&
         !current.dungeon.treasure && (

@@ -1,4 +1,4 @@
-// Generated from the original GIF delays by assets:prepare.
+// Generated from animation frame delays by assets:prepare.
 export const movementStepMs = 2000;
 export const animationTimings = {
   paladin: {
@@ -36,6 +36,24 @@ export const animationTimings = {
     basic: 4050,
     special: 4050,
     ultimate: 8050,
+  },
+  druid: {
+    idle: 1600,
+    walk: 2000,
+    walkUp: 2000,
+    walkDown: 2000,
+    basic: 1440,
+    special: 1920,
+    ultimate: 2640,
+  },
+  bard: {
+    idle: 1600,
+    walk: 2000,
+    walkUp: 2000,
+    walkDown: 2000,
+    basic: 1440,
+    special: 1920,
+    ultimate: 2640,
   },
   wisp: {
     idle: 1200,

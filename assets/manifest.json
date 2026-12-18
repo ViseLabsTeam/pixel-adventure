@@ -46,6 +46,20 @@
       "idlePortrait": "arquera/generated/idle-portrait.webp",
       "animation": "spritesheet-demo",
       "clips": "arquera/generated/animations.json"
+    },
+    "druid": {
+      "source": "druida/Elyra_D_derecha.gif",
+      "portrait": "druida/generated/portrait.png",
+      "idlePortrait": "druida/generated/idle-portrait.webp",
+      "animation": "spritesheet-demo",
+      "clips": "druida/generated/animations.json"
+    },
+    "bard": {
+      "source": "scripts/prepare-bard.mjs",
+      "portrait": "bardo/generated/portrait.png",
+      "idlePortrait": "bardo/generated/idle-portrait.webp",
+      "animation": "spritesheet-demo",
+      "clips": "bardo/generated/animations.json"
     }
   },
   "enemies": {

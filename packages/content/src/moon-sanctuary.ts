@@ -11,7 +11,7 @@ export const moonSanctuary = {
   terrain: plan.grid.map((row) =>
     row.replace(/[~#o]/g, "0").replace(/[.+*=]/g, "1"),
   ),
-  spawns: plan.spawns,
+  spawns: [...plan.spawns, { x: 18, y: 45 }, { x: 24, y: 45 }],
   exit: plan.exit,
   fountain: plan.fountain,
 };

@@ -550,7 +550,7 @@ input[type="range"] {
 }
 .preview-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 15px;
 }
 .preview-card {
@@ -590,6 +590,7 @@ input[type="range"] {
   line-height: 1.6;
 }
 .preview-card img {
+  object-fit: contain;
   position: absolute;
   right: 2px;
   bottom: 12px;
@@ -597,6 +598,14 @@ input[type="range"] {
   width: 130px;
   image-rendering: pixelated;
   filter: drop-shadow(0 9px 9px #0007);
+}
+.preview-card.druid {
+  background: linear-gradient(120deg, #11352b, #142522);
+  border-color: #337c60;
+}
+.preview-card.bard {
+  background: linear-gradient(120deg, #35202b, #28231e);
+  border-color: #774535;
 }
 .preview-card.mage {
   background: linear-gradient(120deg, #22232b, #1c2221);
@@ -640,9 +649,14 @@ footer {
   grid-template-columns: 1fr 1fr;
   gap: 20px;
 }
+.class-availability {
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 8px;
+}
 .class-selection {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 5px 0 25px;
 }
@@ -665,6 +679,7 @@ footer {
   cursor: not-allowed;
 }
 .class-option img {
+  object-fit: contain;
   height: 85px;
   width: 55px;
   image-rendering: pixelated;
@@ -870,13 +885,15 @@ footer {
   display: flex;
   align-items: center;
   gap: 18px;
-  min-height: 100px;
+  min-height: 69px;
   border-top: 1px solid #35432f;
-  padding: 15px 0;
+  padding: 7px 0;
 }
 .traveler img {
-  height: 72px;
-  width: 52px;
+  height: 54px;
+  width: 42px;
+  object-fit: contain;
+  flex: none;
   image-rendering: pixelated;
 }
 .slot-number {
@@ -886,6 +903,7 @@ footer {
   font-weight: 400;
 }
 .traveler h3 {
+  overflow-wrap: anywhere;
   font-size: 17px;
 }
 .traveler div > span {
@@ -897,8 +915,9 @@ footer {
   font-size: 14px;
 }
 .empty-avatar {
-  width: 52px;
-  height: 60px;
+  flex: none;
+  width: 42px;
+  height: 54px;
   display: grid;
   place-items: center;
   border: 1px dashed #49553c;
@@ -906,6 +925,7 @@ footer {
   color: #657556;
 }
 .connection-label {
+  flex: none;
   margin-left: auto;
   font-size: 10px;
   color: #b29478;
@@ -1956,7 +1976,7 @@ footer {
     gap: 0;
   }
   .class-selection {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 7px;
   }
   .class-option {
@@ -1966,8 +1986,8 @@ footer {
     padding: 9px 5px;
   }
   .class-option img {
-    height: 94px;
-    width: 66px;
+    height: 76px;
+    width: min(58px, 100%);
   }
   .class-option > span {
     text-align: center;

@@ -6,7 +6,7 @@ import {
 } from "../packages/content/src/public.js";
 import { readFile, stat } from "node:fs/promises";
 import assert from "node:assert/strict";
-assert.equal(Object.keys(classes).length, 4);
+assert.equal(Object.keys(classes).length, 6);
 for (const [id, item] of Object.entries(prototype.items)) {
   assert(
     item.allowedClasses.length > 0 &&
@@ -102,9 +102,15 @@ for (const classId of Object.keys(classes) as (keyof typeof classes)[]) {
     "rare",
   ]);
   for (const weapon of weapons) {
-    assert(classId === "mage" ? weapon.magicDamage : weapon.physicalDamage);
+    assert(
+      prototype.classes[classId].damageType === "magic"
+        ? weapon.magicDamage
+        : weapon.physicalDamage,
+    );
     assert.equal(
-      classId === "mage" ? weapon.physicalDamage : weapon.magicDamage,
+      prototype.classes[classId].damageType === "magic"
+        ? weapon.physicalDamage
+        : weapon.magicDamage,
       undefined,
     );
   }
@@ -237,12 +243,12 @@ for (const enemy of prototype.enemies) {
 }
 assert.equal(
   prototype.map.spawns.length,
-  4,
-  "La demo necesita cuatro apariciones",
+  6,
+  "La demo necesita seis apariciones",
 );
 assert.equal(
   new Set(prototype.map.spawns.map(({ x, y }) => `${x},${y}`)).size,
-  4,
+  6,
   "Apariciones superpuestas",
 );
 for (const chest of prototype.chests)
@@ -357,4 +363,4 @@ for (const object of prototype.interactables)
       `Interactuable inaccesible en el mapa de prueba: ${object.id}`,
     );
   }
-console.log("Contenido demo válido: 4 clases, mapa y recursos disponibles.");
+console.log("Contenido demo válido: 6 clases, mapa y recursos disponibles.");

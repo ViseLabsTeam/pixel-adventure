@@ -2,7 +2,7 @@
 
 La interfaz usa [Pixel Operator](../assets/fuentes/pixel-operator/README.md), una fuente bitmap con variantes regular y negrita y licencia CC0 incluida. Es un recurso de UI separado de las imágenes de personajes y escenario contabilizadas abajo. La mesa usa además [efectos y música originales](../assets/audio/README.md) generados para este proyecto.
 
-Revisión de enemigos del **16 de diciembre de 2026**. Este inventario cubre las imágenes, el audio, los metadatos y su uso en la demo. El **paladín es el conjunto completo de referencia**, según la indicación del responsable. Completo describe su catálogo recibido, no el balance definitivo.
+Revisión de personajes del **18 de diciembre de 2026**. Este inventario cubre las imágenes, el audio, los metadatos y su uso en la demo. El **paladín es el conjunto completo de referencia**, según la indicación del responsable. Completo describe su catálogo recibido, no el balance definitivo.
 
 ## Resumen actual
 
@@ -12,6 +12,9 @@ Revisión de enemigos del **16 de diciembre de 2026**. Este inventario cubre las
 | Guerrero  |              7 GIF + MP4 | 720 × 486 y vídeo | [W/S integradas y caminata lateral de perfil](../assets/guerrero/README.md). |
 | Mago      |              8 GIF | 720 × 486                  | [Reposo, tres caminatas y tres lanzamientos temporales en juego](../assets/mago/README.md). |
 | Arquera   |              7 GIF | 720 px de ancho            | [Jugable; reposo integrado](../assets/arquera/README.md).                                    |
+| Druida | 4 GIF | 720 × 480 | [Caminatas de Elyra y poses derivadas](../assets/druida/README.md). |
+| Bardo | Dibujo por código | 128 × 128 | [Siete secuencias y retratos](../assets/bardo/README.md). |
+| Sala del tesoro | 1 PNG | 1672 × 941 | [Fondo de los seis cofres](../assets/mapas/treasury.png). |
 | Patio de las ruinas | 1 PNG | 1200 × 1200 | [Fondo de la campaña y grilla lógica](../assets/mapas/README.md#patio-de-las-ruinas). |
 | Santuario de la Luna Sumergida | 1 PNG | 1254 × 1254 | [Hoja de objetos del nivel 2](../assets/mapas/README.md#santuario-de-la-luna-sumergida) y [enemigos dibujados por código](#enemigos-del-santuario). |
 | Maestro   |              3 PNG | 1920 × 1080 (2) y 75 × 111 | [Guía integrado en las pantallas](../assets/maestro/README.md).                              |
@@ -20,11 +23,13 @@ Revisión de enemigos del **16 de diciembre de 2026**. Este inventario cubre las
 | Eco errante |            2 GIF | 32 × 32                    | [GIF de referencia y animaciones en juego de reposo, vuelo y orbe espectral](../assets/enemigos/wisp/README.md). |
 | Dados     |              2 GIF | 320 × 320                  | [D6 y D20 integrados en el control y la mesa](../assets/dados/README.md).                    |
 
-Las **56 imágenes fuente** incluyen 53 archivos recibidos (49 GIF y 4 PNG, 111.945.917 bytes en total), dos GIF creados para el Eco errante y la hoja de objetos [moon-props.png](../assets/mapas/moon-props.png). El recuento excluye los derivados de `generated/` y las [animaciones de enemigos dibujadas por código](#animaciones-de-enemigos-en-juego).
+El inventario incluye **61 imágenes fuente** (55 GIF y 6 PNG) y un video MP4. El recuento excluye los derivados de `generated/`, el [GIF lateral del guerrero](../assets/guerrero/README.md#caminata-lateral) derivado del video y las animaciones dibujadas por código.
 
-El [audio de la mesa](../assets/audio/README.md) incluye los cuatro WAV iniciales, 76 efectos adicionales y 16 bucles instrumentales. Proceden de un generador determinista propio sin muestras de terceros. Las partículas y los brillos de daño, equipo y poción se dibujan en Phaser.
+El [audio de la mesa](../assets/audio/README.md) incluye los cuatro WAV iniciales, 89 efectos adicionales y 16 bucles instrumentales. Proceden de un generador determinista propio sin muestras de terceros. Las partículas y los brillos de daño, equipo y poción se dibujan en Phaser.
 
-Los emblemas del [camino al jefe](../apps/web/src/features/room-victory.tsx) se dibujan en SVG. El [arte de la sala del tesoro](../apps/web/src/features/treasure-actor-art.ts) dibuja las recompensas en píxeles según el equipo confirmado. Estos dibujos por código quedan fuera del recuento de imágenes fuente.
+Los emblemas del [camino al jefe](../apps/web/src/features/room-victory.tsx) se dibujan en SVG. El [arte de la sala del tesoro](../apps/web/src/features/treasure-actor-art.ts) dibuja las recompensas en píxeles según el equipo confirmado. En el [cofre mimético](../apps/web/src/features/mimic-art.ts), las fauces y la lengua se mueven delante del héroe. Los destellos acompañan al arma legendaria y las estrellas giran en torno al personaje mordido. Estas animaciones se proyectan en la mesa. Los dibujos por código quedan fuera del recuento de imágenes fuente.
+
+Los [botones de ataque](../apps/web/src/features/skill-bar.tsx) usan tres íconos SVG por clase sobre una cuadrícula de 16 píxeles. El [inventario](../apps/web/src/features/hero-journal.tsx) reutiliza los dibujos del botín. El [herrero](../apps/web/src/features/smith-feedback.tsx) anima un martillo sobre el yunque en la mesa y los celulares. La [brujería del rey](../apps/web/src/board/royal-hex.ts) traza arcos de partículas desde el rey hacia la escolta en el tablero.
 
 ## Catálogo de referencia del paladín
 
@@ -105,6 +110,23 @@ El tablero incorpora las siete animaciones aprobadas de cada clase. Abrí el [pa
 
 En el [paladín](../assets/paladin/README.md#tablero-y-visor), solo el básico se dirige a una casilla. El especial y la ulti tienen áreas distintas centradas en el personaje, según las [reglas de la demo](demo.md#habilidades-del-paladín). La ulti conserva el gesto de `ulti.gif` y añade una carga eléctrica en el escudo, escombros al golpear el suelo y dos ondas expansivas doradas completas.
 
+### Druida y bardo
+
+Los dos personajes cubren las siete categorías del paladín. Los generadores conservan las hojas de animación, el retrato PNG, el retrato animado WebP y el manifiesto de cada clase en su carpeta `generated/`. Los [efectos de los ataques](../apps/web/src/animation/support-spells.ts) se dibujan por separado.
+
+| Categoría | [Elyra](../scripts/prepare-druid.mjs) | [Bardo](../scripts/prepare-bard.mjs) |
+| --- | --- | --- |
+| Reposo | Pies apoyados, hombreras de hojas sobre los brazos, respiración, trenza y parpadeo | Postura con laúd, pluma y parpadeo |
+| Caminata lateral | `Elyra_D_derecha.gif`, reflejada hacia la izquierda. Se conserva `Elyra_A_izquierda.gif` como referencia. | Perfil articulado y reflejo lateral |
+| Caminatas W y S | `Elyra_W_arriba.gif` de espalda y `Elyra_S_abajo.gif` de frente | Espalda hacia −Y y frente hacia +Y |
+| Básico | Espina silvestre | Nota punzante |
+| Especial | Raíces ancestrales | Himno de valor |
+| Ulti | Florecer eterno | Acorde de trueno |
+
+Los proyectiles siguen el cristal del cayado y las cuerdas del laúd hasta el lanzamiento. Elyra dispara espinas, enreda al objetivo con raíces y hace florecer dos capas de pétalos en su ulti. El bardo combina notas y cuerdas en el himno, y rayos y ondas en el acorde final.
+
+En el visor, elegí [druida](http://127.0.0.1:8088/animaciones?personaje=druid) o [bardo](http://127.0.0.1:8088/animaciones?personaje=bard). Revisá que la animación cambie al pasar de básico a especial y ulti, y que los efectos lleguen a la casilla elegida. Los tiempos de prueba son 1,60 s de reposo, 2 s por paso, 1,44 s de básico, 1,92 s de especial y 2,64 s de ulti.
+
 ### Animaciones de enemigos en juego
 
 El tablero y el visor comparten estos [cuatro diseños del patio](../apps/web/src/animation/enemy-designs.ts). La vista **En juego** permite revisar el reposo, el desplazamiento y el ataque de cada enemigo. Elegí distintas casillas para comprobar la dirección del efecto.
@@ -154,7 +176,7 @@ En la primera revisión se inspeccionaron las dimensiones y los fotogramas de lo
 
 El 16/10 se inspeccionaron también las tres imágenes del maestro. Tras centralizar assets, los hashes Git de los 20 originales coinciden con los del índice anterior: la reorganización no modificó sus bytes.
 
-La demo deriva retratos PNG estáticos del primer fotograma de la fuente de receta y `idle-portrait.webp` animados de los GIF pasivos disponibles para las cuatro clases. Esa selección es visual y no aprueba habilidades. `scripts/prepare-assets.mjs` genera los derivados, el escenario WebP y `assets/manifest.json`. Los originales no se descargan en los controles móviles.
+La demo deriva retratos PNG estáticos del primer fotograma de la fuente de receta y `idle-portrait.webp` animados de los GIF pasivos de las cuatro clases iniciales. Esa selección es visual y no aprueba habilidades. `scripts/prepare-assets.mjs` genera los derivados, el escenario WebP y `assets/manifest.json`. Los originales no se descargan en los controles móviles.
 
 Se comprobó la presentación estática y el desplazamiento entre casillas en Phaser. La segunda iteración añade secuencias completas para acciones de demo; no acredita el balance ni las orientaciones definitivas. La evidencia está en [estado del MVP](estado-mvp.md).
 
@@ -164,7 +186,7 @@ Se comprobó la presentación estática y el desplazamiento entre casillas en Ph
 
 Paladín: reposo, caminata genérica horizontal, W hacia −Y y S hacia +Y, básico, protección como especial visual y ulti. Guerrero: reposo, tres ataques, W y S; para X usa 32 cuadros de perfil derivados de `caminataX.mp4`, reflejados al caminar hacia la izquierda. Mago y arquera: reposo animado desde `animacion_pasiva.gif`, caminata horizontal, W hacia −Y y S hacia +Y, y tres ataques visuales. Todas las caminatas disponibles reproducen todos sus fotogramas en 2 s. El goblin usa reposo, caminata lateral y ataque en cuatro direcciones. Los sprites se reflejan horizontalmente para mirar a izquierda/derecha. El mago usa temporalmente fuego para el básico, hielo para el especial y electricidad para la ulti. El tornado de hielo sigue pendiente. La aprobación de valores de demo no confirma estos mapeos como diseño final.
 
-El generador produce `idle-portrait.webp` animado y recortado para las cuatro clases a partir de sus GIF de reposo. Sus retratos de selección siguen siendo PNG estáticos.
+El generador produce `idle-portrait.webp` animado y recortado para las seis clases a partir del reposo de cada personaje. Sus retratos de selección siguen siendo PNG estáticos.
 
 El cuerpo visual mide 105 px (1,5 casillas de 70 px); el paladín 112 px (1,6 casillas). El punto de apoyo y las colisiones siguen usando una sola casilla. Los efectos de ataque pueden extenderse fuera del cuerpo.
 

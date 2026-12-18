@@ -5,6 +5,7 @@ import {
   createGame,
   resolve,
   ultimatePreview,
+  passiveState,
   type Ability,
   type ClassId,
   type Game,
@@ -84,6 +85,146 @@ function preview(game: Game) {
   );
 }
 const attacks = (game: Game) => game.events.filter((e) => e.kind === "ATTACK");
+
+describe("druida y bardo", () => {
+  it("la espina cura 4 al más herido y no excede su vida", () => {
+    const game = setup("druid", foe("target", 5));
+    expect(passiveState(game, game.players[0])).toEqual({
+      kind: "druid",
+      targetId: null,
+    });
+    game.players[0].hp -= 9;
+    game.players[1].hp -= 10;
+    expect(passiveState(game, game.players[0])).toEqual({
+      kind: "druid",
+      targetId: "ally",
+    });
+    const healed = finish(aim(game, "basic"));
+    expect(healed.players[1].hp).toBe(game.players[1].hp + 4);
+    expect(healed.players[0].hp).toBe(game.players[0].hp);
+    game.players[0].hp = game.players[0].stats.maxHp - 2;
+    game.players[1].hp = game.players[1].stats.maxHp - 2;
+    const tie = finish(aim(game, "basic"));
+    expect(tie.players[0].hp).toBe(game.players[0].stats.maxHp);
+    expect(tie.events.filter((e) => e.kind === "HEAL")).toMatchObject([
+      { actorId: "hero", targetId: "hero", amount: 2 },
+    ]);
+  });
+  it("las raíces impiden moverse una activación sin impedir el ataque", () => {
+    const game = setup("druid", foe("target", 5));
+    const rooted = finish(aim(game, "special"));
+    expect(rooted.enemies[0].effects).toEqual([
+      { kind: "root", sourceId: "hero", remaining: 1 },
+    ]);
+    const first = round(rooted);
+    expect(first.enemies[0].x).toBe(5);
+    expect(first.enemies[0].effects).toBeUndefined();
+    expect(round(first).enemies[0].x).toBe(4);
+    const close = setup("druid", foe("target", 4));
+    expect(
+      round(finish(aim(close, "special"))).events.some(
+        (e) => e.kind === "MISS",
+      ),
+    ).toBe(true);
+  });
+  it("Florecer eterno daña a un solo blanco y cura a los vivos incluso al matarlo", () => {
+    const game = setup("druid", foe("target", 5, 5, 1), foe("other", 6));
+    game.players[0].hp = 1;
+    game.players[1].hp -= 6;
+    const rolled = aim(game);
+    expect(rolled.pendingAttack?.targetIds).toEqual(["target"]);
+    const healed = finish(rolled);
+    expect(healed.enemies.map((e) => e.hp)).toEqual([0, 200]);
+    expect(healed.players.map((p) => p.hp)).toEqual([
+      13,
+      game.players[1].stats.maxHp,
+    ]);
+    game.players[1].hp = 0;
+    game.players[0].progress = {
+      xp: prototype.progression.levelThresholds[3],
+      talents: ["corteza", "resina", "primavera"],
+    };
+    expect(finish(aim(game)).players.map((p) => p.hp)).toEqual([18, 0]);
+  });
+  it("la nota y el himno inspiran al aliado y respetan el máximo", () => {
+    const game = setup("bard", foe("target", 5));
+    game.players[1].resource = 180;
+    expect(passiveState(game, game.players[0])).toEqual({
+      kind: "bard",
+      targetId: "ally",
+    });
+    expect(finish(aim(game, "basic")).players[1].resource).toBe(205);
+    const inspired = finish(aim(game, "special"));
+    expect(inspired.players.map((p) => p.resource)).toEqual([200, 255]);
+    expect(inspired.events.filter((e) => e.kind === "RESOURCE")).toMatchObject([
+      { actorId: "hero", targetId: "ally", amount: 75 },
+    ]);
+    game.players[0].progress = {
+      xp: prototype.progression.levelThresholds[3],
+      talents: ["gira", "compas", "bis"],
+    };
+    expect(finish(aim(game, "special")).players[1].resource).toBe(280);
+    game.players[1].resource = 295;
+    const capped = finish(aim(game, "special"));
+    expect(capped.players[1].resource).toBe(300);
+    expect(passiveState(capped, capped.players[0])).toEqual({
+      kind: "bard",
+      targetId: null,
+    });
+  });
+  it("el acorde conserva la duración y el origen de Superconducción", () => {
+    const game = setup("bard", foe("target", 5));
+    game.enemies[0].effects = [
+      { kind: "stun", remaining: 2, sourceId: "ally" },
+    ];
+    const thunder = finish(aim(game));
+    expect(thunder.enemies[0].hp).toBeLessThan(game.enemies[0].hp);
+    expect(thunder.enemies[0].effects).toEqual([
+      { kind: "stun", remaining: 2, sourceId: "ally" },
+    ]);
+  });
+  it("el acorde comparte los dados y aturde solo el área despejada", () => {
+    const game = setup(
+      "bard",
+      foe("target", 5),
+      foe("adjacent", 6, 4),
+      foe("far", 7),
+      foe("dead", 6, 5, 0),
+    );
+    expect(preview(game).targetIds).toEqual(["target", "adjacent"]);
+    const pending = aim(game);
+    const thunder = finish(pending);
+    expect(attacks(thunder).map((e) => e.targetId)).toEqual([
+      "target",
+      "adjacent",
+    ]);
+    expect(thunder.enemies.map((e) => e.effects?.[0]?.kind)).toEqual([
+      "stun",
+      "stun",
+      undefined,
+      undefined,
+    ]);
+    pending.pendingAttack!.targetIds!.push("far");
+    expect(() => finish(pending)).toThrow();
+    game.map.walls.push({ x: 6, y: 4 });
+    expect(preview(game).targetIds).toEqual(["target"]);
+  });
+  it.each(["druid", "bard"] as const)(
+    "sin daño no se activa el apoyo de %s",
+    (hero) => {
+      const game = setup(hero, foe("target", 5));
+      game.enemies[0].resistance = 999;
+      game.players[1].hp = 1;
+      game.players[1].resource = 1;
+      for (const ability of ["basic", "special", "ultimate"] as const) {
+        const noDamage = finish(aim(game, ability));
+        expect(noDamage.players[1]).toEqual(game.players[1]);
+        expect(noDamage.enemies[0].effects).toBeUndefined();
+        expect(aim(game, ability, miss).players[1]).toEqual(game.players[1]);
+      }
+    },
+  );
+});
 
 describe("ultis dirigidas", () => {
   it.each([

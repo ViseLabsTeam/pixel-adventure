@@ -99,6 +99,26 @@ export function ultimateTargets(
     !clearPath(game, player, enemy)
   )
     return invalid;
+  if (player.classId === "bard" || player.classId === "druid") {
+    const targets = [enemy];
+    if (player.classId === "bard")
+      targets.push(
+        ...game.enemies.filter(
+          (other) =>
+            other.hp > 0 &&
+            Math.max(
+              Math.abs(other.x - enemy.x),
+              Math.abs(other.y - enemy.y),
+            ) === 1 &&
+            clearPath(game, enemy, other),
+        ),
+      );
+    return {
+      valid: true,
+      targetIds: targets.map((target) => target.id),
+      cells: targets.map(({ x, y }) => ({ x, y })),
+    };
+  }
   if (player.classId === "mage")
     return { valid: true, ...chain(game, enemy, savedOrder) };
   if (
@@ -127,7 +147,11 @@ export function validPendingAttack(game: Game) {
   const first = game.enemies.find((enemy) => enemy.id === targetId);
   if (!hero || actorId !== game.activePlayerId || !first?.hp) return false;
   // Las partidas anteriores solo guardaban targetId en los ataques dirigidos.
-  if (!targetIds && !path) return true;
+  if (!targetIds && !path)
+    return (
+      ability !== "ultimate" ||
+      (hero.classId !== "druid" && hero.classId !== "bard")
+    );
   if (ability !== "ultimate" || !targetIds || targetIds[0] !== targetId)
     return false;
   if (hero.classId === "paladin") {

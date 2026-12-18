@@ -3,7 +3,11 @@ import { ArrowRight, Trash2 } from "lucide-react";
 import type { Session } from "@umbral/protocol";
 import type { CampaignConnection } from "../connection/use-campaign";
 import type { Preferences } from "../ui/shared";
+import { mimicFor, mimicTiming } from "./mimic";
+import { travelerName } from "../ui/party";
 import { RoadStop } from "./road-stop";
+import { treasureCoins } from "@umbral/content";
+import { SmithFeedback } from "./smith-feedback";
 import { GearDetails } from "./gear-info";
 import { TalentMenu } from "./talent-menu";
 import {
@@ -32,13 +36,22 @@ export function TreasureRoom({
   const { command, connected, pending, animating } = connection;
   const game = connection.game!;
   const d = game.dungeon!;
-  const player = game.players.find((p) => p.id === session.playerId);
+  const player =
+    session.role === "PLAYER"
+      ? game.players.find((p) => p.id === session.playerId)
+      : undefined;
   const [choice, setChoice] = useState<(typeof potions)[number][0]>("potion");
   const [discard, setDiscard] = useState("");
+  const [smithBusy, setSmithBusy] = useState(false);
   const ready = !!player && d.ready.includes(player.id);
   const claimed = !!player && d.claimed.includes(player.id);
-  const phase = useChestReveal(claimed, preferences.reducedMotion);
-  const revealing = phase === "opening" || phase === "lifting";
+  // El control reserva el tiempo de la escena compartida, sin dibujarla
+  // ni adelantar el resultado aunque su accesibilidad sea distinta.
+  const phase = useChestReveal(claimed, false);
+  const mimic = player && mimicFor(game, player);
+  const encounter = useChestReveal(!!mimic, false, mimicTiming);
+  const watching = !!mimic && encounter !== "shown";
+  const revealing = watching || phase === "opening" || phase === "lifting";
   const disabled = !connected || !!pending || animating || ready || revealing;
   const gear = player && treasureFor(game, player);
   const full =
@@ -60,6 +73,8 @@ export function TreasureRoom({
       choose={(choice) => command({ type: "ROAD_DEAL", choice }, game.revision)}
     />
   );
+  if (session.role === "PLAYER" && !player)
+    return <p role="status">Recuperando tu control…</p>;
   return (
     <main
       className="treasure-room"
@@ -67,16 +82,41 @@ export function TreasureRoom({
       data-moon={game.stage === 2}
       data-forge={game.stage === 3}
     >
-      <TreasureScene
-        game={game}
-        preferences={preferences}
-        solo={player ? { player, phase } : undefined}
-      />
+      {game.roadStop?.kind === "smith" && (
+        <SmithFeedback
+          game={game}
+          preferences={preferences}
+          connected={connected}
+          isControl={!!player}
+          onBusyChange={player ? setSmithBusy : undefined}
+        />
+      )}
+      {player ? (
+        <header className="vault-controls-heading">
+          <p>
+            Nivel {game.stage} · Fase {d.room} de 3 ·{" "}
+            {travelerName(player, game.players.length)}
+          </p>
+          <h1>{d.room === 3 ? "Tesoro del jefe" : "Sala del tesoro"}</h1>
+          {!revealing && (
+            <div className="vault-purse">
+              <i aria-hidden="true" />
+              {player.coins ?? 0} {player.coins === 1 ? "moneda" : "monedas"}
+              <span>
+                {claimed ? "Recibiste" : "Al abrir"} +{treasureCoins}
+              </span>
+            </div>
+          )}
+        </header>
+      ) : (
+        <TreasureScene game={game} preferences={preferences} />
+      )}
       {player && !ready && (
         <div className="vault-control">
           {revealing && (
             <p className="vault-revealing" role="status">
-              {phase === "opening" ? "Abriendo tu cofre…" : "¡Tesoro obtenido!"}
+              {watching ? "¡El mimético despertó!" : "Abriendo tu cofre…"}
+              <small>Mirá la pantalla principal</small>
             </p>
           )}
           {!claimed && (
@@ -138,7 +178,8 @@ export function TreasureRoom({
               <small>El cofre equipa una pieza al azar de tu clase.</small>
             </section>
           )}
-          {phase === "shown" && gear && (
+          {!revealing && claimed && stop}
+          {!revealing && phase === "shown" && gear && (
             <section className="treasure-offer">
               <h2>{gear.name}</h2>
               <p>
@@ -146,16 +187,18 @@ export function TreasureRoom({
                   ? "Pieza equipada"
                   : "En tu bolsa"}
               </p>
-              <GearDetails
-                item={gear}
-                equipment={player.equipment}
-                items={game.items}
-              />
+              <details>
+                <summary>Ver atributos</summary>
+                <GearDetails
+                  item={gear}
+                  equipment={player.equipment}
+                  items={game.items}
+                />
+              </details>
             </section>
           )}
           {!revealing && (
             <>
-              {claimed && stop}
               <section className="treasure-hero">
                 <div>
                   <strong>Árbol de talentos</strong>
@@ -245,10 +288,11 @@ export function TreasureRoom({
               {claimed && (
                 <button
                   className="button gold treasure-ready"
-                  disabled={disabled}
+                  disabled={disabled || smithBusy}
                   onClick={() => command({ type: "READY_ROOM" }, game.revision)}
                 >
-                  Estoy listo <ArrowRight size={18} />
+                  {smithBusy ? "El herrero está trabajando…" : "Estoy listo"}
+                  {!smithBusy && <ArrowRight size={18} />}
                 </button>
               )}
             </>
@@ -258,7 +302,7 @@ export function TreasureRoom({
       {ready && (
         <p className="vault-waiting">Estás listo · Esperando al grupo</p>
       )}
-      <TreasureProgress game={game} />
+      {(!player || ready) && <TreasureProgress game={game} />}
       {!player && stop}
     </main>
   );

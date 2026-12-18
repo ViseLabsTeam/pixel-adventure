@@ -1,6 +1,6 @@
 # Umbral — RPG cooperativo web
 
-Demo para **2 a 4 jugadores**, en modo local u online. Una pantalla compartida muestra el tablero; cada celular muestra su ficha y envía acciones. En online, el anfitrión comparte la pantalla del tablero por videollamada. Revisado el **27 de octubre de 2026**.
+Demo para **2 a 6 jugadores**, en modo local u online. Una pantalla compartida muestra el tablero; cada celular muestra su ficha y envía acciones. En online, el anfitrión comparte la pantalla del tablero por videollamada. Revisado el **18 de diciembre de 2026**.
 
 ## Probar con Docker
 
@@ -19,6 +19,8 @@ Los valores predeterminados son para desarrollo local. `.env.example` documenta 
 
 ### Vista previa de animaciones
 
+Probá [Florecer eterno de Elyra](http://127.0.0.1:8088/animaciones?personaje=druid&animacion=ultimate) y [Acorde de trueno del bardo](http://127.0.0.1:8088/animaciones?personaje=bard&animacion=ultimate) en el visor.
+
 Para ver las ultis contra **Varios enemigos**, abrí la [fisura del guerrero](http://127.0.0.1:8088/animaciones?personaje=warrior&animacion=ultimate&alcance=1), el [rayo del mago](http://127.0.0.1:8088/animaciones?personaje=mage&animacion=ultimate&alcance=1) o la [flecha de la arquera](http://127.0.0.1:8088/animaciones?personaje=archer&animacion=ultimate&alcance=1). Son ejemplos con posiciones fijas. En partida, elegí la ulti y tocá el número de enemigos en **Tu acción** para ver los objetivos y la probabilidad de acierto antes de tirar.
 
 Con la demo levantada, abrí [Animaciones](http://127.0.0.1:8088/animaciones) en otra pestaña. Elegí el goblin arquero para comparar **Original** y **En juego**. La partida usa nueve animaciones refinadas de reposo, caminata y disparo, con reflejo lateral para mirar a la izquierda. Se conservan las estadísticas y los tiempos.
@@ -33,7 +35,8 @@ El Centinela del umbral, la Serpiente del cofre, el Eco errante y el Rey de los 
 2. Conservá el **código privado de recuperación** del lobby; es distinto del código público de invitación.
 3. En cada celular, abrí la IP local de esa computadora con el puerto 8088, por ejemplo `http://192.168.1.10:8088`. Ambos dispositivos deben estar en la misma red y el firewall debe permitir ese puerto.
 4. Elegí **Unirse a una partida**, ingresá el código público, nombre y personaje. El lobby muestra la **Dirección para celulares** y permite editarla; el QR requiere una dirección distinta de localhost. Para configurarla al construir Docker, agregá `SHARE_ORIGIN=http://IP-DE-LA-COMPUTADORA:8088` a `.env` y ejecutá `docker compose up -d --build web`. Si cambia la IP de la computadora, actualizá esa dirección.
-5. Con 2–4 viajeros conectados, el coordinador inicia. En el celular, **Personaje** reúne ficha, dados, movimiento y ataques; Movimiento y Tu acción aparecen uno al lado del otro, con cuatro pociones en una fila debajo. La lista de ataque muestra enemigos vivos a seis casillas o menos del personaje. **Inventario** muestra bolsa y equipo en otra vista. Ambas caben en una pantalla móvil sin desplazar la página. **El tablero solo aparece en la pantalla compartida**.
+5. El coordinador inicia con 2–6 viajeros, todos conectados. En **Personaje** tenés el movimiento, los dados, las pociones y tres botones de ataque con íconos de tu clase. Cada turno empieza con **Básico** seleccionado. Podés elegir **Especial** o **Ulti** antes de fijar el objetivo. La lista muestra enemigos vivos a seis casillas o menos.
+6. En **Inventario** revisá tus monedas, tu bolsa y las piezas equipadas. En **Ficha** consultá los atributos, estados, pasiva, habilidades y talentos de tu héroe. El tablero solo aparece en la pantalla compartida.
 
 ### Partida online: mesa por videollamada
 
@@ -54,15 +57,19 @@ El Centinela del umbral, la Serpiente del cofre, el Eco errante y el Rey de los 
 
 2. En la computadora del anfitrión, elegí **Crear partida online**. En el lobby, ingresá la dirección `https://…trycloudflare.com` que mostró `cloudflared` si la invitación todavía no la usa. También podés poner `ONLINE_ORIGIN=https://…trycloudflare.com` en `.env` y reconstruir la web para sugerirla desde el inicio. La dirección online debe ser un origen HTTPS público, sin usuario, contraseña, ruta ni parámetros.
 3. Compartí **solo el enlace de invitación para controles** o su código público con los jugadores. Cada uno lo abre en su dispositivo, elige nombre y personaje; el anfitrión comparte la ventana de la mesa por videollamada. El código privado de recuperación se conserva fuera de la invitación y de la videollamada.
-4. Con al menos dos controles conectados, el anfitrión inicia desde la mesa. Los turnos, el guardado y la recuperación funcionan mediante el mismo servidor que en una partida local. Al detener `cloudflared`, el enlace deja de funcionar; la partida persiste en PostgreSQL y puede recuperarse con su código privado cuando vuelva a haber un enlace disponible. Al iniciar otro túnel, actualizá la dirección de invitación del lobby porque cambia el hostname.
+4. Con 2–6 viajeros y todos los controles conectados, el anfitrión inicia desde la mesa. Los turnos, el guardado y la recuperación funcionan mediante el mismo servidor que en una partida local. Al detener `cloudflared`, el enlace deja de funcionar; la partida persiste en PostgreSQL y puede recuperarse con su código privado cuando vuelva a haber un enlace disponible. Al iniciar otro túnel, actualizá la dirección de invitación del lobby porque cambia el hostname.
 
 El túnel es una vía temporal de prueba, no un alojamiento permanente. Una dirección con formato válido no demuestra que otro dispositivo pueda conectarse: comprobá el enlace desde otra red antes de invitar al grupo. La [guía de Cloudflare](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) indica que cualquier persona con la URL puede abrir el servicio mientras el túnel esté activo.
 
-Hay paladín, guerrero, mago y arquera. Cada clase se elige una sola vez por mesa: se reserva durante 30 segundos al seleccionarla, se renueva mientras el formulario esté abierto y queda ocupada al unirse. Una reserva abandonada vence. **Las estadísticas de la arquera son de prueba**: alcance 3, poca vida y daño físico alto. La bolsa tiene **4 espacios de equipo**, más **4 casillas de pociones** en una fila y las ranuras **casco, pechera, arma y botas**. Las pociones no ocupan la bolsa.
+**Cómo elegir personaje.** Cada jugador elige una clase libre entre paladín, guerrero, mago, arquera, druida y bardo. Podés elegir cualquiera desde el primer puesto. La selección reserva esa clase durante 30 segundos y se renueva con el formulario abierto. Los guardados que ya tenían clases repetidas conservan a todos sus personajes.
+
+**Elyra, la druida**, cura con sus espinas e impide que un enemigo avance. **El bardo** recarga el recurso de sus aliados y aturde grupos con el laúd. Para probar sus [habilidades de apoyo](docs/demo.md#druida-y-bardo), elegí un enemigo y revisá **Pasiva** desde tu ficha.
+
+Las estadísticas y los talentos de la demo son provisionales. La bolsa tiene **4 espacios de equipo**, más **4 casillas de pociones** en una fila y las ranuras **casco, pechera, arma y botas**. Las pociones no ocupan la bolsa.
 
 ### Guardado y recuperación
 
-Cada operación confirmada guarda snapshot, eventos y recibo juntos. Una recarga reutiliza la sesión del dispositivo; un reintento conserva el comando y recupera su resultado original. Cada jugador tiene 20 segundos útiles por turno: las animaciones pausan la cuenta, pero la desconexión del control no. Al vencer, pasa al siguiente turno. La cuenta atrás aparece solo en la mesa.
+Cada operación confirmada guarda snapshot, eventos y recibo juntos. Una recarga reutiliza la sesión del dispositivo; un reintento conserva el comando y recupera su resultado original. Cada turno nuevo dura **45 segundos útiles**. Las animaciones pausan la cuenta. Desconectarte o volver a entrar no te da tiempo adicional. El turno en curso conserva el plazo guardado, incluso en campañas anteriores. Al vencer, pasa al siguiente turno. La cuenta atrás aparece solo en la mesa.
 
 - **Mesa perdida:** Inicio → Continuar una aventura guardada → código privado. Conserva personajes, orden, vida, turno y objetos.
 - **Celular perdido:** el coordinador abre «Recuperar un control perdido», elige el personaje y entrega el código privado de un uso. En el celular nuevo: Continuar → Recuperar mi personaje. Vence en 10 minutos y reemplaza el control anterior al canjearlo.
@@ -70,9 +77,9 @@ Cada operación confirmada guarda snapshot, eventos y recibo juntos. Una recarga
 
 ## Alcance de esta demo
 
-Las partidas locales y online creadas desde la web empiezan en una [expedición por fases](docs/demo.md#expedición-por-fases). Cada nivel tiene dos combates y un jefe. Cuando cae el último enemigo de la fase, **¡Victoria!** marca el avance en el camino al jefe y da paso a la **Sala del tesoro**.
+Las partidas locales y online creadas desde la web empiezan en una [expedición por fases](docs/demo.md#expedición-por-fases). Cada nivel tiene dos combates y un jefe. Cuando cae el último enemigo de la fase, la pantalla compartida muestra **¡Victoria!**, marca el avance en el camino al jefe y abre la **Sala del tesoro**.
 
-Buscá a tu héroe frente a su cofre y abrilo desde el celular. La pieza sorteada se eleva sobre el personaje y se equipa automáticamente. Cada jefe entrega un arma legendaria de tu clase. Antes de tocar **Estoy listo** podés elegir talentos y participar del [encuentro entre fases](docs/demo.md#encuentros-entre-fases). El grupo avanza cuando todos confirman. Tras el Rey de los Goblins empieza el Santuario. El tesoro de Selene conduce a las Forjas del Abismo. Después de abrir el tesoro de Varkhul y confirmar, verán el [balance de la expedición](docs/demo.md#balance-de-la-expedición).
+En tu celular elegí la poción y tocá **Abrir mi cofre**. Mirá la pantalla principal para ver a tu héroe levantar la pieza que se equipa automáticamente. Cada cofre suma dos monedas a tu saldo. Si aparece el **Herrero**, elegí grabar una runa en el arma o la pechera por una moneda. Los tres golpes del yunque lanzan chispas en la mesa y en los controles. Si aparece el **Cofre mimético**, cada jugador puede tocar **Arriesgarme** y ver en la mesa si gana un arma legendaria o recibe una mordida. Cada jefe entrega un arma legendaria de tu clase. Antes de tocar **Estoy listo** podés elegir talentos y participar del [encuentro entre fases](docs/demo.md#encuentros-entre-fases). El grupo avanza cuando todos confirman. Tras derrotar al [Rey de los Goblins y su escolta](docs/combate-dungeon.md#la-guardia-del-rey) y recoger el botín empieza el Santuario. El tesoro de Selene conduce a las Forjas del Abismo. Después de abrir el tesoro de Varkhul y confirmar, verán el [balance de la expedición](docs/demo.md#balance-de-la-expedición).
 
 Entre combates se recupera toda la vida, incluidos los caídos. El pacto del altar y la mordida del cofre mimético reducen la vida inicial al 75 % durante la siguiente entrada. El equipo inicial ya está puesto. Si tu mochila está llena y vas a reemplazar una pieza, liberá un espacio antes de abrir el cofre. Durante el combate se tira D6 para mover. En el tesoro no hay turnos ni cuenta atrás.
 
@@ -104,7 +111,7 @@ Tocá una pieza de la bolsa para equipar o descartar, o una poción de Personaje
 
 Al equipar aparecen partículas y un brillo claro que se desvanece en un segundo. Consumir una poción produce el mismo efecto en verde. Equipar, desequipar y curarse tienen sonidos distintos en la mesa. Beber de la fuente comparte el sonido de curación, sin brillo verde. Desequipar tampoco produce brillo.
 
-En **Configuración**, los sonidos de la mesa están activados por defecto y tienen un interruptor distinto del de los clics de los controles. El volumen es común y se guarda en cada dispositivo. Los efectos y la música se oyen solo en la mesa compartida, cuando llega la acción confirmada. Si el navegador bloquea audio hasta una interacción del anfitrión, la mesa ofrece **Activar sonido**. Reducir movimiento no silencia los sonidos.
+En **Configuración**, los sonidos de la mesa están activados por defecto. Activá **Sonidos de los controles** si también querés escuchar los golpes del herrero en tu celular. Cada dispositivo guarda su volumen. Si el navegador bloquea el audio, el anfitrión puede usar **Activar sonido** en la mesa. **Reducir movimiento** mantiene el audio.
 
 En mapas abiertos con percepción, los enemigos vigilan un cono frontal. La mesa marca la detección con «!» y la búsqueda con «?». Cuando nadie está alertado ni buscando, todo el grupo entra en [exploración con sigilo](docs/demo.md#percepción-alarmas-y-sigilo). Cada turno conserva una acción y concede seis pasos sin D6. Las campañas anteriores conservan la exploración por proximidad a siete casillas Manhattan.
 
@@ -176,7 +183,7 @@ Puede cambiarse la conexión mediante `TEST_DATABASE_URL`. Las pruebas eliminan 
 - `packages/core`: reglas independientes y aleatoriedad inyectada.
 - `packages/protocol`: contratos y validación de comandos.
 - `packages/content`: catálogo público y preset exclusivo del servidor.
-- `assets/{paladin,guerrero,mago,arquera,enemigos,mapas,maestro,dados,fuentes,audio}`: recursos por categoría; derivados dentro de `generated` cuando corresponde.
+- `assets/{paladin,guerrero,mago,arquera,druida,bardo,enemigos,mapas,maestro,dados,fuentes,audio}`: recursos por categoría; derivados dentro de `generated` cuando corresponde.
 - `infra`, `scripts`, `tests/e2e`: contenedores, herramientas y pruebas.
 
 | Documento                                                                                                               | Contenido                                                 |

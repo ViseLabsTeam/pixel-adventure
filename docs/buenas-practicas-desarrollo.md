@@ -96,7 +96,7 @@ El scaffold debe revisar `.gitignore` para excluir secretos y salidas generadas 
 | SQL o guardado | PostgreSQL real de prueba, commit/rollback, restricciones y recuperación. |
 | Idempotencia o concurrencia | Reenvío, identificador reutilizado con otro contenido, comandos simultáneos y revisión antigua. |
 | Reconexión | Mismo personaje/slot, controles offline, recarga y recuperación tras reiniciar backend. |
-| Interfaz multijugador | Contextos separados para tablero y dos/cuatro controles; estado coherente. |
+| Interfaz multijugador | Probar el tablero con dos, cuatro, cinco y seis controles en contextos separados. Verificar clases únicas en partidas nuevas y la identidad individual de héroes de la misma clase al recuperar guardados anteriores. |
 | Asset o CSS | Inspección visual del caso afectado y comprobación de carga, escala y legibilidad. |
 | Documentación | Enlaces, anclas, rutas, estado declarado y coherencia con las fuentes. |
 
@@ -135,7 +135,7 @@ Para cambios pequeños, ejecutar las comprobaciones afectadas; la integración d
 
 El juego opera por turnos. Evitar resolver simulación o escribir SQL en cada frame visual. Las animaciones interpolan resultados confirmados sin modificar posiciones lógicas por su cuenta.
 
-Establecer una medición inicial con un tablero y cuatro controles, anotando dispositivo, navegador, conexión, tamaño del mapa y duración de sesión. Después de una optimización, repetir el mismo escenario y comprobar que conserva los resultados funcionales.
+Establecer una medición inicial con un tablero y seis controles, anotando dispositivo, navegador, conexión, tamaño del mapa y duración de sesión. Después de una optimización, repetir el mismo escenario y comprobar que conserva los resultados funcionales.
 
 | Medida | Para qué sirve |
 | --- | --- |

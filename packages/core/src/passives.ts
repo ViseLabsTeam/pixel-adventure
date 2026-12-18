@@ -1,6 +1,8 @@
 import type { Ability, Enemy, Game, Player } from "./index";
 import { applyEffect, findEffect } from "./status-effects";
 import { spentSteps } from "./movement";
+import { passiveTarget } from "./support";
+import { onBoard } from "./sanctuary";
 
 function adjacent(a: Player, b: Player) {
   return (
@@ -59,7 +61,7 @@ export function reactionFor(enemy: Enemy, ability: Ability) {
 
 type Reaction = NonNullable<ReturnType<typeof reactionFor>>;
 
-export function passiveState(game: Game, player: Player) {
+export function passiveState(game: Game, player: Player, resourceCap = 300) {
   const kind = player.classId;
   switch (kind) {
     case "paladin":
@@ -74,6 +76,14 @@ export function passiveState(game: Game, player: Player) {
       return { kind, damagePercent: rage(player) };
     case "archer":
       return { kind, focused: focused(game, player) };
+    case "druid":
+    case "bard":
+      return {
+        kind,
+        targetId: onBoard(player)
+          ? (passiveTarget(game, player, resourceCap)?.id ?? null)
+          : null,
+      };
     case "mage": {
       const reactions: {
         targetId: string;

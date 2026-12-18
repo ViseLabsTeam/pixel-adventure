@@ -1,6 +1,6 @@
 # RPG cooperativo web — Especificación técnica v0.1
 
-Fecha: 14 de octubre de 2026.
+Fecha: 14 de octubre de 2026. Actualización de mesas y turnos del 18 de diciembre de 2026.
 
 Estado (16/10/2026): diseño técnico completo. La primera demo está implementada; [contratos y límites reales](docs/demo.md), [lockfile](pnpm-lock.yaml) y [evidencia](docs/estado-mvp.md) identifican el subconjunto comprobado. Los estados, comandos y funciones de etapas futuras de este documento siguen siendo objetivos, no capacidades de la demo.
 
@@ -8,7 +8,7 @@ Documento de reglas asociado: [RPG cooperativo — Reglas y guardado](rpg-cooper
 
 ## 1. Objetivo y requisitos
 
-Desarrollar un juego web cooperativo de pixel art para dos a cuatro jugadores. Se juega principalmente en una reunión presencial con Internet: una notebook conectada al televisor muestra el tablero y cada participante usa su celular como control y ficha. El juego dirige automáticamente la aventura y controla a los enemigos.
+Desarrollar un juego web cooperativo de pixel art para dos a seis jugadores. Se juega principalmente en una reunión presencial con Internet: una notebook conectada al televisor muestra el tablero y cada participante usa su celular como control y ficha. El juego dirige automáticamente la aventura y controla a los enemigos.
 
 Requisitos que condicionan la arquitectura:
 
@@ -69,7 +69,13 @@ Identidades distintas:
 - `playerId`: identifica a un participante y su personaje durante toda la partida.
 - `sessionId`: identifica una conexión o sesión del transporte. No sustituye a `playerId`.
 
-Una sala lógica admite cuatro posiciones de jugadores y una pantalla compartida. El límite de conexiones debe contemplar esa pantalla y el proceso de reconexión; la pantalla no ocupa una posición de jugador. El mismo backend sirve las operaciones HTTP de sesión y las salas.
+Una sala admite seis jugadores y una pantalla compartida, tanto en local como online. El límite de conexiones contempla esa pantalla y la reconexión. La pantalla no ocupa una posición de jugador. El mismo backend sirve las operaciones HTTP de sesión y las salas.
+
+La [migración de plazas](apps/server/migrations/0007-six-players.sql) amplía `campaign_players.slot` al intervalo de 0 a 5 y conserva las posiciones existentes. La consulta de disponibilidad incluye `playerCount` y distingue las clases sin cupo de las reservadas por otros controles. El servidor serializa las reservas e incorporaciones por campaña y aplica la [selección de clase](rpg-cooperativo-reglas-v01.md#selección-de-clase-en-la-demo). La identidad de cada jugador es independiente de la clase.
+
+La [migración 0008](apps/server/migrations/0008-druid-bard-reservations.sql) permite reservar `druid` y `bard` en `class_reservations`. El servidor y el motor rechazan la incorporación de una clase ya ocupada. La [validación del grupo guardado](packages/core/src/party.ts) admite las repeticiones históricas de las cuatro clases originales y exige identificadores únicos y plazas ordenadas.
+
+Ambas clases usan `ATTACK` con un enemigo como objetivo. El [motor de apoyo](packages/core/src/support.ts) elige a los beneficiarios tras resolver el daño y registra `HEAL` o `RESOURCE` por cada recuperación efectiva. La vista `passive.targetId` anticipa el destinatario del básico o vale `null` cuando nadie puede recibir el beneficio. La selección de aliados se calcula en el servidor.
 
 ## 4. Responsabilidades y límites
 
@@ -126,7 +132,7 @@ Separar el estado persistente, las vistas de red y la presentación local.
 | Grupo de datos | Campos necesarios |
 | --- | --- |
 | Partida | Identificador, estado, versiones de reglas/contenido/guardado, revisión y progreso. |
-| Turno | Ronda, fase, actor activo, orden del lobby, movimiento sorteado/restante, acción consumida y presupuesto de 20 segundos útiles con su pausa de animación. |
+| Turno | Ronda, fase, actor activo, orden del lobby, movimiento sorteado/restante, acción consumida y presupuesto de 45 segundos útiles con su pausa de animación. |
 | Jugadores | Identidad estable, posición del lobby y asociación con personaje. |
 | Personajes | Clase, salud, nivel, experiencia, estadísticas, efectos, recursos, inventario, equipo y posición. |
 | Disponibilidad | Vivo/muerto; dentro de stage/esperando salida. La conexión online/offline es un dato separado. |
@@ -152,7 +158,7 @@ Fases de combate mínimas:
 
 `WAITING_EXIT` es un estado del personaje, no una pausa global. Quien cruzó deja de participar en los turnos de la stage mientras los demás continúan.
 
-El servidor gobierna el límite de 20 segundos útiles de cada turno de jugador. La cuenta se pausa durante las animaciones y no se pausa por desconexión del control. Al vencer, se serializa el avance con las demás operaciones de la campaña y se persiste antes de difundir el nuevo actor; desde el último jugador se resuelve la fase enemiga. Un ataque con D20 acertado y D6 pendiente se completa con una única tirada automática antes del avance. La cuenta visible pertenece exclusivamente al tablero compartido; los controles móviles reciben solo la disponibilidad normal de sus acciones.
+El servidor gobierna el límite de 45 segundos útiles de cada turno de jugador. La cuenta se pausa durante las animaciones y no se pausa por desconexión del control. Al vencer, se serializa el avance con las demás operaciones de la campaña y se persiste antes de difundir el nuevo actor; desde el último jugador se resuelve la fase enemiga. Un ataque con D20 acertado y D6 pendiente se completa con una única tirada automática antes del avance. La cuenta visible pertenece exclusivamente al tablero compartido; los controles móviles reciben solo la disponibilidad normal de sus acciones.
 
 Al comprobar la salida: primero se verifica si quedan personajes vivos. Si no queda ninguno, se aplica derrota; no se permite que una condición vacía de «todos los vivos cruzaron» avance una partida perdida. Si hay vivos y todos están esperando la salida, se realiza una única transición. Los muertos conservan su estado.
 
@@ -172,7 +178,7 @@ La vista incluye `dangerTiles`, calculado con el mismo [motor de combate](packag
 
 La vista del viajero con cofre pendiente indica únicamente la ranura en `treasureSlot`. Una vez confirmado el comando, la mesa y el control muestran el objeto guardado en `items`. La [transición de victoria](apps/web/src/features/room-victory.tsx) se activa localmente si el cliente vio el combate y terminó la animación de la última baja. Recuperar una sala de tesoro entra directamente en ella.
 
-Para dos aperturas o confirmaciones simultáneas, el [servidor](apps/server/src/application/campaigns.ts) comprueba cada revisión intermedia bajo bloqueo de campaña. Solo admite una revisión anterior si cada paso omitido corresponde a la misma operación personal de un viajero distinto en esa sala. Una transición o una acción diferente exige actualizar la vista. El recibo de un reintento confirmado sigue teniendo prioridad.
+Para aperturas, confirmaciones, grabados del herrero o desafíos del mimético simultáneos, el [servidor](apps/server/src/application/campaigns.ts) comprueba cada revisión intermedia bajo bloqueo de campaña. Solo admite una revisión anterior si cada paso omitido corresponde a la misma operación personal de un viajero distinto en esa sala. Una transición o una acción diferente exige actualizar la vista. El recibo de un reintento confirmado sigue teniendo prioridad.
 
 La [presentación de dados](apps/web/src/ui/dice-roll.tsx) usa los valores confirmados en `event.dice`. Omite los valores mientras la presentación no autorice revelarlos y nunca tira de nuevo. El modo de movimiento reducido evita el giro sin acortar la espera de servidor.
 
@@ -252,7 +258,7 @@ Flujo recomendado por operación:
 
 La publicación que confirma una operación ocurre después del guardado. Si falla la escritura, la operación no se presenta como confirmada y el juego informa que no puede continuar hasta recuperar persistencia.
 
-El vencimiento del turno y el D6 automático siguen la misma coordinación, control de revisión y confirmación durable que los comandos de juego. Un reintento autorizado recupera su recibo original aunque el vencimiento haya avanzado la revisión; la conciliación de un guardado incierto no autoriza otra tirada. El tiempo útil y el estado de pausa se restauran al recuperar una campaña, sin reiniciar los 20 segundos.
+El vencimiento del turno y el D6 automático siguen la misma coordinación, control de revisión y confirmación durable que los comandos de juego. Un reintento autorizado recupera su recibo original aunque el vencimiento haya avanzado la revisión; la conciliación de un guardado incierto no autoriza otra tirada. Al recuperar una campaña se respeta el vencimiento `turnDeadlineAt` o el saldo pausado `turnRemainingMs`, incluso si el turno comenzó con el límite anterior. Cada nuevo turno de jugador recibe 45 000 ms.
 
 Colyseus sincroniza las propiedades del estado modificadas desde el servidor. [T05] Añadir eventos explícitos para representar cada tirada, impacto, fallo o botín: varias operaciones pueden terminar en un mismo valor de estado y no deben perder su explicación visual.
 
@@ -296,7 +302,7 @@ Definiciones versionadas para clases, enemigos, habilidades, objetos, tablas de 
 - Puertas y puntos de aparición coherentes.
 - Recursos gráficos referenciados disponibles.
 
-La bolsa contiene cuatro espacios y el equipo cuatro ranuras: casco, guantes, pantalones y pechera. El equipo modifica estadísticas sin modificar apariencia. La arquera está excluida de la selección de esta demo.
+La bolsa contiene cuatro espacios. El equipo inicial admite casco, pechera, arma y botas. Los guardados conservan los guantes y pantalones que ya estuvieran equipados. El equipo modifica estadísticas sin modificar apariencia. Las seis clases disponibles son paladín, guerrero, mago, arquera, druida y bardo.
 
 Un objeto de inventario contiene un `itemInstanceId` único y un `definitionId` que apunta al catálogo. Cambiar de dueño no cambia la identidad. Un cofre guarda su resolución; el automático por sala limpia no vuelve a resolver cofres abiertos antes.
 
@@ -370,7 +376,7 @@ Colyseus ofrece mecanismos de reconexión y recuperación de estado. [T06] Añad
 - Recuperar tras recargar, bloquear el teléfono o cambiar de aplicación.
 - Mostrar en el tablero quién perdió conexión.
 
-Propuesta inicial: pausar el avance si se pierde al jugador activo, permitir su reconexión y evitar que el enemigo actúe solo por una caída de red. El tiempo de espera y la posibilidad de omitir ese turno deben confirmarse.
+La desconexión del control activo mantiene el reloj en marcha. Si el turno vence antes de que el jugador vuelva, su control recupera el estado ya actualizado.
 
 Si se desconecta la pantalla compartida, los datos sobreviven y se permite reconectarla. Se recomienda pausar la partida presencial para evitar decisiones sin tablero. Si se desconectan todos, se guarda y se suspende la sala; el código permite reconstruirla después. El token del transporte sirve para reconexión corta; la recuperación durable depende del sistema de guardado.
 
@@ -432,7 +438,7 @@ Objetivos de aceptación iniciales, que deben medirse en los dispositivos de pru
 - Tablero fluido en la notebook elegida; ajustar resolución y efectos antes de comprometer un mínimo de FPS.
 - Respuesta habitual al toque suficientemente rápida para mover casillas; registrar percentiles de latencia en vez de asumir tiempos por proveedor.
 - Reconexión y recuperación sin pérdida de operaciones confirmadas.
-- Sesiones con cuatro jugadores y tablero durante toda una aventura de prueba.
+- Sesiones con seis jugadores y tablero durante toda una aventura de prueba.
 
 Logs estructurados: identificador de campaña, revisión, tipo de comando, duración, rechazos y fallos de persistencia. No registrar códigos privados ni credenciales. Medir conexiones, salas activas, operaciones por segundo y tamaño/tiempo de snapshots. Reglas e integridad del inventario se validan en servidor.
 
@@ -450,7 +456,7 @@ Logs estructurados: identificador de campaña, revisión, tipo de comando, durac
 | Derrota | Ningún vivo implica fin de partida; no dispara una transición por condición vacía. |
 | Persistencia | Recuperar desde backend reiniciado; conservar fase, dados, muertes, cofres y espera de salida. |
 | Reintentos | Doble toque y reconexión tras confirmar SQL sin recibir aviso: una sola acción y un solo resultado. |
-| Interfaces | Una pantalla de tablero y dos/cuatro contextos móviles; bloqueo y recuperación de conexión. |
+| Interfaces | Una pantalla de tablero con dos, cuatro, cinco y seis controles móviles. Comprobar el bloqueo y la recuperación de conexión. |
 
 Vitest cubre el motor y los servicios; la integración de persistencia usa PostgreSQL de prueba. Playwright comprueba flujos web separados. [T15, T16] Su emulación se complementa con teléfonos físicos, especialmente suspensión y reconexión en iOS.
 

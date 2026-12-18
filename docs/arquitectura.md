@@ -11,7 +11,7 @@ Esta guía desarrolla la organización de la [especificación técnica](../rpg-c
 3. **Persistencia desde el primer flujo.** Un cambio de juego confirmado debe sobrevivir al reinicio del backend.
 4. **Contenido separado.** Estadísticas provisionales, mapas y animaciones no se incrustan en reglas ni componentes.
 5. **Límites verificables.** Cada módulo tiene responsabilidad e importaciones permitidas; se evitan ciclos.
-6. **Optimización medida.** Primero un flujo correcto para un tablero y cuatro controles; después ajustar los costos observados.
+6. **Optimización medida.** Validar primero el flujo con un tablero y hasta seis controles. Después ajustar los costos observados.
 
 La referencia sigue siendo TypeScript, React, Phaser, Node.js, Colyseus y PostgreSQL. Las líneas de versión están en la especificación; los parches están fijados en el lockfile y fueron usados en las comprobaciones del registro de estado.
 
@@ -42,6 +42,8 @@ Las rutas siguientes existen. Crear nuevas capas solo cuando una responsabilidad
 │   ├── guerrero/generated/
 │   ├── mago/generated/
 │   ├── arquera/generated/
+│   ├── druida/generated/
+│   ├── bardo/generated/
 │   ├── mapas/generated/
 │   ├── maestro/
 │   ├── dados/generated/
@@ -194,7 +196,9 @@ El mapa lógico conserva coordenadas enteras, ocupación y propiedades de bloque
 
 El recurso de escenario recibido es `assets/mapas/Scene_Overview.png`, una imagen plana de 1200 × 1200. No hay mapa de Tiled ni tileset separado. El preset incorpora un mundo lógico de 58 × 70 casillas con coordenadas negativas y una máscara provisional de la silueta de las ruinas generada desde el PNG; una cámara muestra una ventana de ese mundo. Los objetos dibujados no se convierten automáticamente en entidades ni colisiones.
 
-Un manifiesto de animación deberá describir identificador lógico, recurso, fotogramas, duración, repetición, escala, punto de apoyo y dirección. La demo usa generated/animations.json por clase con fuente, índices, origen, escala y cantidad; los retardos originales y el catálogo de duraciones generado definen la reproducción; la escena define repetición. Los GIFs recibidos son fuentes: comprobar su conversión y reproducción en el tablero, no asumir que ya son spritesheets utilizables.
+Un manifiesto de animación deberá describir identificador lógico, recurso, fotogramas, duración, repetición, escala, punto de apoyo y dirección. La demo usa generated/animations.json por clase con fuente, índices, origen, escala y cantidad; los retardos de cada secuencia y el catálogo de duraciones generado definen la reproducción; la escena define repetición. Los GIFs recibidos son fuentes: comprobar su conversión y reproducción en el tablero, no asumir que ya son spritesheets utilizables.
+
+Las [recetas de actores](../packages/content/actor-recipes.json) con `generated` delegan el dibujo al generador de la clase. El catálogo de tiempos usa los metadatos de las hojas producidas para la [druida y el bardo](assets.md#druida-y-bardo).
 
 El paladín es el conjunto completo de referencia. Los inventarios registran también el guerrero y el mago, distinguiendo archivos ausentes y acciones por asignar. Los lienzos del paladín son de 720 × 480; los del guerrero y el mago, de 720 × 486. Compartir una escala y un punto de apoyo requiere preparar los recursos, no asumir que el lienzo equivale a la casilla.
 

@@ -5,6 +5,12 @@
 [data-hero="warrior"] {
   --hero-light: #ff9174;
 }
+[data-hero="druid"] {
+  --hero-light: #54e4b7;
+}
+[data-hero="bard"] {
+  --hero-light: #ffaf62;
+}
 [data-hero="mage"] {
   --hero-light: #77cdff;
 }
@@ -315,6 +321,40 @@
   }
   .table-view .table-chronicle .eyebrow {
     display: none;
+  }
+}
+@media (max-width: 1440px) {
+  .table-mode
+    .table-view[data-large-party="true"]
+    .table-hud
+    .party-bar
+    article {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .table-mode .table-view[data-large-party="true"] .table-hud .party-bar img {
+    width: 36px;
+    object-fit: contain;
+  }
+}
+@media (max-width: 1180px) {
+  .table-view[data-large-party="true"] .table-hud .party-bar img {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .table-view[data-large-party="true"] .table-hud .party-level {
+    display: none;
+  }
+}
+@media (max-width: 620px) and (min-height: 451px) {
+  .app.table-mode .table-view[data-large-party="true"] {
+    --table-hud-height: 164px;
+  }
+  .table-mode .table-view[data-large-party="true"] .table-hud .party-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
   }
 }
 /* Controles. La ficha se ilumina con el color del recurso del héroe. */

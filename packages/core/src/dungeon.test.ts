@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { levelThresholds, talentTrees } from "@umbral/content";
 import { prototype } from "@umbral/content/prototype";
+import { applyEffect } from "./status-effects";
 import {
   addPlayer,
   createGame,
@@ -71,6 +72,75 @@ function reject(
   );
   expect(game).toEqual(before);
 }
+
+describe("escolta del Rey de los Goblins", () => {
+  const throne = () => nextRoom(clear(nextRoom(clear(start()))));
+  const power = (game: Game) =>
+    game.events.filter((e) => e.kind === "BOSS_POWER" && !e.targetId);
+
+  it("genera dos guardias y un arquero, conserva el rey solitario y rechaza formaciones incompletas", () => {
+    const game = throne();
+    expect(game.enemies.map((e) => e.archetypeId)).toEqual([
+      "final-boss",
+      "goblin",
+      "goblin",
+      "goblin-archer",
+    ]);
+    expect(new Set(game.enemies.map((e) => e.id)).size).toBe(4);
+    expect(() => validateStage(game, prototype)).not.toThrow();
+    game.enemies.pop();
+    expect(() => validateStage(game, prototype)).toThrow(
+      expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
+    );
+    game.enemies = game.enemies.slice(0, 1);
+    expect(() => validateStage(game, prototype)).not.toThrow();
+    const next = act(act(game, end), end);
+    expect(next.enemies).toHaveLength(1);
+    expect(power(next)).toHaveLength(0);
+  });
+
+  it("cada guardia vivo reduce el daño en dos, el arquero no protege y también hay que vencerlo", () => {
+    const game = throne();
+    const damage = () => game.enemies[0].hp - strike(game).enemies[0].hp;
+    const protectedHit = damage();
+    game.enemies[1].hp = 0;
+    expect(damage()).toBe(protectedHit + 2);
+    game.enemies[2].hp = 0;
+    expect(damage()).toBe(protectedHit + 4);
+    game.enemies[0].hp = 1;
+    const after = strike(game);
+    expect(after.enemies[0].hp).toBe(0);
+    expect(after.dungeon?.treasure).toBe(false);
+    expect(power(act(act(after, end), end))).toHaveLength(0);
+  });
+
+  it("potencia el ataque del guardia, no sus marcas, y pierde el hechizo si está aturdido o muerto", () => {
+    const game = throne();
+    const [king, guard] = game.enemies;
+    game.activePlayerId = "two";
+    Object.assign(game.players[1], { x: guard.x - 1, y: guard.y });
+    for (const enemy of game.enemies) enemy.movement = 0;
+    const turn = () =>
+      resolve(game, "two", end, prototype, (sides) => (sides === 20 ? 12 : 1));
+    const strikeAmount = (result: Game) =>
+      result.events.find((e) => e.kind === "ENEMY" && e.actorId === guard.id)!
+        .amount!;
+    const boosted = turn();
+    expect(power(boosted)).toMatchObject([{ actorId: king.id }]);
+    expect(
+      boosted.events.find((e) => e.kind === "HAZARD" && e.actorId === guard.id),
+    ).toMatchObject({ amount: 2 });
+    applyEffect(king, "stun", "two");
+    const stunned = turn();
+    expect(power(stunned)).toHaveLength(0);
+    expect(strikeAmount(boosted)).toBe(strikeAmount(stunned) + 2);
+    delete king.effects;
+    king.hp = 0;
+    const fallen = turn();
+    expect(power(fallen)).toHaveLength(0);
+    expect(strikeAmount(fallen)).toBe(strikeAmount(stunned));
+  });
+});
 
 describe("expedición por salas", () => {
   it.each([1, 2] as const)(

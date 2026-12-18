@@ -35,6 +35,8 @@ Para volver a dibujar una copa, seleccioná el árbol y pulsá **Reiniciar silue
 
 **Ubicar aparición:** seleccioná el número de jugador (1 a 4) y hacé clic en una casilla libre. Repetí para los cuatro. Una nueva marca del mismo número reemplaza la anterior.
 
+En el patio, el catálogo agrega las [apariciones del quinto y sexto jugador](../assets/mapas/README.md#apariciones-para-seis-jugadores) en `(7, -16)` y `(14, -16)`. Estas posiciones no aparecen en el editor. Dejá ambas casillas libres y conectadas al resto del recorrido.
+
 **Ubicar cofre:** hacé clic en una casilla para crearlo. El editor asigna un ID (`chest-5`, por ejemplo) y muestra sus datos en la fila **Objeto**. Allí podés cambiar el ID y el identificador del objeto que entrega, por ejemplo `potion` o `iron-helmet`. Hacé clic sobre un cofre existente para seleccionarlo. El objeto configurado es el botín bueno de la apertura automática al limpiar. Antes de limpiar se pueden abrir manualmente: sortean un arma compatible con quien abre, poción o serpiente por tercios; también permiten recoger un objeto pendiente.
 
 La lista **Objeto** lee el [catálogo del juego](../packages/content/src/items.ts) e indica las clases compatibles. Por ejemplo: `archer-bow` entrega un arco solo a la arquera, `mage-staff` un bastón solo al mago y `mage-travel-boots` botas solo al mago. Un paladín no puede recibirlos ni guardarlos en la bolsa. Si no hay un personaje compatible con espacio al abrir el cofre, el botín espera allí. `potion` sigue siendo común a todas las clases. La misma restricción rige para las recompensas de interactuables.
@@ -61,7 +63,7 @@ Cuando incorporemos otro tipo al catálogo, aparecerá en el selector al recarga
 ## 5. Guardar e incorporar el mapa actual
 
 1. Pulsá **Exportar JSON**. El navegador descargará `collision.json` en su carpeta de descargas. Ese botón guarda una copia de lo que ves en el editor, pero no cambia [el JSON del repositorio](../assets/mapas/collision.json). Exportá antes de recargar o cerrar la pestaña: los cambios sin exportar se pierden. Conservá una copia anterior antes de reemplazar el archivo del proyecto.
-2. Revisá que haya cuatro apariciones distintas, que enemigos, cofres e interactuables tengan IDs únicos, tipos u objetos conocidos, y que las zonas libres sigan conectadas. El archivo exportado convierte los rectángulos de muro originales en una lista de casillas, por lo que puede ser más largo.
+2. Revisá que las cuatro apariciones del archivo sean distintas y respeten las dos casillas adicionales del catálogo, que enemigos, cofres e interactuables tengan IDs únicos, tipos u objetos conocidos, y que las zonas libres sigan conectadas. El archivo exportado convierte los rectángulos de muro originales en una lista de casillas, por lo que puede ser más largo.
 3. Copiá el JSON revisado a `assets/mapas/collision.json` y, desde la raíz del repositorio, ejecutá:
 
    ```powershell

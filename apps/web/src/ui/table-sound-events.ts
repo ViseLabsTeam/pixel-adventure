@@ -1,3 +1,4 @@
+import { bardRelease, druidRelease } from "../animation/support-spells";
 import { useEffect, useRef } from "react";
 import type { GameView } from "@umbral/protocol";
 import type { Preferences } from "./shared";
@@ -18,6 +19,8 @@ const steps = {
   warrior: "warriorStep",
   archer: "archerStep",
   mage: "mageStep",
+  druid: "druidStep",
+  bard: "bardStep",
   paladin: "paladinStep",
 } satisfies Record<Hero, TableSoundKind>;
 export function stepSound(actor: string): TableSoundKind {
@@ -40,6 +43,16 @@ const attacks = {
     basic: ["paladinBasic", 0.69],
     special: ["paladinSpecial", 0.37],
     ultimate: ["paladinUltimate", 0.425],
+  },
+  druid: {
+    basic: ["druidBasic", druidRelease],
+    special: ["druidSpecial", druidRelease],
+    ultimate: ["druidUltimate", druidRelease],
+  },
+  bard: {
+    basic: ["bardBasic", bardRelease.basic],
+    special: ["bardSpecial", bardRelease.special],
+    ultimate: ["bardUltimate", bardRelease.ultimate],
   },
   mage: {
     basic: ["mageBasic", 0.52],
@@ -97,7 +110,10 @@ export function attackAudio(
       sound:
         actor === "archer"
           ? "bowDraw"
-          : actor === "mage" || (actor === "paladin" && action !== "basic")
+          : actor === "mage" ||
+              actor === "druid" ||
+              actor === "bard" ||
+              (actor === "paladin" && action !== "basic")
             ? "spellDraw"
             : "steelDraw",
       at: Math.max(0, at - 730),
@@ -213,8 +229,9 @@ export function useTableSoundEvents(
   const id = game?.id;
   const outsideBoard = game?.status !== "ACTIVE" || !!game?.dungeon?.treasure;
   useEffect(() => {
+    if (!id) return;
     configureTableSounds(prefs);
-    if (!id || !outsideBoard || !prefs.tableSound || !prefs.volume) return;
+    if (!outsideBoard || !prefs.tableSound || !prefs.volume) return;
     const enable = () => {
       if (!tableSoundReady()) void unlockTableSound();
     };

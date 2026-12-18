@@ -1,6 +1,34 @@
 import type { ClassId } from "./public";
 
+export const magicWeapon = (id: ClassId) =>
+  id === "mage" || id === "druid" || id === "bard";
 const sets = {
+  druid: {
+    name: "Bosque primigenio",
+    pieces: [
+      "Tiara de rocío",
+      "Botas de musgo",
+      "Manto de hojas",
+      "Vara de sauce",
+      "Cayado de savia",
+      "Raíz del mundo",
+    ],
+    two: { stat: "resistance", value: 1 },
+    four: { stat: "magicDamage", value: 3 },
+  },
+  bard: {
+    name: "Corte del ruiseñor",
+    pieces: [
+      "Sombrero de pluma",
+      "Botas de danza",
+      "Jubón del trovador",
+      "Laúd de nogal",
+      "Laúd de marfil",
+      "Canto del alba",
+    ],
+    two: { stat: "dodge", value: 1 },
+    four: { stat: "magicDamage", value: 3 },
+  },
   paladin: {
     name: "Alba eterna",
     pieces: [
@@ -128,7 +156,7 @@ export function classGear(id: ClassId) {
         heal: 0,
         restoreResource: 0,
         ...(power
-          ? id === "mage"
+          ? magicWeapon(id)
             ? { magicDamage: power }
             : { physicalDamage: power }
           : {}),

@@ -8,7 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { classes, guide } from "@umbral/content";
-import type { Session } from "@umbral/protocol";
+import { maxPlayers, type Session } from "@umbral/protocol";
 import type { CampaignConnection } from "../connection/use-campaign";
 import { CopyButton } from "../ui/shared";
 import {
@@ -65,8 +65,7 @@ export function Lobby({
         </div>
         <span className="pill">
           <Users size={16} />
-          {game.players.length} /{" "}
-          {Math.max(Object.keys(classes).length, game.players.length)} viajeros
+          {game.players.length} / {maxPlayers} viajeros
         </span>
       </div>
       <div className="lobby-grid">
@@ -77,10 +76,7 @@ export function Lobby({
           </div>
           {Array.from(
             {
-              length: Math.max(
-                Object.keys(classes).length,
-                game.players.length,
-              ),
+              length: maxPlayers,
             },
             (_, slot) => {
               const player = game.players[slot];
@@ -142,7 +138,9 @@ export function Lobby({
                 >
                   Comenzar la aventura <ArrowRight size={18} />
                 </button>
-                <small>Se necesitan al menos 2 viajeros conectados.</small>
+                <small>
+                  De 2 a {maxPlayers} viajeros. Todos deben estar conectados.
+                </small>
               </>
             ) : (
               <div className="waiting">

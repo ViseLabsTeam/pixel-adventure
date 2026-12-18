@@ -17,6 +17,14 @@ Cada ronda empieza con casillas de peligro visibles. Al cerrarse el último turn
 | Selene             | Anillo a tres pasos              | Anillo a dos pasos                      | Marea sombría envenena. Se mantienen los efectos de eclipse de su ataque normal.                              |
 | Varkhul            | Dos columnas contiguas a la suya | Dos filas contiguas a la suya           | Ceniza voraz consume hasta 50 de recurso. Cada franja se extiende tres casillas a cada lado del eje del jefe. |
 
+## La guardia del rey
+
+En la tercera sala del patio te esperan el Rey de los Goblins, dos guardias cuerpo a cuerpo y un arquero. La barra del jefe muestra cuánto daño absorbe su guardia. Cada guardia vivo reduce en 2 el daño de tus ataques y contraataques al rey. El arquero queda fuera de esa protección. Para abrir la sala del tesoro hay que vencer a los cuatro.
+
+Tras resolver las marcas, el rey lanza **Brujería real** si sigue vivo, tiene escolta y no está aturdido. Los ataques de los guardias y del arquero suman 2 de daño durante esa fase enemiga mientras el rey siga vivo. Sus marcas siguen causando 2 PV. Aturdí al rey antes de que termine la ronda para cortar el hechizo.
+
+Las partidas guardadas que ya estaban en la sala con el rey solo conservan ese combate.
+
 ## Combinar habilidades
 
 - **Flanqueo.** Atacá desde una casilla adyacente en horizontal o vertical con un aliado vivo justo al otro lado del enemigo para sumar 3 de daño.

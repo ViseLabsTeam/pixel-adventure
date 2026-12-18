@@ -1,7 +1,10 @@
 import { z } from "zod";
 import {
+  classSchema,
   consecratedPercentSchema,
   dungeonSchema,
+  maxPlayers,
+  turnDurationMs,
   roadStopSchema,
   travelSchema,
   enemyEffectsSchema,
@@ -43,14 +46,14 @@ export const saveSchema = z.object({
   revision: integer,
   animationUntil: integer.optional(),
   animationPending: z.boolean().optional(),
-  turnRemainingMs: integer.max(20_000).optional(),
+  turnRemainingMs: integer.max(turnDurationMs).optional(),
   turnDeadlineAt: integer.nullable().optional(),
   fissure: fissureSchema.optional(),
   pendingAttack: z
     .object({
       actorId: z.string(),
       targetId: z.string(),
-      targetIds: z.array(z.string()).min(1).max(8).optional(),
+      targetIds: z.array(z.string()).min(1).max(9).optional(),
       path: attackPathSchema.optional(),
       ability: z.enum(["basic", "special", "ultimate"]),
       d20: z.number().int().min(1).max(20),
@@ -78,13 +81,13 @@ export const saveSchema = z.object({
       z.object({
         id: z.string(),
         name: z.string(),
-        classId: z.enum(["paladin", "warrior", "mage", "archer"]),
+        classId: classSchema,
         progress: progressSchema.optional(),
         claimedGearLevel: integer.min(1).max(6).optional(),
         crossed: z.literal(true).optional(),
         ...travelSchema,
         tonic: integer.min(1).max(3).optional(),
-        slot: integer.max(3),
+        slot: integer.max(maxPlayers - 1),
         hp: integer,
         resource: integer.max(300),
         effects: playerEffectsSchema.optional(),
@@ -120,7 +123,7 @@ export const saveSchema = z.object({
         }),
       }),
     )
-    .max(4),
+    .max(maxPlayers),
   enemies: z.array(
     z.object({
       id: z.string(),

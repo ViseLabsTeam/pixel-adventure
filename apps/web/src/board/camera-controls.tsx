@@ -5,6 +5,7 @@ import { cameraModes, type CameraMode } from "../ui/shared";
 
 export type EdgeMarker = {
   id: string;
+  seat?: number;
   name: string;
   classId: GameView["players"][number]["classId"];
   x: number;
@@ -49,7 +50,7 @@ export function CameraControls({
         : cameraModes[mode].name;
   return (
     <>
-      {markers.map(({ id, name, classId, x, y, angle }) => {
+      {markers.map(({ id, name, classId, x, y, angle, seat }) => {
         const direction =
           directions[((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8];
         return (
@@ -62,6 +63,7 @@ export function CameraControls({
             aria-label={`${name} fuera de campo, ${direction}`}
             style={{ left: x, top: y }}
           >
+            {seat && <b>J{seat}</b>}
             <img src={classes[classId].portrait} draggable={false} alt="" />
             <span style={{ transform: `rotate(${angle}rad)` }} />
           </div>

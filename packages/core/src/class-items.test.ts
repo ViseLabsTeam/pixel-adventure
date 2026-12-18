@@ -12,7 +12,14 @@ import {
 
 function party() {
   let game = createGame("class-items", "ABC234", prototype);
-  for (const classId of ["paladin", "mage", "warrior", "archer"] as ClassId[])
+  for (const classId of [
+    "paladin",
+    "mage",
+    "warrior",
+    "archer",
+    "druid",
+    "bard",
+  ] as const)
     game = addPlayer(game, classId, classId, classId, prototype);
   return resolve(game, null, { type: "START" }, prototype, () => 1);
 }
@@ -42,7 +49,7 @@ function clearLastEnemy(game: Game) {
   );
 }
 describe("objetos restringidos por clase", () => {
-  it.each(["paladin", "warrior", "mage", "archer"] as ClassId[])(
+  it.each(Object.keys(prototype.classes) as ClassId[])(
     "impide que %s tenga equipo de cualquiera de las otras clases",
     (classId) => {
       const game = party();

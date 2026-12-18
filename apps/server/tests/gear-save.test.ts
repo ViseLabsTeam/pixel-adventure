@@ -71,6 +71,142 @@ function fullChest() {
   );
 }
 
+describe("identidad de los viajeros guardados", () => {
+  it("recupera dos magos de una mesa anterior con sus objetos por separado", () => {
+    const empty = createGame(randomUUID(), "ABC234", prototype);
+    const game = addPlayer(empty, randomUUID(), "Ada", "mage", prototype);
+    const second = addPlayer(empty, randomUUID(), "Bea", "mage", prototype);
+    game.players.push({
+      ...second.players[0],
+      slot: 1,
+      ...prototype.map.spawns[1],
+    });
+    Object.assign(game.items, second.items);
+    const restored = reload(game);
+    expect(restored.players).toEqual(game.players);
+    expect(restored.items).toEqual(game.items);
+  });
+
+  it.each(["id", "slot"] as const)("rechaza un %s repetido", (field) => {
+    const game = campaign();
+    Object.assign(game.players[1], { [field]: game.players[0][field] });
+    expect(() => reload(game)).toThrow(
+      expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
+    );
+  });
+});
+
+describe("recuperación de los ataques de apoyo", () => {
+  function start(classId: "druid" | "bard") {
+    let game = createGame(randomUUID(), "ABC234", prototype);
+    game = addPlayer(game, randomUUID(), "Ada", classId, prototype);
+    game = addPlayer(game, randomUUID(), "Bea", "warrior", prototype);
+    const [hero, ally] = game.players;
+    hero.resource = prototype.resource.max;
+    ally.hp -= 15;
+    ally.resource = 0;
+    game.map.walls = [];
+    game.enemies = [spawnEnemy("goblin", hero.x + 2, hero.y)];
+    return resolve(game, null, { type: "START" }, prototype, () => 1);
+  }
+
+  it.each(["druid", "bard"] as const)(
+    "recupera el especial de %s sin adelantar ni repetir su efecto",
+    (classId) => {
+      const game = start(classId);
+      const [hero, ally] = game.players;
+      const rolled = resolve(
+        game,
+        hero.id,
+        { type: "ATTACK", ability: "special", targetId: game.enemies[0].id },
+        prototype,
+        (sides) => (sides === 20 ? 8 : 1),
+      );
+      const pending = reload(rolled);
+      const projected = gameViewSchema.parse(view(pending));
+      expect(projected.players[0].passive).toEqual({
+        kind: classId,
+        targetId: ally.id,
+      });
+      expect(ally.resource).toBe(0);
+      expect(projected.players[1].resource).toBe(0);
+      expect(projected.enemies[0].effects).toBeUndefined();
+      const finished = reload(
+        resolve(
+          pending,
+          hero.id,
+          { type: "ROLL_ATTACK_D6" },
+          prototype,
+          () => 2,
+        ),
+      );
+      const result = gameViewSchema.parse(view(finished));
+      if (classId === "bard") {
+        expect(result.players[1].resource).toBe(75);
+      } else {
+        expect(result.enemies[0].effects).toEqual([
+          { kind: "root", sourceId: hero.id, remaining: 1 },
+        ]);
+        const forged = structuredClone(finished);
+        forged.enemies[0].effects![0].sourceId = ally.id;
+        expect(() => reload(forged)).toThrow();
+      }
+      expect(() =>
+        resolve(
+          finished,
+          hero.id,
+          { type: "ROLL_ATTACK_D6" },
+          prototype,
+          () => 2,
+        ),
+      ).toThrow();
+    },
+  );
+
+  it("conserva el área completa de nueve enemigos y rechaza alterar un destino", () => {
+    const game = start("bard");
+    const first = game.enemies[0];
+    for (const dx of [-1, 0, 1])
+      for (const dy of [-1, 0, 1]) {
+        if (dx || dy)
+          game.enemies.push(
+            spawnEnemy(
+              "goblin",
+              first.x + dx,
+              first.y + dy,
+              `echo-${dx}-${dy}`,
+            ),
+          );
+      }
+    const rolled = resolve(
+      game,
+      game.activePlayerId,
+      { type: "ATTACK", ability: "ultimate", targetId: first.id },
+      prototype,
+      () => 1,
+    );
+    const pending = reload(rolled);
+    const projected = gameViewSchema.parse(view(pending));
+    expect(projected.pendingAttack?.targetIds).toHaveLength(9);
+    const finished = reload(
+      resolve(
+        pending,
+        pending.activePlayerId,
+        { type: "ROLL_ATTACK_D6" },
+        prototype,
+        () => 2,
+      ),
+    );
+    expect(
+      gameViewSchema
+        .parse(view(finished))
+        .enemies.every((e) => e.effects?.[0]?.kind === "stun"),
+    ).toBe(true);
+    pending.pendingAttack!.targetIds!.pop();
+    expect(() => reload(pending)).toThrow();
+  });
+});
+
 describe("recompensas guardadas", () => {
   it("deriva solo el primer nivel pendiente incluso sin contador previo", () => {
     const before = reload(campaign());

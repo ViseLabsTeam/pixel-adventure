@@ -59,6 +59,15 @@ const skills = {
       "Abre una fisura recta de hasta 5 casillas en dirección horizontal o vertical. Deja fuego durante 2 fases. Al entrar, cada enemigo recibe 3 de daño una vez por fase.",
     ],
   ],
+  druid: [["special", "root", 1, ""]],
+  bard: [
+    [
+      "ultimate",
+      "stun",
+      1,
+      "Afecta al blanco y a los enemigos de sus ocho casillas vecinas con línea de tiro libre desde el blanco.",
+    ],
+  ],
   mage: [
     [
       "special",
@@ -158,6 +167,19 @@ export function StatusGuide({
         ))}
         <section>
           <h3>Al acertar con daño</h3>
+          {player.classId === "druid" && (
+            <p>
+              Ulti · {abilities.druid.ultimate} cura hasta 12 PV a todos los
+              héroes vivos del tablero, incluida la druida. Con Primavera, hasta
+              17 PV.
+            </p>
+          )}
+          {player.classId === "bard" && (
+            <p>
+              Especial · {abilities.bard.special} restaura hasta 75 de recurso a
+              los demás aliados vivos del tablero. Con Bis, hasta 100.
+            </p>
+          )}
           {skills[player.classId].map(([skill, kind, n, detail]) => {
             const symbol = effectSymbols[kind];
             const name =

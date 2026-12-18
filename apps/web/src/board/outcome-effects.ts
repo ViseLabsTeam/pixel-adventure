@@ -105,6 +105,27 @@ function drawCounter(g: Graphics, hero: Hero, x: number, t: number) {
     g.fillStyle(0xc9ff9c).fillTriangle(x, 0, x - 11, -5, x - 11, 5);
     for (const side of [-1, 1])
       g.lineStyle(3, 0x59c88e).lineBetween(x - 18, 0, x - 25, side * 5);
+  } else if (hero === "druid" || hero === "bard") {
+    const bard = hero === "bard";
+    for (let i = 8; i >= 0; i--) {
+      const y = Math.sin(t * 18 + i * 0.73) * 5;
+      g.fillStyle(bard ? 0xfbb15f : 0x68e9b0, 1 - i / 9).fillRect(
+        x - i * 5,
+        y,
+        7,
+        6,
+      );
+      if (bard && i % 3 === 0) g.fillRect(x - i * 5 + 5, y - 8, 2, 10);
+      else if (!bard)
+        g.fillTriangle(
+          x - i * 5,
+          y,
+          x - i * 5 + 10,
+          y + 3,
+          x - i * 5 - 4,
+          y + (i % 2 ? 11 : -11),
+        );
+    }
   } else if (hero === "mage") {
     for (let i = 11; i >= 0; i--) {
       const y = Math.sin(t * 16 - i * 0.55) * i * 0.8;

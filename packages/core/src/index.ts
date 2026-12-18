@@ -35,7 +35,7 @@ import {
   type RoadChoice,
 } from "./road";
 import { resolveHits } from "./resolve-hits";
-import { intercept, resolveHazards } from "./dungeon-tactics";
+import { castRoyalHex, intercept, resolveHazards } from "./dungeon-tactics";
 export { dangerTiles } from "./dungeon-tactics";
 import {
   enableSanctuary,
@@ -94,7 +94,16 @@ export { movementTotal };
 import { focused, guardFor } from "./passives";
 export { passiveState } from "./passives";
 
-export type ClassId = "paladin" | "warrior" | "mage" | "archer";
+import { partyLimit, classBlocked } from "./party";
+export { partyLimit, classBlocked, validParty } from "./party";
+
+export type ClassId =
+  | "paladin"
+  | "warrior"
+  | "mage"
+  | "archer"
+  | "druid"
+  | "bard";
 export type EquipmentSlot =
   | "helmet"
   | "chest"
@@ -219,6 +228,8 @@ export interface Interactable extends Point {
   used: boolean;
 }
 export interface Content {
+  roadPrices: Record<"gear" | "potion" | "weapon" | "chest", number>;
+  treasureCoins: number;
   forgeEnemies: Enemy[];
   sanctuary: {
     map: Content["map"];
@@ -474,14 +485,19 @@ export function addPlayer(
     "Clase no disponible.",
   );
   requireRule(
-    !input.players.some((player) => player.classId === classId),
-    "CLASS_TAKEN",
-    "Ese personaje ya fue elegido en esta mesa.",
+    input.players.length < partyLimit,
+    "LOBBY_FULL",
+    "La mesa ya tiene seis viajeros.",
   );
   requireRule(
-    input.players.length < Math.min(4, Object.keys(content.classes).length),
-    "LOBBY_FULL",
-    "La mesa ya tiene todos los personajes disponibles.",
+    !input.players.some((p) => p.id === id),
+    "INVALID_PLAYER",
+    "Ese viajero ya está en la mesa.",
+  );
+  requireRule(
+    !classBlocked(input.players, classId),
+    "CLASS_TAKEN",
+    "No quedan plazas para esa clase.",
   );
   const game = structuredClone(input),
     slot = game.players.length;
@@ -975,6 +991,7 @@ function enemyTurn(
   dice: Dice,
   counters: Set<string>,
   opportunities: Set<string>,
+  damageBonus: number,
 ) {
   const burn = findEffect(enemy, "blaze") ?? findEffect(enemy, "burn");
   if (burn) {
@@ -990,12 +1007,13 @@ function enemyTurn(
   const route = enemyRoute(game, content, enemy);
   if (!route) return;
   const { target, trail, path } = route;
-  const steps = findEffect(enemy, "freeze")
-    ? 0
-    : Math.min(
-        Math.max(0, enemy.movement - (findEffect(enemy, "slow") ? 1 : 0)),
-        path.length,
-      );
+  const steps =
+    findEffect(enemy, "freeze") || findEffect(enemy, "root")
+      ? 0
+      : Math.min(
+          Math.max(0, enemy.movement - (findEffect(enemy, "slow") ? 1 : 0)),
+          path.length,
+        );
   const bleed = findEffect(enemy, "bleed");
   const source = bleed && game.players.find((p) => p.id === bleed.sourceId);
   let bloodLoss = 0;
@@ -1056,7 +1074,7 @@ function enemyTurn(
     if (roll <= chance) {
       const result = rollDamage(
         dice,
-        magic ? defense.resistance : defense.defense,
+        (magic ? defense.resistance : defense.defense) - damageBonus,
       );
       const protection = guardFor(
         game,
@@ -1150,11 +1168,13 @@ function enemyPhase(game: Game, content: Content, dice: Dice) {
   const opportunities = new Set<string>();
   resolveHazards(game);
   if (game.dungeon && !game.players.some(onBoard)) return;
+  const hex = castRoyalHex(game);
   for (const enemy of game.enemies) {
     if (!enemy.hp) continue;
     const searching =
       game.perceptionVersion && !visibleHeroes(game, enemy).length;
-    enemyTurn(game, content, enemy, dice, counters, opportunities);
+    const damageBonus = hex?.king.hp && hex.king !== enemy ? hex.bonus : 0;
+    enemyTurn(game, content, enemy, dice, counters, opportunities, damageBonus);
     if (searching) ageMemory(enemy);
     expireEffects(enemy);
     if (!enemy.hp) safeLoot(game, content);
@@ -1240,9 +1260,11 @@ export function resolve(
       "Solo el coordinador puede comenzar.",
     );
     requireRule(
-      game.status === "LOBBY" && game.players.length >= 2,
+      game.status === "LOBBY" &&
+        game.players.length >= 2 &&
+        game.players.length <= partyLimit,
       "NOT_READY",
-      "Se necesitan entre dos y cuatro viajeros.",
+      "Se necesitan entre dos y seis viajeros.",
     );
     game.status = "ACTIVE";
     for (const player of game.players) {
@@ -1343,7 +1365,7 @@ export function resolve(
       };
       player.equipment[slot] = id;
       d.claimed.push(player.id);
-      player.coins = (player.coins ?? 0) + 2;
+      player.coins = (player.coins ?? 0) + content.treasureCoins;
       addEvent(
         game,
         "CHEST_OPEN",
@@ -1473,11 +1495,14 @@ export function resolve(
             onBoard(candidate) &&
             (candidate.id === player.id || distance(player, candidate) === 1),
         )) {
-          member.consecratedBuff = {
-            percent: member.id === player.id ? 75 : 25,
-            sourcePlayerId: player.id,
-            appliedRound: game.round,
-          };
+          const percent = member.id === player.id ? 75 : 25;
+          if (percent >= (member.consecratedBuff?.percent ?? 0)) {
+            member.consecratedBuff = {
+              percent,
+              sourcePlayerId: player.id,
+              appliedRound: game.round,
+            };
+          }
           const restored = Math.min(healing, member.stats.maxHp - member.hp);
           if (restored > 0) {
             member.hp += restored;

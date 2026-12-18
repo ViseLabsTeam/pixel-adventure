@@ -53,6 +53,109 @@
 .road-offer .button:hover:enabled {
   background: #634530;
 }
+.treasure-room .road-stop[data-table="false"] {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+}
+.road-stop[data-table="false"] svg {
+  width: 36px;
+  height: 30px;
+}
+.road-stop[data-table="false"] .road-title {
+  flex: 1 0 132px;
+}
+.road-stop[data-table="false"] .road-title small {
+  font-size: 13px;
+  letter-spacing: 0.6px;
+}
+.road-balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffe3a0;
+  background: #1e1720;
+  border: 1px solid #7b5537;
+  box-shadow: inset 0 -2px #100d15;
+  padding: 5px 8px;
+  font-size: 16px;
+}
+.road-balance::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: linear-gradient(
+    90deg,
+    #eda331 35%,
+    #ffef89 35% 50%,
+    #cd7121 50% 65%,
+    #ffc843 65%
+  );
+  box-shadow:
+    inset 2px 2px #ffe786,
+    inset -2px -2px #a5531a;
+  clip-path: polygon(
+    0 28%,
+    14% 28%,
+    14% 14%,
+    28% 14%,
+    28% 0,
+    72% 0,
+    72% 14%,
+    86% 14%,
+    86% 28%,
+    100% 28%,
+    100% 72%,
+    86% 72%,
+    86% 86%,
+    72% 86%,
+    72% 100%,
+    28% 100%,
+    28% 86%,
+    14% 86%,
+    14% 72%,
+    0 72%
+  );
+}
+.road-stop .road-offer {
+  width: 100%;
+}
+.road-offer .road-warning {
+  color: #ffbc7e;
+}
+.road-offer .button.road-trade {
+  flex: 1 0 100%;
+  justify-content: space-between;
+  text-align: left;
+  text-wrap: balance;
+  white-space: normal;
+  background: linear-gradient(105deg, #251f26 50%, #4b3126);
+  padding: 9px;
+  box-shadow: inset 0 -3px #120f18;
+  gap: 5px;
+}
+.road-trade span:first-child {
+  color: #fff1cf;
+  overflow-wrap: anywhere;
+}
+.road-trade span:last-child {
+  flex: 0 0 94px;
+  border-left: 1px solid #87613b;
+  text-align: center;
+}
+.road-trade span small {
+  letter-spacing: 0;
+  font-weight: normal;
+  font-size: 16px;
+  color: #a8eacc;
+}
+.road-trade span:last-child small {
+  color: #ffda87;
+}
+.road-trade:disabled {
+  opacity: 0.75;
+  filter: grayscale(0.65);
+}
 .road-stop[data-table="true"] {
   max-width: min(94%, 840px);
   margin: 0 auto 10px;

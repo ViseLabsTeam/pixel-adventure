@@ -1,0 +1,132 @@
+.app .controller .controller-tabs {
+  grid-template-columns: 1fr 1.25fr 0.8fr;
+}
+.app .controller .journal-screen:not([hidden]) {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.app .controller .attack-panel .special-actions.skill-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: none;
+  gap: 4px;
+  margin: 4px 0;
+}
+.skill-key {
+  --ink: #9ce4da;
+  --shine: #f2ffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 56px;
+  gap: 4px;
+  padding: 5px 0;
+  line-height: 1;
+  font-size: 14px;
+  background: linear-gradient(#263733, #0e1919);
+  color: var(--ink);
+  border: 1px solid #49605a;
+  border-radius: 4px;
+  box-shadow: inset 0 -3px #070f0d;
+}
+.skill-key[data-skill="special"] {
+  --ink: #ac9bff;
+  --shine: #ffeaff;
+}
+.skill-key[data-skill="ultimate"] {
+  --ink: #ffae54;
+  --shine: #fff8bc;
+}
+.skill-key svg {
+  width: 26px;
+  height: 26px;
+  filter: drop-shadow(0 2px 0 #0d0b12);
+}
+.skill-key:disabled {
+  opacity: 0.65;
+  filter: saturate(0.65);
+}
+.skill-key[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: linear-gradient(
+    color-mix(in srgb, var(--ink) 20%, #172020),
+    #111c18
+  );
+  box-shadow:
+    inset 0 -3px var(--ink),
+    0 0 8px color-mix(in srgb, var(--ink) 22%, transparent);
+  opacity: 1;
+  filter: none;
+}
+.skill-caption {
+  grid-column: 1/-1;
+  color: #ffe4a8;
+  text-align: center;
+  line-height: 1.1;
+  font-size: 14px;
+}
+@media (max-width: 700px) {
+  .controller .control-columns .attack-panel .target-list {
+    max-height: 170px;
+    overscroll-behavior: contain;
+    scrollbar-color: #b7ad65 #18251e;
+    scrollbar-width: thin;
+  }
+  .controller .attack-panel .target-list button {
+    font-size: 11px;
+  }
+  .controller .attack-panel .target-list button :is(small, b) {
+    font-size: 10px;
+  }
+  .app .controller .controller-tabs button {
+    gap: 4px;
+    padding-inline: 2px;
+  }
+  .app .controller .attack-panel .special-actions.skill-bar {
+    gap: 3px;
+    margin: 2px 0 4px;
+  }
+  .skill-key {
+    min-height: 47px;
+    gap: 3px;
+    font-size: 11px;
+    padding: 3px 0 6px;
+  }
+  .skill-key svg {
+    width: 21px;
+    height: 21px;
+  }
+  .skill-caption {
+    font-size: 11px;
+  }
+}
+@media (max-width: 360px) {
+  .app .controller .controller-tabs small {
+    display: none;
+  }
+  .skill-key {
+    font-size: 10px;
+  }
+}
+@media (max-height: 700px) and (max-width: 700px) {
+  .controller .control-columns .attack-panel .target-list {
+    scroll-snap-type: y proximity;
+  }
+  .controller .control-columns .attack-panel .target-list button {
+    scroll-snap-align: start;
+  }
+  .skill-key {
+    min-height: 42px;
+  }
+  .skill-key svg {
+    width: 18px;
+    height: 18px;
+  }
+  .skill-caption {
+    font-size: 10px;
+  }
+}

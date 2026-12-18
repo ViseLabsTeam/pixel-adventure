@@ -9,7 +9,7 @@ type Point = { x: number; y: number };
 let serial = 0;
 
 export type HeroArt = {
-  id: "mage" | "warrior" | "paladin" | "archer";
+  id: "mage" | "warrior" | "paladin" | "archer" | "druid" | "bard";
   size: number;
   attacks: Record<string, string>;
   source: (action: string) => { name: string; count: number };

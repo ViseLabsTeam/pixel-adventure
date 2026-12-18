@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Plus,
+  Leaf,
+  Music,
   Users,
   RotateCcw,
   Shield,
@@ -14,8 +16,20 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import { classes, type ClassId } from "@umbral/content";
-import type { ClassAvailability, Session } from "@umbral/protocol";
+import {
+  maxPlayers,
+  type ClassAvailability,
+  type Session,
+} from "@umbral/protocol";
 import { api, loadSession } from "../connection/use-campaign";
+const classIcons = {
+  paladin: Shield,
+  warrior: Swords,
+  mage: Sparkles,
+  archer: Crosshair,
+  druid: Leaf,
+  bard: Music,
+};
 function newReservationToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
     byte.toString(16).padStart(2, "0"),
@@ -84,7 +98,8 @@ export function Home({
       }
     };
     void refresh();
-    const timer = setInterval(() => void refresh(), 3000);
+    // Seis celulares pueden compartir el límite de 120 peticiones por IP y minuto.
+    const timer = setInterval(() => void refresh(), 6000);
     return () => {
       cancelled = true;
       clearInterval(timer);
@@ -117,13 +132,8 @@ export function Home({
         reservationToken: reservationToken.current,
       });
       if (currentCode.current === code) {
+        // El cambio de clase ya dispara la consulta inmediata de disponibilidad.
         setClassId(id);
-        setAvailability(
-          await api("class-availability", {
-            code,
-            reservationToken: reservationToken.current,
-          }),
-        );
       }
     } catch (cause) {
       setError(
@@ -248,7 +258,7 @@ export function Home({
           <div className="hero-meta">
             <span>
               <Users size={16} />
-              2–3 viajeros
+              2–{maxPlayers} viajeros
             </span>
             <span>
               <Monitor size={16} />
@@ -351,6 +361,15 @@ export function Home({
                   />
                 </label>
               </div>
+              {availability?.status === "LOBBY" &&
+                availability.playerCount !== undefined && (
+                  <p role="status" className="class-availability">
+                    {availability.playerCount}/{maxPlayers} viajeros ·{" "}
+                    {availability.playerCount >= maxPlayers
+                      ? "Mesa completa."
+                      : "Cada viajero elige una clase distinta."}
+                  </p>
+                )}
               <div
                 className="class-selection"
                 role="radiogroup"
@@ -473,8 +492,8 @@ export function Home({
           <span className="demo-badge">DEMO JUGABLE · VALORES DE PRUEBA</span>
         </div>
         <div className="preview-grid">
-          {(Object.keys(classes) as ClassId[]).map((id, index) => {
-            const Icon = [Shield, Swords, Sparkles, Crosshair][index];
+          {(Object.keys(classes) as ClassId[]).map((id) => {
+            const Icon = classIcons[id];
             return (
               <article className={`preview-card ${id}`} key={id}>
                 <div>

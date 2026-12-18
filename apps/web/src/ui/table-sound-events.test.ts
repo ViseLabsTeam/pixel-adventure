@@ -12,7 +12,14 @@ import {
   transitionSound,
 } from "./table-sound-events";
 
-const classes = ["paladin", "warrior", "mage", "archer"] as const;
+const classes = [
+  "paladin",
+  "warrior",
+  "mage",
+  "archer",
+  "druid",
+  "bard",
+] as const;
 const events = (...kinds: string[]) =>
   kinds.map((kind, i) => ({ kind, id: String(i), text: kind }));
 const game = (revision: number, ...kinds: string[]) =>
@@ -33,7 +40,7 @@ describe("sonidos de mesa", () => {
         names.add(release.sound);
       }
     }
-    expect(names.size).toBe(16);
+    expect(names.size).toBe(classes.length * 4);
   });
   it("cada especie tiene voz y los contraataques no cargan otro ataque", () => {
     const ids = [

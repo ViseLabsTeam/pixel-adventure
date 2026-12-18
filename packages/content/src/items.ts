@@ -1,8 +1,17 @@
-import { classGear, type Gear } from "./gear";
+import { classGear, magicWeapon, type Gear } from "./gear";
 import type { ClassId } from "./public";
 type Slot = "helmet" | "chest" | "weapon" | "boots" | "gloves" | "pants";
-const classIds: ClassId[] = ["paladin", "warrior", "mage", "archer"];
+const classIds: ClassId[] = [
+  "paladin",
+  "warrior",
+  "mage",
+  "archer",
+  "druid",
+  "bard",
+];
 const labels = {
+  druid: "druida",
+  bard: "bardo",
   paladin: "paladín",
   warrior: "guerrero",
   mage: "mago",
@@ -86,12 +95,16 @@ const slotNames = {
   weapon: "Arma",
 };
 const weapons = {
+  druid: "Cayado de avellano",
+  bard: "Laúd de viaje",
   paladin: "Escudo de paladín",
   warrior: "Espada de guerrero",
   mage: "Bastón de mago",
   archer: "Arco de arquera",
 };
 const weaponIds = {
+  druid: "druid-staff",
+  bard: "bard-lute",
   paladin: "paladin-shield",
   warrior: "warrior-sword",
   mage: "mage-staff",
@@ -139,6 +152,8 @@ const inscriptions = [
   ["dodge", "Evasión"],
 ] as const;
 const infernalWeapons = {
+  druid: "Báculo de la flor de ceniza",
+  bard: "Laúd del último volcán",
   warrior: "Mandoble de Varkhul",
   mage: "Cetro del sol cautivo",
   archer: "Arco de la caldera",
@@ -161,7 +176,7 @@ for (const id of classIds) {
   itemDefinitions[id + "-set-eclipse"] = {
     ...weapon,
     name: weapon.name + " del eclipse",
-    ...(id === "mage" ? { magicDamage: 7 } : { physicalDamage: 7 }),
+    ...(magicWeapon(id) ? { magicDamage: 7 } : { physicalDamage: 7 }),
   };
   itemDefinitions[id + "-set-gauntlets"] = {
     ...helm,
@@ -182,7 +197,7 @@ for (const id of classIds) {
   itemDefinitions[id + "-set-inferno"] = {
     ...weapon,
     name: infernalWeapons[id],
-    ...(id === "mage" ? { magicDamage: 10 } : { physicalDamage: 10 }),
+    ...(magicWeapon(id) ? { magicDamage: 10 } : { physicalDamage: 10 }),
   };
   for (const key of [
     "helm",
@@ -235,7 +250,7 @@ for (const base of bases)
       heal: 0,
       restoreResource: 0,
       ...(base.slot === "weapon"
-        ? classId === "mage"
+        ? magicWeapon(classId)
           ? { magicDamage: 2 }
           : { physicalDamage: 2 }
         : {}),

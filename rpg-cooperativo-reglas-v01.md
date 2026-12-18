@@ -1,6 +1,6 @@
 # RPG cooperativo web — Reglas y guardado v0.4
 
-Actualizado: 16 de octubre de 2026.
+Actualizado: 18 de diciembre de 2026.
 
 Este documento consolida las decisiones de la conversación. Las reglas marcadas como confirmadas proceden de decisiones explícitas del usuario. Las interpretaciones, recomendaciones y pendientes no se consideran reglas aprobadas. Las clases, las cifras de estadísticas y el catálogo de ítems permanecen en desarrollo.
 
@@ -13,12 +13,13 @@ Las partidas creadas desde la web usan [tres niveles de tres fases](docs/demo.md
 - Tras el último golpe se muestra la fase superada en el camino al jefe. Cada viajero, incluidos los caídos, abre un cofre propio desde el celular, sin turnos ni límite de tiempo. Elige una [poción](docs/demo.md#expedición-por-fases) para consumirla en combate.
 - La sala fija el tipo de pieza. Al abrir el cofre se sortea con igual probabilidad una de tres variantes de la clase, con bonificación de precisión, esquive o agilidad. Cada jefe garantiza un arma legendaria. La recompensa se equipa y la pieza anterior vuelve a la bolsa. Si falta espacio, el cofre sigue pendiente y todavía no se sortea. Reintentar una apertura confirmada conserva el resultado.
 - El [combate por fases](docs/combate-dungeon.md) añade marcas de peligro, afinidades, flanqueo, sinergias y ataques de oportunidad. Los jefes tienen una presentación de 5,5 segundos previa al primer turno. Sus ataques de zona se potencian al llegar al 50 % de vida.
-- El cofre otorga dos monedas. Antes de confirmar, cada viajero puede participar en un [encuentro opcional](docs/demo.md#encuentros-entre-fases). El santuario misterioso admite una sola elección para toda la mesa. El tesoro final carece de encuentro.
+- En la sala del Rey de los Goblins, dos guardias protegen al jefe y un arquero los acompaña. El rey potencia a su escolta con [brujería](docs/combate-dungeon.md#la-guardia-del-rey). El grupo debe vencer a toda la formación.
+- El cofre otorga dos monedas. Antes de confirmar, cada viajero puede participar en un [encuentro opcional](docs/demo.md#encuentros-entre-fases). El herrero cobra una moneda por grabar una runa en el arma o la pechera equipada. Cada héroe puede tener una sola runa. El santuario misterioso admite una sola elección para toda la mesa. El tesoro final carece de encuentro.
 - La última confirmación inicia la siguiente sala. Se conserva equipo, progreso y recurso, se eliminan los estados temporales y se restaura la vida. Después se aplican los efectos del encuentro, incluida la reducción al 75 % de la vida por pacto o mordida. El tesoro del Rey conduce al Santuario y el de Selene a las Forjas del Abismo. La confirmación conjunta tras el tesoro de Varkhul otorga la victoria.
 
 ## 1. Experiencia y alcance confirmados
 
-- Juego web cooperativo para entre dos y cuatro jugadores.
+- Juego web cooperativo para entre dos y seis jugadores. La pantalla compartida queda fuera de ese cupo.
 - Diseñado principalmente para jugar presencialmente, todos en la misma habitación, con Internet.
 - Una notebook conectada al televisor muestra el tablero, personajes, enemigos, barras de vida y fases de la partida.
 - Al iniciar el encuentro, la cámara de la pantalla compartida se centra en el grupo en sus apariciones. El seguimiento automático da prioridad al personaje activo y a sus compañeros cercanos. La mesa puede ajustar el [modo de cámara](docs/demo.md#cámara-de-la-mesa), explorar manualmente el tablero o ver el mapa completo. Estos controles solo cambian el encuadre. Mantienen el turno, el reloj, las acciones disponibles y las reglas de percepción.
@@ -27,15 +28,19 @@ Las partidas creadas desde la web usan [tres niveles de tres fases](docs/demo.md
 - La demo debe incluir inicio, lobby, configuración y entrada a partida; las cifras actuales son valores de prueba.
 - Aventura automática. El maestro de mesa es un personaje inventado que guía al grupo y resulta ser el villano final sorpresa: pretende causar la muerte de quienes conduce. Esta revelación es información de diseño, no texto del lobby ni del control móvil. En la demo se presenta como El Anfitrión.
 - Estética pixel art.
-- Clases previstas: mago, paladín, arquera y guerrero/caballero. La arquera ya es seleccionable en la demo por indicación posterior del responsable. Nombres definitivos, estadísticas y habilidades pendientes; sus valores actuales son de prueba.
+- La demo del 18 de diciembre de 2026 incluye mago, paladín, arquera, guerrero, druida y bardo. Los nombres, las estadísticas y las habilidades son provisionales.
 - El juego contiene varias salas distribuidas en varias stages. Falta definir la relación exacta entre sala y stage.
 - La partida debe poder guardarse y retomarse con sus datos completos.
+
+### Selección de clase en la demo
+
+En local y online, cada jugador elige una clase libre. Las seis están disponibles desde el principio. Cada clase admite un solo personaje en las partidas nuevas. Los guardados anteriores con clases repetidas conservan la identidad, el inventario, el progreso y las recompensas de cada personaje.
 
 ## 2. Rondas y turnos
 
 ### Confirmado
 
-1. Actúan todos los jugadores, en el orden de sus posiciones en el lobby: jugador 1, jugador 2, jugador 3 y jugador 4.
+1. Los dos a seis jugadores actúan por orden de incorporación al lobby.
 2. Actúan los enemigos.
 3. Comienza la siguiente ronda.
 
@@ -46,7 +51,7 @@ El turno de un jugador tiene dos fases consecutivas:
 
 Después de realizar la acción no se puede volver a mover durante ese turno. Una habilidad utilizada consume su uso o recurso aunque falle el impacto.
 
-Cada jugador dispone de 20 segundos útiles para su turno. La cuenta se pausa durante las animaciones y continúa aunque se desconecte su control. Solo la pantalla compartida muestra la cuenta atrás. Al agotarse, el servidor cierra el turno y avanza al siguiente jugador que corresponda en el orden de la ronda, o a los enemigos si era el último. Si el D20 de un ataque ya acertó y falta su D6, el servidor realiza ese D6 una sola vez, completa el ataque y luego avanza el turno.
+Cada turno nuevo de jugador tiene 45 segundos útiles en la expedición por fases y en los mapas abiertos. Al recuperar la partida se conserva el vencimiento o el saldo pausado del turno en curso. La cuenta se pausa durante las animaciones y continúa aunque se desconecte su control. Solo la pantalla compartida muestra la cuenta atrás. Al agotarse, el servidor cierra el turno y avanza al siguiente jugador que corresponda en el orden de la ronda, o a los enemigos si era el último. Si el D20 de un ataque ya acertó y falta su D6, el servidor realiza ese D6 una sola vez, completa el ataque y luego avanza el turno.
 
 ### Interpretación operativa propuesta
 
@@ -85,7 +90,9 @@ En combate se tira movimiento una vez por turno, antes de moverse. En exploraci�
 | Paladín            |      1 casilla |
 | Guerrero/caballero |      1 casilla |
 | Mago               |     2 casillas |
-| Arquero            |     3 casillas |
+| Arquera            |     3 casillas |
+
+En la demo, la druida y el bardo tienen un alcance provisional de tres casillas.
 
 ### Pendiente
 
@@ -170,9 +177,9 @@ Estas reglas de prueba se consultan en [Personaje → Estados](docs/demo.md#resu
 
 - **Crítico.** Un 6 en el D6 de daño identifica como crítico el impacto que causa daño final positivo. Mantiene el mismo multiplicador ×1,50 que el 5. El 20 del D20 sigue sin bonificación y se conserva la regla de sigilo que sustituye el D6.
 - **Esquiva.** Si el D100 supera la probabilidad de acierto, se calcula la diferencia en puntos porcentuales. Hay esquiva cuando esa diferencia es menor o igual a tres veces la evasión, redondeando el producto al entero más cercano. La evasión vale 0,7 × Esquive + 0,3 × Agilidad del defensor. Por encima del margen hay un fallo común. Un 100 siempre es un fallo simple, sin esquiva ni contraataque.
-- **Contraataque.** Tras esquivar, cada héroe puede responder automáticamente una vez por fase enemiga si el agresor está dentro del alcance básico y hay línea de ataque libre. No consume acción ni recurso y no requiere otra tirada. La base es 8 por el multiplicador de daño del héroe, redondeada hacia abajo. Se suman las bonificaciones de equipo y talentos aplicables y se resta la defensa física o, para el mago, la resistencia mágica. Se respetan la reducción de armadura y la Marca del defensor. La respuesta no activa pasivas ni aplica estados.
+- **Contraataque.** Tras esquivar, cada héroe puede responder automáticamente una vez por fase enemiga si el agresor está dentro del alcance básico y hay línea de ataque libre. No consume acción ni recurso y no requiere otra tirada. La base es 8 por el multiplicador de daño del héroe, redondeada hacia abajo. Se suman las bonificaciones de equipo y talentos aplicables y se resta la defensa física o, para el mago, la druida y el bardo, la resistencia mágica. Se respetan la reducción de armadura y la Marca del defensor. La respuesta no activa pasivas ni aplica estados.
 
-En los ataques y contraataques de la demo, el equipo suma una cantidad fija del tipo de daño del héroe. El mago usa el bono mágico y las otras clases el físico. El bono se suma tras aplicar los multiplicadores y antes de descontar la defensa. La Marca se calcula sobre el resultado positivo. Por ejemplo, con 15 de daño bruto, +2 de equipo y 5 de defensa quedan 12 de daño. Si el enemigo tiene Marca, recibe 15.
+En los ataques y contraataques de la demo, el equipo suma una cantidad fija del tipo de daño del héroe. El mago, la druida y el bardo usan el bono mágico. El paladín, el guerrero y la arquera usan el físico. El bono se suma tras aplicar los multiplicadores y antes de descontar la defensa. La Marca se calcula sobre el resultado positivo. Por ejemplo, con 15 de daño bruto, +2 de equipo y 5 de defensa quedan 12 de daño. Si el enemigo tiene Marca, recibe 15.
 
 ### Recomendaciones operativas propuestas
 
@@ -410,7 +417,7 @@ Las animaciones se reconstruyen desde los eventos o el estado confirmado. No hac
 
 - Cómo se emite y recupera el código privado y cómo cada celular vuelve a controlar su personaje. Se recomienda distinguir el código de entrada al lobby del código para recuperar el guardado.
 - Quién puede guardar, pausar, continuar y cerrar la partida.
-- Reacción a la desconexión del jugador activo o de la pantalla compartida.
+- Reacción a la desconexión de la pantalla compartida. La desconexión del control activo ya está contemplada en el reloj de turno.
 - Política para partidas ganadas/perdidas: conservar como historial y bloquear su continuación, reiniciar o permitir regresar a un guardado previo.
 - Política de compatibilidad con cambios futuros de reglas y contenido.
 
@@ -461,12 +468,18 @@ Estos efectos y valores son de prueba. El ataque debe causar daño y el blanco d
 | Mago · Sobrecarga arcana | Aturdimiento. Puede moverse y pierde el ataque. Superconducción lo amplía a dos fases. | 1 |
 | Arquera · Disparo triple | Marca. Recibe un 25 % más de daño directo tras la defensa, redondeado hacia arriba. Los tres impactos se reparten el daño total al mismo blanco tras descontar la defensa una sola vez. | 2 |
 | Arquera · Flecha del firmamento | Sangrado. Pierde 2 de vida por casilla recorrida. | 2 |
+| Druida · Raíces ancestrales | Raíces. El enemigo permanece en su casilla y aún puede atacar si tiene un objetivo a su alcance. | 1 |
+| Bardo · Acorde de trueno | Aturdimiento. El enemigo puede moverse y pierde el ataque. | 1 |
 
 El [mando](docs/demo.md#habilidades-dirigidas) muestra los objetivos previstos de cada ulti dirigida antes de lanzar. La trayectoria respeta los muros.
 
-- **Furia desatada** abre una fisura horizontal o vertical de hasta cinco casillas. El suelo arde durante dos fases enemigas. Cada enemigo recibe 3 de daño al entrar en el fuego (6 con el talento Magma), como máximo una vez por fase, además de la posible quemadura del ataque.
+- **Furia desatada** abre una fisura horizontal o vertical de hasta cinco casillas. El suelo arde durante dos fases enemigas. Hay una sola fisura activa en el tablero, por lo que una nueva sustituye a la anterior, incluso si la abrió otro guerrero. Cada enemigo recibe 3 de daño al entrar en el fuego (6 con el talento Magma), como máximo una vez por fase, además de la posible quemadura del ataque.
 - **Sobrecarga arcana** alcanza hasta cuatro enemigos. El primero debe estar a dos casillas o menos. Cada salto elige al enemigo vivo más cercano que todavía no recibió el rayo y esté a dos casillas o menos del anterior. Conserva el 85 % de la potencia del salto anterior.
 - **Flecha del firmamento** atraviesa enemigos y prolonga la dirección del tiro hasta seis pasos horizontales o verticales en total. Admite apuntar en diagonal. Cada enemigo aplica la mitad de su armadura, redondeada hacia abajo.
+- **Florecer eterno** golpea a un único enemigo. Al causar daño, restaura hasta 12 de vida a cada personaje vivo del tablero, incluida Elyra.
+- **Acorde de trueno** alcanza al objetivo y a los enemigos de sus ocho casillas vecinas con trayectoria libre desde el objetivo.
+
+El especial **Himno de valor** del bardo restaura hasta 75 puntos de recurso a cada compañero vivo del tablero cuando inflige daño. El bardo queda fuera de ese reparto. Los apoyos respetan los máximos de vida y recurso y se activan también con un golpe letal. Los [talentos](docs/demo.md#nivel-y-talentos) permiten mejorar esas recuperaciones.
 
 La **serpiente del cofre** envenena al causar daño. El personaje pierde 2 de vida al final de su siguiente turno y 4 al final del segundo. Otra mordida no reinicia un veneno activo. El **Eco errante** inflige daño mágico, reducido por la resistencia mágica. La [guía de la demo](docs/demo.md#estados-de-combate) explica cómo consultar los contadores.
 
@@ -477,6 +490,8 @@ El [motor de pasivas](packages/core/src/passives.ts) aplica estas reglas de prue
 - **Paladín · Juramento de hierro.** Absorbe el 30 % del daño directo que recibiría un aliado vivo a una casilla horizontal o vertical tras aplicar su defensa. La transferencia se redondea al entero más cercano y se limita a la vida actual del paladín. La primera transferencia positiva de cada ronda le da 25 de Fe, hasta el tope de 300.
 - **Guerrero · Sed de batalla.** Cada 10 % completo de vida máxima perdida añade un 5 % de daño. Recuperar vida reduce la bonificación según los mismos umbrales.
 - **Arquera · Ojo de halcón.** Durante su turno, hasta dar el primer paso, gana 15 puntos porcentuales de acierto con un máximo del 95 % y un 20 % de daño adicional.
+- **Druida · Brote vital.** Si Espina silvestre causa daño, restaura hasta 4 puntos de vida al personaje vivo del tablero que más vida haya perdido en puntos absolutos. Puede ser la propia Elyra. Los empates se resuelven por orden de turno.
+- **Bardo · Compás compartido.** Si Nota punzante causa daño, el compañero vivo del tablero con menos recurso recupera hasta 25 puntos. El bardo queda excluido. Los empates se resuelven por orden de turno.
 - **Mago · Resonancia elemental.** Sus ataques activan las reacciones siguientes si causan daño. El hielo incluye congelación y escarcha. Al expirar la congelación queda escarcha durante una fase enemiga, sin impedir el movimiento.
 
 | Reacción | Condición | Resultado |

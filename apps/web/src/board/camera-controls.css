@@ -112,6 +112,16 @@
     0 0 0 2px #101710,
     0 2px 6px #061009d9;
 }
+.camera-marker b {
+  position: absolute;
+  z-index: 2;
+  left: -3px;
+  bottom: -3px;
+  padding: 1px 3px;
+  background: #102018;
+  color: #ffe3a1;
+  font-size: 12px;
+}
 .camera-marker img {
   width: 100%;
   height: 100%;

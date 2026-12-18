@@ -12,6 +12,108 @@ function talent<K extends string>(
 }
 
 export const talentTrees = {
+  druid: [
+    {
+      name: "Arboleda",
+      nodes: [
+        talent(
+          "corteza",
+          "Corteza",
+          "+8 de vida máxima y recuperás 8 de vida.",
+          "maxHp",
+          8,
+        ),
+        talent(
+          "resina",
+          "Resina",
+          "+2 de resistencia mágica.",
+          "resistance",
+          2,
+        ),
+        talent(
+          "primavera",
+          "Primavera",
+          "Florecer eterno restaura hasta 5 de vida extra por personaje.",
+          "support",
+          5,
+        ),
+      ],
+    },
+    {
+      name: "Zarzal",
+      nodes: [
+        talent(
+          "aguijon",
+          "Aguijón",
+          "+2 de daño con Espina silvestre.",
+          "basic",
+          2,
+        ),
+        talent(
+          "zarzas",
+          "Zarzas",
+          "+4 de daño con Raíces ancestrales.",
+          "special",
+          4,
+        ),
+        talent(
+          "savia-brava",
+          "Savia brava",
+          "+6 de daño con Florecer eterno.",
+          "ultimate",
+          6,
+        ),
+      ],
+    },
+  ],
+  bard: [
+    {
+      name: "Trova",
+      nodes: [
+        talent(
+          "gira",
+          "De gira",
+          "+6 de vida máxima y recuperás 6 de vida.",
+          "maxHp",
+          6,
+        ),
+        talent("compas", "A compás", "+1 de esquive.", "dodge", 1),
+        talent(
+          "bis",
+          "Bis",
+          "Himno de valor otorga 25 de recurso extra a cada aliado.",
+          "support",
+          25,
+        ),
+      ],
+    },
+    {
+      name: "Tormenta sonora",
+      nodes: [
+        talent(
+          "pua",
+          "Púa de plata",
+          "+2 de daño con Nota punzante.",
+          "basic",
+          2,
+        ),
+        talent(
+          "crescendo",
+          "Crescendo",
+          "+4 de daño con Himno de valor.",
+          "special",
+          4,
+        ),
+        talent(
+          "reverberacion",
+          "Reverberación",
+          "+4 de daño con Acorde de trueno.",
+          "ultimate",
+          4,
+        ),
+      ],
+    },
+  ],
   paladin: [
     {
       name: "Bastión",

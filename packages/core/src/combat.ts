@@ -6,6 +6,16 @@ type Defender = { dodge: number; agility: number };
 export const evasion = (defender: Defender) =>
   (7 * defender.dodge + 3 * defender.agility) / 10;
 
+// La escolta protege de golpes y contraataques, no de daño periódico.
+export function royalProtection(game: Game, enemy: Enemy) {
+  if (game.stage !== 1 || game.dungeon?.room !== 3 || enemy.id !== "final-boss")
+    return 0;
+  return (
+    2 *
+    game.enemies.filter((e) => e.hp > 0 && e.archetypeId === "goblin").length
+  );
+}
+
 // La esquiva distingue fallos según el margen del mismo D100 de impacto.
 export function dodged(roll: number, chance: number, defender: Defender) {
   // Un 100 siempre es un fallo del atacante, incluso contra evasión alta.
@@ -39,7 +49,13 @@ export function counterattack(
     hero.stats.damageType === "magic" ? enemy.resistance : armor(enemy);
   const amount = markedDamage(
     enemy,
-    damage(8, 1, defense - bonus, false, hero.stats.damageMultiplier),
+    damage(
+      8,
+      1,
+      defense + royalProtection(game, enemy) - bonus,
+      false,
+      hero.stats.damageMultiplier,
+    ),
   );
   const lost = damageEnemy(hero, enemy, amount);
   reflectCrystal(game, hero, enemy, lost);

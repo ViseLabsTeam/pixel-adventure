@@ -35,6 +35,8 @@ const spawns = [
   { x: 2, y: 4 },
   { x: 1, y: 2 },
   { x: 2, y: 1 },
+  { x: 1, y: 5 },
+  { x: 0, y: 3 },
 ];
 
 const forgeWalls = {
@@ -83,6 +85,18 @@ export function roomMap(room: Room, stage: Stage = 1) {
   return { minX: 0, minY: 0, width, height: 7, walls };
 }
 
+const royalGuard = [
+  { id: "royal-guard-1", kind: "goblin", name: "Guardia real I", x: 5, y: 2 },
+  { id: "royal-guard-2", kind: "goblin", name: "Guardia real II", x: 5, y: 4 },
+  {
+    id: "royal-archer",
+    kind: "goblin-archer",
+    name: "Arquero real",
+    x: 7,
+    y: 3,
+  },
+];
+
 function roster(stage: Stage, room: Room, content: Content): Enemy[] {
   const templates =
     stage === 3
@@ -103,13 +117,12 @@ function roster(stage: Stage, room: Room, content: Content): Enemy[] {
             [6, 5],
           ]
         : [[6, 3]];
-  return layouts[stage][room - 1].map((kind, index) => {
+  function spawn(kind: string, x: number, y: number): Enemy {
     const template =
       kind === "final-boss"
         ? content.finalBoss
         : templates.find((e) => (e.archetypeId ?? e.id) === kind);
     requireRule(template, "MISSING_ENEMY", "Falta un enemigo de esta sala.");
-    const [x, y] = positions[index];
     return {
       ...structuredClone(template),
       id: kind,
@@ -118,7 +131,17 @@ function roster(stage: Stage, room: Room, content: Content): Enemy[] {
       y,
       hp: template.maxHp,
     };
+  }
+  const enemies = layouts[stage][room - 1].map((kind, index) => {
+    const [x, y] = positions[index];
+    return spawn(kind, x, y);
   });
+  // El rey actúa primero y conserva la prioridad en marcas superpuestas.
+  if (stage === 1 && room === 3) {
+    for (const { id, kind, name, x, y } of royalGuard)
+      enemies.push({ ...spawn(kind, x, y), id, name });
+  }
+  return enemies;
 }
 
 function prepareRoom(game: Game, content: Content, stage: Stage, room: Room) {
@@ -309,9 +332,14 @@ export function validateDungeon(game: Game, content: Content) {
       game.map.walls.length === map.walls.length &&
       game.map.walls.every((w, i) => same(w, map.walls[i])),
   );
-  const enemies = roster(game.stage!, d.room, content);
+  const formation = roster(game.stage!, d.room, content);
+  // Las partidas que ya estaban ante el rey solitario mantienen su formación.
+  const throne = game.stage === 1 && d.room === 3;
+  const enemies =
+    throne && game.enemies.length === 1 ? formation.slice(0, 1) : formation;
   checkSave(
     game.enemies.length === enemies.length &&
+      (!throne || game.enemies[0].id === "final-boss") &&
       enemies.every((t) => {
         const e = game.enemies.find((e) => e.id === t.id);
         return (

@@ -125,6 +125,38 @@ describe("encuentros entre salas", () => {
     );
     expect(kill(bound, 1).players[0].boon).toBeUndefined();
   });
+  it.each(["weapon", "chest"] as const)(
+    "el herrero cobra una moneda por %s solo al dueño y una vez por parada",
+    (slot) => {
+      const game = act(stop(3), open, "two");
+      const paid = act(game, deal(slot));
+      expect(paid.players.map((p) => p.coins)).toEqual([1, 2]);
+      expect(paid.players[0].rune).toBe(game.players[0].equipment[slot]);
+      reject(paid, deal("weapon"), "STOP_USED");
+      const both = act(paid, deal("chest"), "two");
+      expect(both.players.map((p) => p.coins)).toEqual([1, 1]);
+      expect(both.roadStop?.deals).toHaveLength(2);
+      expect(() => validateStage(both, prototype)).not.toThrow();
+      const withoutPiece = act(game, { type: "UNEQUIP", slot });
+      reject(withoutPiece, deal(slot), "NO_GEAR");
+      game.players[0].coins = 0;
+      reject(game, deal(slot), "NO_COINS");
+    },
+  );
+  it("solo reemplaza la runa anterior al grabar otra pieza y conserva el saldo entre fases", () => {
+    const first = act(stop(3), deal("weapon"));
+    const second = act(kill(advance(first), 3), open);
+    expect(second.players[0].coins).toBe(3);
+    reject(second, deal("weapon"), "NO_GEAR");
+    const replaced = act(second, deal("chest"));
+    expect(replaced.players[0]).toMatchObject({
+      coins: 2,
+      rune: second.players[0].equipment.chest,
+    });
+    expect(effectiveStats(replaced, replaced.players[0]).physicalDamage).toBe(
+      effectiveStats(second, second.players[0]).physicalDamage! - 2,
+    );
+  });
   it("graba la pieza del dueño y solo se activa al equiparla", () => {
     const g = stop(3);
     const p = g.players[0];

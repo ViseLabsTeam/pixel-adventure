@@ -4,11 +4,29 @@ const recipes = JSON.parse(
   await readFile("packages/content/actor-recipes.json", "utf8"),
 );
 const manifest = {};
+const generators = {
+  druid: async () => (await import("./prepare-druid.mjs")).prepareDruid(),
+  bard: async () => (await import("./prepare-bard.mjs")).prepareBard(),
+};
 for (const [id, { folder, portraitSource, clips }] of Object.entries(
   recipes.players,
 )) {
   const directory = `assets/${folder}/generated`;
   await mkdir(directory, { recursive: true });
+  if (recipes.players[id].generated) {
+    await generators[id]();
+    manifest[id] = {
+      source:
+        id === "druid"
+          ? "druida/Elyra_D_derecha.gif"
+          : "scripts/prepare-bard.mjs",
+      portrait: folder + "/generated/portrait.png",
+      idlePortrait: folder + "/generated/idle-portrait.webp",
+      animation: "spritesheet-demo",
+      clips: folder + "/generated/animations.json",
+    };
+    continue;
+  }
   await sharp(`assets/${folder}/${portraitSource}`, { page: 0 })
     .trim({ background: "#00000000" })
     .resize({ height: 320, kernel: "nearest" })

@@ -115,7 +115,7 @@ describe("viaje al santuario", () => {
       );
     },
   );
-  it("comienza directamente con percepción, estadísticas iniciales y cuatro posiciones propias", () => {
+  it("comienza directamente con percepción, estadísticas iniciales y seis posiciones propias", () => {
     let game = createGame("direct", "ABC234", prototype);
     enableSanctuary(game, prototype);
     expect(game).toMatchObject({
@@ -123,8 +123,16 @@ describe("viaje al santuario", () => {
       status: "LOBBY",
       perceptionVersion: 1,
     });
-    for (const hero of ["warrior", "mage", "paladin", "archer"] as const)
-      game = addPlayer(game, hero, hero, hero, prototype);
+    const party = [
+      "warrior",
+      "mage",
+      "paladin",
+      "archer",
+      "druid",
+      "bard",
+    ] as const;
+    for (const [slot, hero] of party.entries())
+      game = addPlayer(game, "player-" + slot, hero, hero, prototype);
     const next = resolve(game, null, { type: "START" }, prototype, noDice);
     expect(next.players.map(({ x, y }) => ({ x, y }))).toEqual(
       moonSanctuary.spawns,

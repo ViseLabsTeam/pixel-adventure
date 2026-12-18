@@ -1,6 +1,8 @@
 import { z } from "zod";
 // Custom application code; 4001 is reserved for Colyseus server shutdown.
 export const SESSION_REPLACED = 4401;
+export const maxPlayers = 6;
+export const turnDurationMs = 45_000;
 export const campaignModeSchema = z.enum(["LOCAL", "ONLINE"]);
 export type CampaignMode = z.infer<typeof campaignModeSchema>;
 export const createCampaignSchema = z
@@ -10,7 +12,14 @@ export const createCampaignSchema = z
     stage: z.literal(2).optional(),
   })
   .strict();
-export const classSchema = z.enum(["paladin", "warrior", "mage", "archer"]);
+export const classSchema = z.enum([
+  "paladin",
+  "warrior",
+  "mage",
+  "archer",
+  "druid",
+  "bard",
+]);
 export const roadChoiceSchema = z.enum([
   "potion",
   "gear",
@@ -32,7 +41,7 @@ export const roadStopSchema = z.strictObject({
         result: z.string().min(1).max(180),
       }),
     )
-    .max(4),
+    .max(maxPlayers),
 });
 export const travelSchema = {
   coins: z.number().int().min(0).max(50).optional(),
@@ -42,8 +51,8 @@ export const travelSchema = {
 export const dungeonSchema = z.strictObject({
   room: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   treasure: z.boolean(),
-  claimed: z.array(z.string().min(1)).max(4),
-  ready: z.array(z.string().min(1)).max(4),
+  claimed: z.array(z.string().min(1)).max(maxPlayers),
+  ready: z.array(z.string().min(1)).max(maxPlayers),
 });
 const gearLevel = z.number().int().min(2).max(6);
 const gearValue = z.number().int().positive().max(10);
@@ -86,7 +95,7 @@ export const consecratedPercentSchema = z.literal([25, 75, 15, 45]);
 const passiveSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("paladin"),
-    allyIds: z.array(z.string().min(1)).max(3),
+    allyIds: z.array(z.string().min(1)).max(maxPlayers - 1),
     faithUsed: z.boolean(),
   }),
   z.object({
@@ -94,6 +103,11 @@ const passiveSchema = z.discriminatedUnion("kind", [
     damagePercent: z.number().int().min(0).max(45).multipleOf(5),
   }),
   z.object({ kind: z.literal("archer"), focused: z.boolean() }),
+  z.object({
+    kind: z.literal("druid"),
+    targetId: z.string().min(1).nullable(),
+  }),
+  z.object({ kind: z.literal("bard"), targetId: z.string().min(1).nullable() }),
   z.object({
     kind: z.literal("mage"),
     reactions: z.array(
@@ -145,7 +159,7 @@ export const playerEffectsSchema = effectsSchema.refine((effects) =>
   effects.every(({ kind }) => kind === "poison" || kind === "root"),
 );
 export const enemyEffectsSchema = effectsSchema.refine((effects) =>
-  effects.every(({ kind }) => kind !== "poison" && kind !== "root"),
+  effects.every(({ kind }) => kind !== "poison"),
 );
 export const reservationTokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const availabilitySchema = z.object({
@@ -161,6 +175,7 @@ export const reserveClassSchema = availabilitySchema.extend({
   reservationToken: reservationTokenSchema,
 });
 export interface ClassAvailability {
+  playerCount?: number;
   status: "LOBBY" | "ACTIVE" | "WON" | "LOST";
   occupied: Array<z.infer<typeof classSchema>>;
   reserved: Array<z.infer<typeof classSchema>>;
@@ -450,7 +465,8 @@ const visionSchema = z.strictObject({
   state: z.enum(["idle", "alert", "searching"]),
   cells: z.array(pointSchema).max(32),
 });
-export const attackPathSchema = z.array(pointSchema).min(1).max(6);
+// El acorde del bardo puede alcanzar al blanco y sus ocho vecinos.
+export const attackPathSchema = z.array(pointSchema).min(1).max(9);
 export const hitPartsSchema = z.array(z.number().int().nonnegative()).length(3);
 export const fissureSchema = z.object({
   cells: attackPathSchema.max(5),
@@ -460,8 +476,8 @@ export const fissureSchema = z.object({
 const ultimateSchema = z.object({
   valid: z.boolean(),
   chance: z.number().min(0).max(100),
-  targetIds: z.array(z.string().min(1)).max(6),
-  cells: z.array(pointSchema).max(6),
+  targetIds: z.array(z.string().min(1)).max(9),
+  cells: z.array(pointSchema).max(9),
 });
 const equipmentSlotSchema = z.enum([
   "helmet",
@@ -538,6 +554,7 @@ export const sessionSchema: z.ZodType<Session> = z.object({
 
 export const classAvailabilitySchema: z.ZodType<ClassAvailability> = z.object({
   status: gameStatusSchema,
+  playerCount: nonnegative.max(maxPlayers).optional(),
   occupied: z.array(classSchema),
   reserved: z.array(classSchema),
 });
@@ -569,7 +586,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
   animationUntil: nonnegative,
   animationPending: z.boolean(),
   serverNow: nonnegative,
-  turnRemainingMs: nonnegative.max(20_000),
+  turnRemainingMs: nonnegative.max(turnDurationMs),
   turnDeadlineAt: nonnegative.nullable(),
   id: z.uuid(),
   code: z.string(),
@@ -590,70 +607,72 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
     .object({
       actorId: z.string(),
       targetId: z.string(),
-      targetIds: z.array(z.string()).min(1).max(8).optional(),
+      targetIds: z.array(z.string()).min(1).max(9).optional(),
       path: attackPathSchema.optional(),
       ability: z.enum(["basic", "special", "ultimate"]),
       d20: z.number().int().min(1).max(20),
     })
     .nullable()
     .optional(),
-  players: z.array(
-    pointSchema.extend({
-      ...travelSchema,
-      effects: playerEffectsSchema.optional(),
-      passive: passiveSchema.optional(),
-      resource: nonnegative,
-      id: z.uuid(),
-      name: z.string(),
-      classId: classSchema,
-      progress: progressViewSchema.optional(),
-      crossed: z.literal(true).optional(),
-      tonic: z.number().int().min(1).max(3).optional(),
-      gearReward: rewardSchema.optional(),
-      slot: nonnegative,
-      hp: nonnegative,
-      battleStats: z
-        .object({
-          damageDealt: nonnegative,
-          damageTaken: nonnegative,
-          kills: nonnegative,
-          healing: nonnegative.optional(),
-          criticals: nonnegative.optional(),
-          equipmentFound: nonnegative.optional(),
-        })
-        .optional(),
-      stats: z.object({
-        maxHp: z.number().positive(),
-        accuracy: z.number(),
-        dodge: z.number(),
-        agility: z.number(),
-        defense: z.number(),
-        resistance: z.number(),
-        range: nonnegative,
-        damageType: z.enum(["physical", "magic"]),
-        damageMultiplier: z.number().optional(),
-        physicalDamage: nonnegative.optional(),
-        magicDamage: nonnegative.optional(),
+  players: z
+    .array(
+      pointSchema.extend({
+        ...travelSchema,
+        effects: playerEffectsSchema.optional(),
+        passive: passiveSchema.optional(),
+        resource: nonnegative,
+        id: z.uuid(),
+        name: z.string(),
+        classId: classSchema,
+        progress: progressViewSchema.optional(),
+        crossed: z.literal(true).optional(),
+        tonic: z.number().int().min(1).max(3).optional(),
+        gearReward: rewardSchema.optional(),
+        slot: nonnegative.max(maxPlayers - 1),
+        hp: nonnegative,
+        battleStats: z
+          .object({
+            damageDealt: nonnegative,
+            damageTaken: nonnegative,
+            kills: nonnegative,
+            healing: nonnegative.optional(),
+            criticals: nonnegative.optional(),
+            equipmentFound: nonnegative.optional(),
+          })
+          .optional(),
+        stats: z.object({
+          maxHp: z.number().positive(),
+          accuracy: z.number(),
+          dodge: z.number(),
+          agility: z.number(),
+          defense: z.number(),
+          resistance: z.number(),
+          range: nonnegative,
+          damageType: z.enum(["physical", "magic"]),
+          damageMultiplier: z.number().optional(),
+          physicalDamage: nonnegative.optional(),
+          magicDamage: nonnegative.optional(),
+        }),
+        consecratedBuff: z
+          .object({
+            percent: consecratedPercentSchema,
+            sourcePlayerId: z.string(),
+            appliedRound: nonnegative,
+          })
+          .optional(),
+        inventory: z.array(z.string().nullable()),
+        potions: z.array(z.string().nullable()).length(4),
+        equipment: z.object({
+          helmet: z.string().nullable(),
+          chest: z.string().nullable(),
+          weapon: z.string().nullable(),
+          boots: z.string().nullable(),
+          gloves: z.string().nullable(),
+          pants: z.string().nullable(),
+        }),
       }),
-      consecratedBuff: z
-        .object({
-          percent: consecratedPercentSchema,
-          sourcePlayerId: z.string(),
-          appliedRound: nonnegative,
-        })
-        .optional(),
-      inventory: z.array(z.string().nullable()),
-      potions: z.array(z.string().nullable()).length(4),
-      equipment: z.object({
-        helmet: z.string().nullable(),
-        chest: z.string().nullable(),
-        weapon: z.string().nullable(),
-        boots: z.string().nullable(),
-        gloves: z.string().nullable(),
-        pants: z.string().nullable(),
-      }),
-    }),
-  ),
+    )
+    .max(maxPlayers),
   enemies: z.array(
     pointSchema.extend({
       effects: enemyEffectsSchema.optional(),

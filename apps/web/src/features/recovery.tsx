@@ -1,3 +1,4 @@
+import { travelerName } from "../ui/party";
 import { useState } from "react";
 import type { GameView, Session } from "@umbral/protocol";
 import { api } from "../connection/use-campaign";
@@ -40,7 +41,7 @@ export function Recovery({
             key={p.id}
             onClick={() => void issue(p.id)}
           >
-            {p.name}
+            {travelerName(p, game.players.length)}
           </button>
         ))}
       </div>

@@ -1,8 +1,8 @@
 // Fixtures versionados. No representan el balance definitivo.
 import { courtyardTerrain } from "./courtyard-terrain";
 import { courtyardCollision } from "./courtyard-collision";
+import { courtyardSpawns } from "./courtyard-spawns";
 import {
-  courtyardSpawns,
   courtyardChests,
   courtyardInteractables,
   courtyardEnemies,
@@ -11,6 +11,7 @@ import enemyRecipes from "../enemy-recipes.json";
 import { moonSanctuary } from "./moon-sanctuary";
 import { moonEnemies } from "./moon-enemies";
 import { forgeEnemies } from "./forge-enemies";
+import { roadPrices, treasureCoins } from "./road-economy";
 import { moonSites } from "./moon-sites";
 import lunarPlan from "../moon-sanctuary.json";
 import {
@@ -86,6 +87,32 @@ const basePrototype = {
     },
   },
   classes: {
+    druid: {
+      maxHp: 36,
+      accuracy: 8,
+      dodge: 4,
+      agility: 4,
+      defense: 2,
+      resistance: 5,
+      range: 3,
+      damageType: "magic" as const,
+      damageMultiplier: 1.05,
+      physicalDamage: 1,
+      magicDamage: 7,
+    },
+    bard: {
+      maxHp: 38,
+      accuracy: 9,
+      dodge: 5,
+      agility: 6,
+      defense: 2,
+      resistance: 3,
+      range: 3,
+      damageType: "magic" as const,
+      damageMultiplier: 0.95,
+      physicalDamage: 2,
+      magicDamage: 6,
+    },
     paladin: {
       maxHp: 60,
       accuracy: 7,
@@ -237,6 +264,26 @@ const basePrototype = {
 // Curvas provisionales de la campaña. Los incrementos se aplican antes del equipo.
 // El nivel 1 usa exactamente las cifras del fixture actual.
 export const classGrowth = {
+  druid: {
+    maxHp: 5,
+    accuracy: 0.4,
+    dodge: 0.3,
+    agility: 0.4,
+    defense: 0.3,
+    resistance: 0.6,
+    physicalDamage: 0.1,
+    magicDamage: 0.6,
+  },
+  bard: {
+    maxHp: 4,
+    accuracy: 0.35,
+    dodge: 0.55,
+    agility: 0.5,
+    defense: 0.3,
+    resistance: 0.4,
+    physicalDamage: 0.15,
+    magicDamage: 0.65,
+  },
   paladin: {
     maxHp: 8,
     accuracy: 0.35,
@@ -302,7 +349,9 @@ export function statsAtLevel(
     physicalDamage: score("physicalDamage"),
     magicDamage: score("magicDamage"),
     damageMultiplier:
-      (base.damageMultiplier * score(damageKey)) / base[damageKey],
+      score(damageKey) === base[damageKey]
+        ? base.damageMultiplier
+        : (base.damageMultiplier * score(damageKey)) / base[damageKey],
   };
 }
 
@@ -312,6 +361,8 @@ function levelsFor(id: keyof typeof basePrototype.classes) {
 
 export const prototype = {
   ...basePrototype,
+  roadPrices,
+  treasureCoins,
   progression: {
     levelThresholds,
     talentTrees,
@@ -321,6 +372,8 @@ export const prototype = {
       warrior: levelsFor("warrior"),
       mage: levelsFor("mage"),
       archer: levelsFor("archer"),
+      druid: levelsFor("druid"),
+      bard: levelsFor("bard"),
     },
   },
 };

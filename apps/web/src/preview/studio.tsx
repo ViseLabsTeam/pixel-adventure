@@ -14,6 +14,8 @@ import "./studio.css";
 import { drawMage, spells } from "../animation/mage";
 import { drawWarrior, strikes } from "../animation/warrior";
 import { drawPaladin } from "../animation/paladin";
+import { drawSupport } from "../animation/support-spells";
+import { supportArt } from "../board/support-art";
 import { drawRanger } from "../animation/ranger";
 
 const actors = { ...actorRecipes.enemies, ...actorRecipes.players };
@@ -158,7 +160,8 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
   const spell = mage && Object.hasOwn(spells, action);
   const warrior = id === "warrior";
   const strike = warrior && Object.hasOwn(strikes, action);
-  const otherHero = id === "paladin" || id === "archer";
+  const support = id === "druid" || id === "bard";
+  const otherHero = id === "paladin" || id === "archer" || support;
   const area =
     id === "paladin" && (action === "special" || action === "ultimate");
   const aimedAttack = otherHero && !area && Object.hasOwn(strikes, action);
@@ -166,7 +169,7 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
   const [target, setTarget] = useState({
     x:
       center.x +
-      (spell || (id === "archer" && aimedAttack)
+      (spell || ((id === "archer" || support) && aimedAttack)
         ? 3
         : action === "basic"
           ? (design?.range ?? 1)
@@ -189,7 +192,7 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
   const goblinWalk = goblin && action === "walk";
   const melee = goblin && action === "basic";
   const compare =
-    otherHero ||
+    (otherHero && !support) ||
     warrior ||
     mage ||
     id === "goblin-archer" ||
@@ -198,7 +201,7 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
   const single =
     goblinWalk || (!!design && (id !== "wisp" || action === "walk"));
   const aimed = !!design && action === "basic";
-  const expanded = aimed && design.range === 3;
+  const expanded = (aimed && design.range === 3) || (support && aimedAttack);
   const rows = expanded ? 9 : 5;
   const plan =
     action === "basic" ? flightPlan(id, center, target, 1) : undefined;
@@ -249,6 +252,20 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
     return () => cancelAnimationFrame(frame);
   }, [end, playing, speed]);
   useEffect(() => {
+    if ((id === "druid" || id === "bard") && refined.current && clip) {
+      const fx = effects ? refined.current.getContext("2d") : null;
+      drawSupport(
+        id,
+        refined.current,
+        clip,
+        action,
+        ms / clip.duration,
+        (target.x - center.x) * 70,
+        (target.y - center.y) * 70,
+        fx ?? undefined,
+      );
+      return;
+    }
     if (canvas.current && clip)
       drawStage(canvas.current, clip, ms, target, effects);
     if (full && refined.current && clip) {
@@ -297,7 +314,7 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
     <div className={compare ? "workbench comparison" : "workbench"}>
       <section>
         <div className="views">
-          {(single ? [true] : compare ? [false, true] : [false]).map(
+          {(single || support ? [true] : compare ? [false, true] : [false]).map(
             (draft) => (
               <div key={String(draft)}>
                 {compare && (
@@ -337,7 +354,11 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
                         disabled={
                           !!full ||
                           distance === 0 ||
-                          (warrior || id === "paladin" || id === "archer"
+                          (warrior ||
+                          id === "paladin" ||
+                          id === "archer" ||
+                          id === "druid" ||
+                          id === "bard"
                             ? !directed ||
                               !draft ||
                               distance > classes[id].range
@@ -522,7 +543,7 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
       {!full && aimedAttack && (
         <p>
           Elegí{" "}
-          {id === "archer"
+          {id === "archer" || support
             ? "un destino de una a tres casillas"
             : "una casilla vecina"}{" "}
           en «En juego». Desactivá «Efectos» para revisar el gesto.
@@ -610,12 +631,13 @@ export function Studio() {
       ? (value as Actor)
       : "goblin-archer";
   });
-  const [action, setAction] = useState(() =>
-    Object.hasOwn(classes, id) &&
-    new URLSearchParams(location.search).get("animacion") === "ultimate"
-      ? "ultimate"
-      : "basic",
-  );
+  const [action, setAction] = useState(() => {
+    const requested = new URLSearchParams(location.search).get("animacion");
+    if (!requested || !(id in actorRecipes.players)) return "basic";
+    const recipe =
+      actorRecipes.players[id as keyof typeof actorRecipes.players];
+    return Object.hasOwn(recipe.clips, requested) ? requested : "basic";
+  });
   useEffect(() => {
     document.title = "Umbral · Vista previa de animaciones";
   }, []);
@@ -668,13 +690,16 @@ export function Studio() {
               )
               .map((k) => (
                 <option key={k} value={k}>
-                  {id === "warrior" && strikes[k]
-                    ? strikes[k]
-                    : id === "mage" && spells[k]
-                      ? spells[k]
-                      : hasDesign(id) && k === "walk"
-                        ? designs[id].move
-                        : labels[k]}
+                  {(id === "druid" || id === "bard") &&
+                  supportArt(id).attacks[k]
+                    ? supportArt(id).attacks[k]
+                    : id === "warrior" && strikes[k]
+                      ? strikes[k]
+                      : id === "mage" && spells[k]
+                        ? spells[k]
+                        : hasDesign(id) && k === "walk"
+                          ? designs[id].move
+                          : labels[k]}
                 </option>
               ))}
           </select>

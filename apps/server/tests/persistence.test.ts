@@ -1,6 +1,11 @@
 import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { moonSanctuary, talentTrees } from "@umbral/content";
+import {
+  classAvailabilitySchema,
+  gameViewSchema,
+  type Session,
+} from "@umbral/protocol";
 // Default to successful attacks. A dodge fixture overrides only the D100.
 // Keep IDs and loot draws real.
 const combatRoll = vi.hoisted(() => ({ d100: 1, drawsD3: 0, drawsD2: 0 }));
@@ -868,7 +873,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
         bossIntroUntil: start + 5500,
         animationUntil: start + 5500,
         turnDeadlineAt: null,
-        turnRemainingMs: 20000,
+        turnRemainingMs: 45_000,
         dungeon: { room: 3, treasure: false },
       });
       const roll = command(boss.revision, "ROLL_MOVEMENT");
@@ -884,7 +889,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       expect((await read()).turnDeadlineAt).toBeNull();
       clock.mockReturnValue(start + 5500);
       expect(await api.tickTurn(boss.id)).toBe(true);
-      expect((await read()).turnDeadlineAt).toBe(start + 5500 + 20000);
+      expect((await read()).turnDeadlineAt).toBe(start + 5500 + 45_000);
       const accepted = await api.execute(first.token, roll, online);
       expect(accepted.revision).toBe(boss.revision + 1);
       expect((await read()).bossIntroUntil).toBeUndefined();
@@ -948,7 +953,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       expect(next).toMatchObject({
         stage: 2,
         activePlayerId: first.playerId,
-        turnRemainingMs: 20_000,
+        turnRemainingMs: 45_000,
         dungeon: { room: 2, treasure: false, claimed: [], ready: [] },
       });
       expect(next.players[1].equipment).toEqual(after.players[1].equipment);
@@ -960,6 +965,68 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       clock.mockRestore();
     }
   });
+  it.each(["smith", "mimic"] as const)(
+    "acepta dos tratos personales simultáneos de %s sin repetir el cobro o la tirada",
+    async (kind) => {
+      const { treasure, first, second, online } = await enterTreasure();
+      treasure.roadStop = { kind, deals: [] };
+      await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+        JSON.stringify(treasure),
+        treasure.id,
+      ]);
+      const clock = vi
+        .spyOn(Date, "now")
+        .mockReturnValue(treasure.animationUntil! + 1);
+      try {
+        const actors = [first, second];
+        for (const [i, actor] of actors.entries())
+          await api.execute(
+            actor.token,
+            {
+              ...command(treasure.revision + i, "OPEN_TREASURE"),
+              action: { type: "OPEN_TREASURE", potion: null },
+            },
+            online,
+          );
+        const deal = (revision: number) => ({
+          ...command(revision, "ROAD_DEAL"),
+          action: {
+            type: "ROAD_DEAL",
+            choice: kind === "smith" ? "chest" : "risk",
+          },
+        });
+        const before = combatRoll.drawsD2;
+        // Aunque haya sido otra persona, no se puede omitir la apertura de su cofre.
+        await expect(
+          api.execute(first.token, deal(treasure.revision + 1), online),
+        ).rejects.toMatchObject({ code: "STALE_REVISION" });
+        const requests = actors.map(() => deal(treasure.revision + 2));
+        const send = () =>
+          Promise.all(
+            actors.map((p, i) => api.execute(p.token, requests[i], online)),
+          );
+        const receipts = await send();
+        const saved = await api.readGame(treasure.id);
+        expect(saved.roadStop?.deals).toHaveLength(2);
+        expect(saved.players.map((p) => p.coins)).toEqual(
+          kind === "smith" ? [1, 1] : [2, 2],
+        );
+        if (kind === "smith")
+          for (const p of saved.players) expect(p.rune).toBe(p.equipment.chest);
+        expect(await send()).toEqual(receipts);
+        await expect(
+          api.execute(first.token, deal(saved.revision), online),
+        ).rejects.toMatchObject({ code: "STOP_USED" });
+        await expect(
+          api.execute(first.token, deal(treasure.revision + 1), online),
+        ).rejects.toMatchObject({ code: "STALE_REVISION" });
+        expect(await api.readGame(treasure.id)).toEqual(saved);
+        expect(combatRoll.drawsD2 - before).toBe(kind === "mimic" ? 2 : 0);
+      } finally {
+        clock.mockRestore();
+      }
+    },
+  );
   it("admite aperturas y confirmaciones simultáneas entre viajeros sin conceder tiradas extra ni aceptar otra sala", async () => {
     const { game, treasure, first, second, online } = await enterTreasure();
     const clock = vi
@@ -1369,6 +1436,219 @@ describe("PostgreSQL real: integridad y recuperación", () => {
     ).toEqual(receipt);
     expect((await api.readGame(game.id)).revision).toBe(saved.revision);
   });
+  async function fourPlayers(mode: "LOCAL" | "ONLINE") {
+    const host = await api.createCampaign({
+      mode,
+      ...(mode === "ONLINE" ? { dungeon: true } : {}),
+    });
+    const { campaignId, code } = host.session;
+    campaigns.push(campaignId);
+    const players: Session[] = [];
+    for (const classId of ["paladin", "warrior", "mage", "archer"] as const) {
+      const { session } = await api.joinCampaign({
+        code,
+        name: classId,
+        classId,
+      });
+      players.push(session);
+    }
+    expect(
+      classAvailabilitySchema.parse(await api.classAvailability({ code })),
+    ).toMatchObject({
+      playerCount: 4,
+      occupied: ["paladin", "warrior", "mage", "archer"],
+      reserved: [],
+    });
+    return { host, campaignId, code, players };
+  }
+  it("reserva un solo último asiento y conserva el turno al recuperar la sexta sesión", async () => {
+    const { host, campaignId, code, players } = await fourPlayers("LOCAL");
+    const druid = { code, classId: "druid", reservationToken: "f".repeat(64) };
+    await api.reserveClass(druid);
+    players.push(
+      (
+        await api.joinCampaign({
+          ...druid,
+          name: "Elyra",
+        })
+      ).session,
+    );
+    expect(await api.classAvailability({ code })).toMatchObject({
+      playerCount: 5,
+      occupied: ["paladin", "warrior", "mage", "archer", "druid"],
+    });
+    const options = [
+      { code, classId: "bard", reservationToken: "c".repeat(64) },
+      { code, classId: "bard", reservationToken: "d".repeat(64) },
+    ];
+    const attempts = await Promise.allSettled(
+      options.map((o) => api.reserveClass(o)),
+    );
+    expect(attempts.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(attempts.find((r) => r.status === "rejected")).toMatchObject({
+      reason: { code: "CLASS_TAKEN" },
+    });
+    const winner = options[attempts.findIndex((r) => r.status === "fulfilled")];
+    await expect(
+      api.joinCampaign({ code, name: "Intruso", classId: "warrior" }),
+    ).rejects.toMatchObject({ code: "CLASS_TAKEN" });
+    await expect(
+      api.joinCampaign({ code, name: "Intruso", classId: winner.classId }),
+    ).rejects.toMatchObject({ code: "CLASS_TAKEN" });
+    players.push(
+      (await api.joinCampaign({ ...winner, name: "Sexto" })).session,
+    );
+    const full = await api.readGame(campaignId);
+    expect(full.players.map((p) => p.slot)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(full.players.map((p) => p.id)).toEqual(
+      players.map((p) => p.playerId),
+    );
+    await expect(
+      api.joinCampaign({ code, name: "Extra", classId: "warrior" }),
+    ).rejects.toMatchObject({ code: "LOBBY_FULL" });
+    expect(await api.readGame(campaignId)).toEqual(full);
+    const online = players.map((p) => p.playerId!);
+    const start = command(full.revision, "START");
+    await expect(
+      api.execute(host.session.token, start, online.slice(0, 5)),
+    ).rejects.toMatchObject({ code: "PLAYER_OFFLINE" });
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      await api.execute(host.session.token, start, online);
+      for (const [i, p] of players.slice(0, 5).entries()) {
+        const turn = await api.readGame(campaignId);
+        expect(turn).toMatchObject({
+          activePlayerId: p.playerId,
+          turnDeadlineAt: now + 45_000,
+          turnRemainingMs: 45_000,
+        });
+        await api.execute(p.token, command(turn.revision, "END_TURN"), online);
+        expect((await api.readGame(campaignId)).activePlayerId).toBe(
+          online[i + 1],
+        );
+      }
+      const sixth = await api.readGame(campaignId);
+      clock.mockReturnValue(now + 44_999);
+      const restored = await api.recoverCampaign(host.recoveryCode);
+      const claim = await api.reclaimPlayer(restored.session.token, online[5]);
+      const replacement = await api.claimPlayer(claim.claimCode);
+      expect(replacement.session.playerId).toBe(online[5]);
+      await expect(api.authenticate(players[5].token)).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+      });
+      for (const other of players.slice(0, 5)) {
+        expect((await api.authenticate(other.token)).playerId).toBe(
+          other.playerId,
+        );
+      }
+      expect((await api.authenticate(replacement.session.token)).playerId).toBe(
+        online[5],
+      );
+      expect(await api.tickTurn(campaignId)).toBe(false);
+      expect(await api.readGame(campaignId)).toEqual(sixth);
+      clock.mockReturnValue(now + 45_000);
+      expect(await api.tickTurn(campaignId)).toBe(true);
+      expect(await api.readGame(campaignId)).toMatchObject({
+        round: 2,
+        activePlayerId: online[0],
+        turnRemainingMs: 45_000,
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  }, 25000);
+  it("proyecta cuatro aliados adyacentes y confirma seis cofres online a la vez, sin duplicar la tirada", async () => {
+    const { host, campaignId, code, players } = await fourPlayers("ONLINE");
+    for (const classId of ["druid", "bard"])
+      players.push(
+        (await api.joinCampaign({ code, name: classId, classId })).session,
+      );
+    const online = players.map((p) => p.playerId!);
+    await api.execute(host.session.token, command(6, "START"), online);
+    const game = await api.readGame(campaignId);
+    const auth = await api.authenticate(players[0].token);
+    const view = () =>
+      gameViewSchema.parse(api.projectView(game, auth, online, null));
+    [
+      [1, 3],
+      [1, 2],
+      [0, 3],
+      [1, 4],
+      [2, 3],
+      [2, 5],
+    ].forEach(([x, y], slot) => Object.assign(game.players[slot], { x, y }));
+    expect(view().players[0].passive).toMatchObject({
+      kind: "paladin",
+      allyIds: online.slice(1, 5),
+    });
+    expect(view().turnRemainingMs).toBe(45_000);
+    game.players[4].x = 1;
+    game.players[4].y = 5;
+    Object.assign(game.enemies[0], { x: 2, y: 3, hp: 1 });
+    game.enemies[1].hp = 0;
+    game.phase = "ACTION";
+    game.actionUsed = true;
+    game.pendingAttack = {
+      actorId: online[0],
+      targetId: game.enemies[0].id,
+      ability: "basic",
+      d20: 20,
+    };
+    await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+      JSON.stringify(game),
+      game.id,
+    ]);
+    await api.execute(
+      players[0].token,
+      command(game.revision, "ROLL_ATTACK_D6"),
+      online,
+    );
+    const treasure = await api.readGame(campaignId);
+    const clock = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(treasure.animationUntil! + 1);
+    try {
+      const initialDraws = combatRoll.drawsD3;
+      const opens = players.map(() => ({
+        ...command(treasure.revision, "OPEN_TREASURE"),
+        action: { type: "OPEN_TREASURE", potion: null },
+      }));
+      const receipts = await Promise.all(
+        players.map((p, i) => api.execute(p.token, opens[i], online)),
+      );
+      const claimed = await api.readGame(campaignId);
+      const projected = gameViewSchema.parse(
+        api.projectView(claimed, auth, online, null),
+      );
+      expect(projected.dungeon?.claimed.slice().sort()).toEqual(
+        [...online].sort(),
+      );
+      for (const [slot, p] of claimed.players.entries()) {
+        const id = online[slot] + ":treasure:1:1";
+        expect(p.equipment.helmet).toBe(id);
+        expect(claimed.items[id].ownerId).toBe(p.id);
+      }
+      await Promise.all(
+        players.map((p) =>
+          api.execute(p.token, command(claimed.revision, "READY_ROOM"), online),
+        ),
+      );
+      const next = await api.readGame(campaignId);
+      expect(next).toMatchObject({
+        dungeon: { room: 2, treasure: false },
+        activePlayerId: online[0],
+        turnRemainingMs: 45_000,
+      });
+      expect(await api.execute(players[5].token, opens[5], online)).toEqual(
+        receipts[5],
+      );
+      expect(await api.readGame(campaignId)).toEqual(next);
+      expect(combatRoll.drawsD3).toBe(initialDraws + 6);
+    } finally {
+      clock.mockRestore();
+    }
+  }, 25000);
   it("reserva y recupera a la arquera como cuarta clase", async () => {
     const host = await api.createCampaign();
     campaigns.push(host.session.campaignId);
@@ -2268,7 +2548,7 @@ it("vence el turno desconectado y conserva el recibo previo", async () => {
     const after = await api.readGame(start.id);
     expect(after.activePlayerId).toBe(f.two.playerId);
     expect(after.revision).toBe(before.revision + 1);
-    expect(after.turnDeadlineAt).toBe(before.turnDeadlineAt! + 20_001);
+    expect(after.turnDeadlineAt).toBe(before.turnDeadlineAt! + 45_001);
     expect(await api.execute(f.one.token, prior, [])).toEqual(receipt);
     await api.tickTurn(start.id);
     expect(await api.readGame(start.id)).toEqual(after);
@@ -2441,8 +2721,8 @@ it("inicializa una sola vez el reloj de una campaña guardada sin temporizador",
     await api.tickTurn(old.id);
     const initialized = await api.readGame(old.id);
     expect(initialized.revision).toBe(old.revision);
-    expect(initialized.turnRemainingMs).toBe(20_000);
-    expect(initialized.turnDeadlineAt).toBe(now + 20_000);
+    expect(initialized.turnRemainingMs).toBe(45_000);
+    expect(initialized.turnDeadlineAt).toBe(now + 45_000);
     await api.tickTurn(old.id);
     expect(await api.readGame(old.id)).toEqual(initialized);
   } finally {
@@ -2450,7 +2730,7 @@ it("inicializa una sola vez el reloj de una campaña guardada sin temporizador",
   }
 });
 
-it("el único sobreviviente recupera los 20 segundos al vencer su turno aunque repita como actor", async () => {
+it("el único sobreviviente recupera los 45 segundos al vencer su turno aunque repita como actor", async () => {
   const f = await setup();
   const game = await api.readGame(f.host.session.campaignId);
   game.players[0].hp = 0;
@@ -2469,8 +2749,8 @@ it("el único sobreviviente recupera los 20 segundos al vencer su turno aunque r
     const next = await api.readGame(game.id);
     expect(next.round).toBe(game.round + 1);
     expect(next.activePlayerId).toBe(game.activePlayerId);
-    expect(next.turnRemainingMs).toBe(20_000);
-    expect(next.turnDeadlineAt).toBe(now + 20_000);
+    expect(next.turnRemainingMs).toBe(45_000);
+    expect(next.turnDeadlineAt).toBe(now + 45_000);
   } finally {
     clock.mockRestore();
   }
@@ -2507,7 +2787,7 @@ it("guarda la fase enemiga completa si supera los 40 eventos y no la duplica al 
   );
 });
 
-it("el vencimiento del último jugador cierra la ronda y reinicia los 20 segundos", async () => {
+it("el vencimiento del último jugador cierra la ronda y reinicia los 45 segundos", async () => {
   const f = await setup();
   const game = await api.readGame(f.host.session.campaignId);
   game.activePlayerId = f.two.playerId!;
@@ -2524,8 +2804,8 @@ it("el vencimiento del último jugador cierra la ronda y reinicia los 20 segundo
     const next = await api.readGame(game.id);
     expect(next.round).toBe(game.round + 1);
     expect(next.activePlayerId).toBe(f.one.playerId);
-    expect(next.turnRemainingMs).toBe(20_000);
-    expect(next.turnDeadlineAt).toBe(now + 20_000);
+    expect(next.turnRemainingMs).toBe(45_000);
+    expect(next.turnDeadlineAt).toBe(now + 45_000);
   } finally {
     clock.mockRestore();
   }

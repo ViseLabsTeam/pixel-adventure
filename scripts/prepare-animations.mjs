@@ -13,6 +13,12 @@ for (const [id, recipe] of Object.entries(catalog)) {
   timings[id] = {};
   const dir = "assets/" + folder + "/generated";
   await mkdir(dir, { recursive: true });
+  if (recipe.generated) {
+    const clips = JSON.parse(await readFile(dir + "/animations.json", "utf8"));
+    for (const action of Object.keys(actions))
+      timings[id][action] = clips[action].duration;
+    continue;
+  }
   for (const [action, file] of Object.entries(actions)) {
     const source = "assets/" + folder + "/" + file;
     const info = await sharp(source).metadata();
@@ -98,7 +104,7 @@ for (const [id, recipe] of Object.entries(catalog)) {
 await writeFile(
   "packages/content/src/animation-timings.ts",
   await format(
-    "// Generated from the original GIF delays by assets:prepare.\nexport const movementStepMs = " +
+    "// Generated from animation frame delays by assets:prepare.\nexport const movementStepMs = " +
       movementStepMs +
       ";\nexport const animationTimings = " +
       JSON.stringify(timings, null, 2) +

@@ -32,6 +32,8 @@ export const attackEffects: Record<
   warrior: { special: "sunder", ultimate: "burn" },
   mage: { special: "freeze", ultimate: "stun" },
   archer: { special: "mark", ultimate: "bleed" },
+  druid: { special: "root" },
+  bard: { ultimate: "stun" },
 };
 
 export function findEffect(target: Carrier, kind: Kind) {
@@ -46,6 +48,8 @@ export function applyEffect(target: Carrier, kind: Kind, sourceId: string) {
   // Reiniciar el veneno en cada golpe impediría que llegara al segundo pulso.
   if (kind === "poison" && prior) return;
   const { duration, name } = definitions[kind];
+  // Un acorde no acorta la Superconducción que ya aplicó el mago.
+  if (kind === "stun" && prior && prior.remaining > duration) return;
   if (prior) {
     prior.sourceId = sourceId;
     prior.remaining = duration;

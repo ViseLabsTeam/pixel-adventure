@@ -1,5 +1,5 @@
 import type { Ability, Enemy, Game, Player, Point } from "./index";
-import { addEvent, damageEnemy, damagePlayer } from "./combat";
+import { addEvent, damageEnemy, damagePlayer, royalProtection } from "./combat";
 import { applyEffect, findEffect } from "./status-effects";
 import { clearPath, distance, same } from "./targeting";
 
@@ -42,10 +42,12 @@ export function tacticalDamage(
       effect.sourceId !== player.id,
   );
   const affinity = element(player, ability, enemy);
+  const protection = royalProtection(game, enemy);
   const reasons: string[] = [];
   if (flank) reasons.push("Flanqueo +3");
   if (cooperation) reasons.push("Sinergia +2");
   if (affinity) reasons.push(affinity > 0 ? "Debilidad +3" : "Resistencia −3");
+  if (protection) reasons.push(`Guardia real −${protection}`);
   if (reasons.length)
     addEvent(
       game,
@@ -54,7 +56,29 @@ export function tacticalDamage(
       undefined,
       { actorId: player.id, targetId: enemy.id, ability },
     );
-  return (flank ? 3 : 0) + (cooperation ? 2 : 0) + affinity;
+  return (flank ? 3 : 0) + (cooperation ? 2 : 0) + affinity - protection;
+}
+
+// La brujería dura solo esta fase. Capturamos al lanzador antes de que
+// expire su aturdimiento y consultamos su vida al atacar cada escolta.
+export function castRoyalHex(game: Game) {
+  if (game.stage !== 1 || game.dungeon?.room !== 3) return;
+  const king = game.enemies.find((e) => e.id === "final-boss");
+  if (
+    !king?.hp ||
+    findEffect(king, "stun") ||
+    !game.enemies.some((e) => e !== king && e.hp > 0)
+  )
+    return;
+  const bonus = 2;
+  addEvent(
+    game,
+    "BOSS_POWER",
+    `Brujería real · La escolta gana +${bonus} de daño en sus ataques esta fase.`,
+    undefined,
+    { actorId: king.id },
+  );
+  return { king, bonus };
 }
 
 // Una única reacción por héroe al entrar en alcance, independiente
@@ -162,7 +186,11 @@ export function resolveHazards(game: Game) {
       (p) => p.hp > 0 && !p.crossed && same(p, point),
     );
     if (!target) continue;
-    const boss = game.dungeon?.room === 3;
+    const boss =
+      game.dungeon?.room === 3 &&
+      ["final-boss", "selene", "varkhul"].includes(
+        enemy.archetypeId ?? enemy.id,
+      );
     const empowered = boss && enemy.hp * 2 <= enemy.maxHp;
     const amount = damagePlayer(target, empowered ? 5 : boss ? 4 : 2);
     const detail = { actorId: enemy.id, targetId: target.id };

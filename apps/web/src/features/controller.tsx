@@ -1,3 +1,4 @@
+import { travelerName } from "../ui/party";
 import { useEffect, useState, type CSSProperties } from "react";
 import {
   ArrowUp,
@@ -8,10 +9,8 @@ import {
   Shield,
   Sparkles,
   Backpack,
+  BookOpen,
   Gift,
-  Hand,
-  Shirt,
-  Footprints,
   FlaskConical,
   Crosshair,
   Wind,
@@ -20,12 +19,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import {
-  classes,
-  equipmentSlots,
-  abilities,
-  combatPresentation,
-} from "@umbral/content";
+import { classes, abilities, combatPresentation } from "@umbral/content";
 import type { Session, GameView } from "@umbral/protocol";
 import type { CampaignConnection } from "../connection/use-campaign";
 import { ResourceBar } from "../ui/resource-bar";
@@ -34,7 +28,8 @@ import { useImpactPresentation } from "../ui/use-impact-presentation";
 import { DieButtonArt } from "../ui/die-button-art";
 import { DiceRoll } from "../ui/dice-roll";
 import { InventoryDialog, type InventorySelection } from "./inventory-dialog";
-import { GearReward, rarityName } from "./gear-info";
+import { HeroInventory, HeroSheet } from "./hero-journal";
+import { SkillBar } from "./skill-bar";
 import { siteActions } from "./site-actions";
 import { StatusGuide, StatusBadges } from "./status-guide";
 import { PassiveGuide } from "./passive-guide";
@@ -65,7 +60,9 @@ export function Controller({
   const { game, connected, pending, command, select } = connection;
   const [target, setTarget] = useState("");
   const [selectedAbility, setSelectedAbility] = useState<Ability>("basic");
-  const [view, setView] = useState<"character" | "inventory">("character");
+  const [view, setView] = useState<"character" | "inventory" | "sheet">(
+    "character",
+  );
   const [inventorySelection, setInventorySelection] =
     useState<InventorySelection | null>(null);
   useEffect(() => {
@@ -255,31 +252,6 @@ export function Controller({
       Icon: WandSparkles,
     },
   ];
-  const itemIcon = (
-    item: GameView["items"][string] | undefined,
-    slot = item?.slot,
-  ) =>
-    item?.heal ? (
-      <FlaskConical />
-    ) : slot === "gloves" ? (
-      <Hand />
-    ) : slot === "pants" || slot === "boots" ? (
-      <Footprints />
-    ) : slot === "chest" ? (
-      <Shirt />
-    ) : slot === "weapon" ? (
-      player.classId === "mage" ? (
-        <WandSparkles />
-      ) : player.classId === "archer" ? (
-        <Crosshair />
-      ) : player.classId === "paladin" ? (
-        <Shield />
-      ) : (
-        <Swords />
-      )
-    ) : (
-      <Shield />
-    );
   return (
     <main className="controller" data-hero={player.classId}>
       <nav
@@ -315,6 +287,15 @@ export function Controller({
           Inventario
           <small>{player.inventory.filter(Boolean).length}/4</small>
         </button>
+        <button
+          id="tab-sheet"
+          role="tab"
+          aria-selected={view === "sheet"}
+          aria-controls="panel-sheet"
+          onClick={() => setView("sheet")}
+        >
+          <BookOpen size={16} /> Ficha
+        </button>
       </nav>
       <div
         id="panel-character"
@@ -340,7 +321,7 @@ export function Controller({
                       ? "La expedición ha caído"
                       : active
                         ? "Es tu turno"
-                        : `Turno de ${current?.name ?? "la mesa"}`}
+                        : `Turno de ${current ? travelerName(current, game.players.length) : "la mesa"}`}
             </strong>
             <small>
               RONDA {game.round} ·{" "}
@@ -401,7 +382,9 @@ export function Controller({
             <div className="hero-identity">
               <div>
                 <span className="eyebrow">{classInfo.name}</span>
-                <h1 title={player.name}>{player.name}</h1>
+                <h1 title={player.name}>
+                  {travelerName(player, game.players.length)}
+                </h1>
               </div>
               <TalentMenu
                 duringCombat={!!game.dungeon}
@@ -557,21 +540,6 @@ export function Controller({
                 <span>UNA POR TURNO</span>
               )}
             </div>
-            <div className="attack-name">
-              <Swords />
-              <div>
-                <h3>
-                  {selectedAbility === "basic"
-                    ? classes[player.classId].attack
-                    : abilities[player.classId][selectedAbility]}
-                </h3>
-                <small>
-                  {selectedAbility === "ultimate" && !paladinAbility
-                    ? "Consultá el alcance en Estados"
-                    : `Alcance: ${player.stats.range} ${player.stats.range === 1 ? "casilla" : "casillas"}`}
-                </small>
-              </div>
-            </div>
             <label className="field-label">
               {paladinAbility ? "Efecto de la habilidad" : "Elegí un objetivo"}
             </label>
@@ -630,42 +598,12 @@ export function Controller({
                 )}
               </div>
             )}
-            <div className="special-actions">
-              {(["special", "ultimate"] as const).map((ability) => (
-                <button
-                  key={ability}
-                  className={`button ability-button ${selectedAbility === ability ? "selected" : ""}`}
-                  aria-pressed={selectedAbility === ability}
-                  disabled={
-                    !canAct ||
-                    !!game.pendingAttack ||
-                    (player.classId !== "paladin" &&
-                      selectedAbility !== ability &&
-                      (!enemyIdsInRange.includes(target) ||
-                        !aim(game.targets[target], ability)?.valid)) ||
-                    (player.classId === "paladin" &&
-                      ability === "ultimate" &&
-                      nearbyEnemies.length === 0) ||
-                    player.resource < (ability === "special" ? 100 : 300)
-                  }
-                  onClick={() =>
-                    setSelectedAbility(
-                      selectedAbility === ability ? "basic" : ability,
-                    )
-                  }
-                >
-                  <Sparkles size={16} />
-                  <span>
-                    {abilities[player.classId][ability]}
-                    <small>
-                      {ability === "special"
-                        ? "Especial · consume 1/3"
-                        : "Ulti · consume 3/3"}
-                    </small>
-                  </span>
-                </button>
-              ))}
-            </div>
+            <SkillBar
+              player={shownPlayer}
+              selected={selectedAbility}
+              select={setSelectedAbility}
+              disabled={!canAct || !!game.pendingAttack}
+            />
             {paladinAbility && (
               <button
                 className="button primary"
@@ -794,144 +732,33 @@ export function Controller({
       </div>
       <div
         id="panel-inventory"
-        className="controller-screen inventory-screen"
+        className="controller-screen journal-screen"
         role="tabpanel"
         aria-labelledby="tab-inventory"
         hidden={view !== "inventory"}
       >
-        <section className="panel inventory">
-          <div className="panel-heading">
-            <h2>
-              <Backpack size={18} /> Inventario
-            </h2>
-            {shownPlayer.gearReward ? (
-              <GearReward
-                key={shownPlayer.gearReward.level}
-                reward={shownPlayer.gearReward}
-                player={shownPlayer}
-                items={game.items}
-                enabled={
-                  enabled &&
-                  player.hp > 0 &&
-                  !game.pendingAttack &&
-                  !attackInFlight
-                }
-                claim={(level) =>
-                  command({ type: "CLAIM_GEAR", level }, game.revision)
-                }
-              />
-            ) : (
-              <span>
-                {player.inventory.filter(Boolean).length} / 4 ESPACIOS
-              </span>
-            )}
-          </div>
-          <div className="bag-grid">
-            {player.inventory.map((id, index) => {
-              const item = id ? game.items[id] : undefined;
-              return (
-                <button
-                  key={index}
-                  className={`bag-slot ${item ? "filled" : ""}`}
-                  data-rarity={item && (item.gear?.rarity ?? "common")}
-                  aria-haspopup="dialog"
-                  title={
-                    item
-                      ? `${item.name} · ${item.allowedClasses.map((id) => classes[id].name).join(", ")}`
-                      : "Espacio vacío"
-                  }
-                  disabled={!item}
-                  onClick={() =>
-                    item &&
-                    setInventorySelection({
-                      origin: "bag",
-                      itemId: item.id,
-                      revision: game.revision,
-                    })
-                  }
-                >
-                  <span className="bag-index">0{index + 1}</span>
-                  {item ? itemIcon(item) : <PlusMark />}
-                  <span>{item?.name ?? "Vacío"}</span>
-                  {item && <small>{rarityName(item.gear)} · Ver detalle</small>}
-                </button>
-              );
-            })}
-          </div>
-          <div className="panel-heading equipment-title">
-            <h3>Equipo</h3>
-            <span>TOCÁ UNA PIEZA PARA VER SUS BONOS</span>
-          </div>
-          <div className="equipment-stage">
-            <div className="inventory-portrait" aria-hidden="true">
-              <img src={classInfo.idlePortrait} alt="" />
-            </div>
-            <div className="equipment-column">
-              <div className="equipment-grid">
-                {Object.entries(equipmentSlots).map(([slot, label]) => {
-                  const id =
-                      player.equipment[slot as keyof typeof equipmentSlots],
-                    item = id ? game.items[id] : undefined;
-                  return (
-                    <button
-                      className={`equipment-slot equipment-slot-${slot} ${item ? "filled" : ""}`}
-                      key={slot}
-                      disabled={!item}
-                      aria-haspopup="dialog"
-                      data-rarity={item && (item.gear?.rarity ?? "common")}
-                      onClick={() =>
-                        item &&
-                        setInventorySelection({
-                          origin: "equipment",
-                          slot: slot as keyof typeof equipmentSlots,
-                          itemId: item.id,
-                          revision: game.revision,
-                        })
-                      }
-                    >
-                      <span>
-                        {slot === "weapon" && player.classId === "paladin"
-                          ? "Escudo"
-                          : label}
-                      </span>
-                      {itemIcon(item, slot as keyof typeof equipmentSlots)}
-                      <b>
-                        {item && player.rune === item.id && "✦ "}
-                        {item?.name ?? "Sin equipar"}
-                      </b>
-                      {item && <small>{rarityName(item.gear)}</small>}
-                    </button>
-                  );
-                })}
-              </div>
-              {(player.equipment.gloves || player.equipment.pants) && (
-                <div className="legacy-equipment">
-                  {(["gloves", "pants"] as const).map((slot) => {
-                    const id = player.equipment[slot],
-                      item = id ? game.items[id] : undefined;
-                    return item ? (
-                      <button
-                        key={slot}
-                        aria-haspopup="dialog"
-                        onClick={() =>
-                          setInventorySelection({
-                            origin: "equipment",
-                            slot,
-                            itemId: item.id,
-                            revision: game.revision,
-                          })
-                        }
-                      >
-                        {slot === "gloves" ? "Guantes" : "Piernas"} ·{" "}
-                        {item.name}
-                      </button>
-                    ) : null;
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
+        <HeroInventory
+          game={visibleGame}
+          player={shownPlayer}
+          onSelect={setInventorySelection}
+          enabled={
+            enabled && player.hp > 0 && !game.pendingAttack && !attackInFlight
+          }
+          claim={(level) =>
+            command({ type: "CLAIM_GEAR", level }, game.revision)
+          }
+        />
+      </div>
+      <div
+        id="panel-sheet"
+        className="controller-screen journal-screen"
+        role="tabpanel"
+        aria-labelledby="tab-sheet"
+        hidden={view !== "sheet"}
+      >
+        {view === "sheet" && (
+          <HeroSheet game={visibleGame} player={shownPlayer} />
+        )}
       </div>
       <div className="controller-footer">
         <span role="status" className={notice ? "combat-notice" : undefined}>
@@ -980,7 +807,4 @@ export function Controller({
       )}
     </main>
   );
-}
-function PlusMark() {
-  return <span className="empty-plus">+</span>;
 }

@@ -17,6 +17,7 @@ import {
 import { clearPath } from "./targeting";
 import { talentBonus } from "./progression";
 import { equipmentDamage } from "./gear";
+import { supportOnHit } from "./support";
 import { tacticalDamage } from "./dungeon-tactics";
 
 type Pending = NonNullable<Game["pendingAttack"]>;
@@ -171,4 +172,5 @@ export function resolveHits(
         statusDamage(game, other, reaction, damageEnemy(player, other, 4));
     }
   }
+  if (total > 0) supportOnHit(game, content, player, ability);
 }

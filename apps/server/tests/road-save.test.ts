@@ -12,7 +12,7 @@ import { commandSchema, gameViewSchema } from "@umbral/protocol";
 import { projectView } from "../src/application/campaigns";
 import { validateSave } from "../src/persistence/database";
 
-function visit() {
+function openChest() {
   let g = createGame(randomUUID(), "ABC234", prototype);
   enableDungeon(g, prototype, 1);
   const id = randomUUID();
@@ -40,9 +40,13 @@ function visit() {
     prototype,
     () => 1,
   );
+  return g;
+}
+function visit() {
+  const g = openChest();
   return resolve(
     g,
-    id,
+    g.players[0].id,
     { type: "ROAD_DEAL", choice: "chest" },
     prototype,
     () => 1,
@@ -51,7 +55,7 @@ function visit() {
 it.each(["merchant", "mimic"] as const)(
   "el botín de %s exige el trato de esta sala",
   (kind) => {
-    const g = visit();
+    const g = openChest();
     g.roadStop = { kind, deals: [] };
     const withPrize = resolve(
       g,
@@ -93,7 +97,7 @@ it("conserva runa, monedas y trato, reservando las estadísticas para el desenla
   );
   expect(view.roadStop).toEqual(g.roadStop);
   expect(view.players[0]).toMatchObject({
-    coins: 2,
+    coins: 1,
     rune: g.players[0].equipment.chest,
   });
   expect(view.players[0].battleStats).toBeUndefined();

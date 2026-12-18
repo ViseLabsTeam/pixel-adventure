@@ -156,12 +156,12 @@ describe("turnos y movimiento", () => {
       ),
     ).toThrow("No hay movimiento");
   });
-  it("ofrece cuatro clases únicas, incluida la arquera", () => {
+  it("reserva una plaza distinta para cada una de las seis clases", () => {
     expect(classSchema.safeParse("archer").success).toBe(true);
     let game = createGame("c", "ABC234", prototype);
     game = addPlayer(game, "1", "Ada", "paladin", prototype);
     expect(() => addPlayer(game, "2", "Bea", "paladin", prototype)).toThrow(
-      "ya fue elegido",
+      expect.objectContaining({ code: "CLASS_TAKEN" }),
     );
     game = addPlayer(game, "2", "Bea", "warrior", prototype);
     game = addPlayer(game, "3", "Cira", "mage", prototype);
@@ -170,7 +170,16 @@ describe("turnos y movimiento", () => {
     expect(game.players[3].stats.range).toBe(3);
     expect(game.players[3].hp).toBeLessThan(game.players[1].hp);
     expect(() => addPlayer(game, "4", "Dante", "warrior", prototype)).toThrow(
-      "ya fue elegido",
+      expect.objectContaining({ code: "INVALID_PLAYER" }),
+    );
+    game = addPlayer(game, "5", "Elio", "druid", prototype);
+    expect(() => addPlayer(game, "6", "Fina", "warrior", prototype)).toThrow(
+      expect.objectContaining({ code: "CLASS_TAKEN" }),
+    );
+    game = addPlayer(game, "6", "Fina", "bard", prototype);
+    expect(game.players.map((p) => p.slot)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(() => addPlayer(game, "7", "Gina", "mage", prototype)).toThrow(
+      expect.objectContaining({ code: "LOBBY_FULL" }),
     );
   });
 });

@@ -1,3 +1,4 @@
+import { travelerName, turnSeconds } from "../ui/party";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { classes } from "@umbral/content";
@@ -44,7 +45,9 @@ export function Table({
 }) {
   const { game } = connection;
   const [menuOpen, setMenuOpen] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(20);
+  const [secondsLeft, setSecondsLeft] = useState(() =>
+    game ? turnSeconds(game) : 0,
+  );
   const [shareOrigin, setShareOrigin] = useState("");
   const [audioReady, setAudioReady] = useState(tableSoundReady);
 
@@ -92,18 +95,8 @@ export function Table({
   useEffect(() => {
     if (!game) return;
     const receivedAt = performance.now();
-    const update = () => {
-      const remaining =
-        game.turnDeadlineAt === null
-          ? game.turnRemainingMs
-          : Math.max(
-              0,
-              game.turnDeadlineAt -
-                game.serverNow -
-                (performance.now() - receivedAt),
-            );
-      setSecondsLeft(Math.ceil(remaining / 1000));
-    };
+    const update = () =>
+      setSecondsLeft(turnSeconds(game, performance.now() - receivedAt));
     update();
     const timer = window.setInterval(update, 200);
     return () => window.clearInterval(timer);
@@ -154,7 +147,7 @@ export function Table({
           : "FASE DE ACCIÓN";
 
   return (
-    <main className="table-view">
+    <main className="table-view" data-large-party={game.players.length > 4}>
       <section className="board-panel" aria-label="Mapa compartido">
         <Suspense
           fallback={<div className="loading">Desplegando el tablero…</div>}
@@ -189,7 +182,7 @@ export function Table({
               ? "ENCUENTRO COMPLETADO"
               : game.status === "LOST"
                 ? "EXPEDICIÓN TERMINADA"
-                : `TURNO DE ${active?.name ?? "—"}`}
+                : `TURNO DE ${active ? travelerName(active, game.players.length) : "—"}`}
           </strong>
           {game.status === "ACTIVE" && (
             <>
@@ -234,7 +227,7 @@ export function Table({
                 data-hero={player.classId}
                 className={player.id === active?.id ? "active" : ""}
                 data-player-id={player.id}
-                aria-label={`${player.name}, ${playerState}, ${hp} de ${maxHp} de vida`}
+                aria-label={`${travelerName(player, game.players.length)}, ${playerState}, ${hp} de ${maxHp} de vida`}
               >
                 <img
                   src={classes[player.classId].portrait}
@@ -243,7 +236,9 @@ export function Table({
                 />
                 <div className="table-player-details">
                   <div className="table-player-heading">
-                    <h2 title={player.name}>{player.name}</h2>
+                    <h2 title={player.name}>
+                      {travelerName(player, game.players.length)}
+                    </h2>
                     <span title={playerState}>{playerState}</span>
                   </div>
                   <Health hp={hp} max={maxHp} />

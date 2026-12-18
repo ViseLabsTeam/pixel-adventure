@@ -1,3 +1,4 @@
+import { travelerName } from "../ui/party";
 import { classes } from "@umbral/content";
 import type { GameView } from "@umbral/protocol";
 import { Trophy, Skull } from "lucide-react";
@@ -13,7 +14,11 @@ export function GameOver({
 }) {
   const won = game.status === "WON";
   const Mark = won ? Trophy : Skull;
-  const results = expeditionResults(game.players);
+  const players = game.players.map((p) => ({
+    ...p,
+    name: travelerName(p, game.players.length),
+  }));
+  const results = expeditionResults(players);
   const expedition = !!game.dungeon;
   const complete = game.players.every((p) => !!p.battleStats);
   return (
@@ -69,7 +74,7 @@ export function GameOver({
           </section>
         )}
         <ul className="game-results" aria-label="Estadísticas de la expedición">
-          {game.players.map(
+          {players.map(
             ({ id, name, classId, hp, stats, battleStats, equipment }) => (
               <li key={id}>
                 <img src={classes[classId].portrait} alt="" />

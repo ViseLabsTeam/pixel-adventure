@@ -469,6 +469,110 @@ cue(
   bell(0.3, 329, 1.68),
   bell(0.7, 155, 1.6),
 );
+// Rozar hojas y hacer crujir madera, con un trino del cristal de Elyra.
+cue(
+  "druidStep",
+  thump(0, 208, 0.27),
+  air(0.02, 0.2, 5900, 0.24),
+  air(0.09, 0.12, 4300, 0.22),
+);
+cue(
+  "druidBasic",
+  ...click(0, 510),
+  air(0.025, 0.29, 3000, 0.38),
+  ...ripple(0.07, 526),
+);
+cue(
+  "druidSpecial",
+  ...rumble(0),
+  ...[0.03, 0.11, 0.21, 0.34].flatMap((at, i) => click(at, 260 + i * 67)),
+  tone(0.18, 0.59, 122, 354, 0.3),
+);
+cue(
+  "druidUltimate",
+  air(0, 1.16, 3800, 0.31, 0.37),
+  ...notes([392, 494, 587, 784, 987], 0.113, 0.99, 0.28),
+  ...ripple(0.37, 492),
+);
+// Cuerdas pulsadas en sucesión. Las parciales altas se apagan primero.
+const strum = (at, pitches, gap, sustain) =>
+  pitches.flatMap((hz, i) => {
+    const start = at + i * gap;
+    return [
+      air(start, 0.029, 7200, 0.14, 0.002),
+      tone(start, sustain, hz * 1.003, hz, 0.31, 2, 0.002, 3),
+      tone(start, sustain * 0.5, hz * 3, hz * 2.99, 0.09, 1.66, 0.002, 4),
+    ];
+  });
+cue(
+  "bardStep",
+  thump(0, 179, 0.36),
+  bell(0.026, 1568, 0.12, 0.11),
+  bell(0.08, 1976, 0.13, 0.08),
+);
+cue("bardBasic", ...strum(0, [294, 440, 587], 0.026, 0.66));
+cue(
+  "bardSpecial",
+  ...strum(0, [196, 294, 392, 494], 0.045, 0.75),
+  ...strum(0.37, [220, 330, 440, 554], 0.034, 0.85),
+);
+cue(
+  "bardUltimate",
+  ...strum(0, [147, 220, 294, 370, 440], 0.034, 0.92),
+  ...strum(0.3, [587, 440, 370, 294, 220], 0.025, 1.06),
+  ...rumble(0.46),
+  bell(0.52, 880, 1.01),
+);
+// El candado repiquetea cada vez más rápido. El rugido y las dos salidas
+// se disparan por separado para seguir los fotogramas de la mesa.
+cue(
+  "mimicWake",
+  ...[0, 0.29, 0.49, 0.64, 0.74].flatMap((t, i) => [
+    ...click(t, 360 + i * 46),
+    thump(t + 0.025, 167, 0.42),
+    bell(t + 0.015, 998 - i * 53, 0.12, 0.15),
+  ]),
+  tone(0.25, 1.05, 83, 190, 0.63, 2.96, 0.32, 0.85),
+  tone(0.43, 0.87, 116, 223, 0.46, 3.91, 0.2, 0.72),
+  air(0.59, 0.79, 1270, 0.68, 0.28),
+);
+cue(
+  "mimicSnap",
+  thump(0, 244, 0.9),
+  ...click(0, 701),
+  ...click(0.035, 389),
+  air(0.006, 0.21, 5600, 0.82, 0.002),
+  tone(0.032, 0.36, 159, 42, 0.76, 2.4),
+);
+cue(
+  "mimicBite",
+  ...rumble(0),
+  tone(0, 0.58, 216, 53, 0.52, 1.52),
+  tone(0.095, 0.72, 201, 59, 0.38, 3.1),
+  air(0.09, 0.52, 1650, 0.43),
+  ...[311, 247, 147].map((hz, i) =>
+    tone(0.21 + i * 0.16, 0.5, hz, hz - 12, 0.25, 2.5),
+  ),
+);
+cue(
+  "mimicWin",
+  ...strum(0, [196, 294, 392, 494], 0.035, 1.26),
+  ...notes([587, 784, 988, 1175, 1568], 0.104, 0.93, 0.29),
+  bell(0.51, 1976, 1.03, 0.16),
+  bell(0.56, 2349, 1.16, 0.17),
+  air(0.025, 0.64, 6800, 0.16, 0.11),
+);
+// Un solo impacto. La herrería dispara la misma resonancia en cada golpe.
+cue(
+  "anvil",
+  thump(0, 285, 0.98),
+  air(0, 0.058, 10500, 0.91, 0.001),
+  tone(0, 0.15, 614, 584, 0.54, 2.24, 0.001),
+  tone(0, 0.43, 1254, 1252, 0.46, 2.35, 0.001, 1.9),
+  tone(0.002, 0.53, 1842, 1841, 0.28, 1.78, 0.001),
+  tone(0.003, 0.31, 2997, 2996, 0.24, 1.32, 0.001),
+  tone(0.003, 0.29, 3011, 3010, 0.16, 1.57, 0.001),
+);
 const atlas = wave(cursor / sampleRate, () => 0);
 Buffer.concat(bank).copy(atlas, 44);
 await writeFile(resolve(output, "actions.wav"), atlas);

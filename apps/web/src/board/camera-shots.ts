@@ -1,5 +1,6 @@
 import { moonImpactMs } from "../animation/moon-effects";
 
+import { supportRelease, supportContact } from "../animation/support-spells";
 export type Point = { x: number; y: number };
 export type ShotInput = {
   from: Point;
@@ -67,7 +68,13 @@ export function attackShots(
   const full = [from, ...area];
   if (actor === "paladin" && ultimate) full.push(...around(from, 2.5));
   if (actor === "selene") full.push(...around(targets[0] ?? end, 1.5));
-  if (ultimate && (actor === "warrior" || actor === "archer"))
+  if (
+    ultimate &&
+    (actor === "warrior" ||
+      actor === "archer" ||
+      actor === "bard" ||
+      actor === "druid")
+  )
     full.push(...around(end, 1.5));
 
   if (!cinematic || duration < 350)
@@ -141,6 +148,13 @@ export function attackShots(
     frame(release * 0.74, release, launch, 1.4);
     frame(release, contact, [...area, ...around(end, 1.5)], 1.53);
     frame(contact, fire ? 0.8 : 0.91, full, 1.2, ultimate ? 4.5 : 2);
+  } else if (actor === "druid" || actor === "bard") {
+    const release = supportRelease(actor, ability);
+    const contact = supportContact(actor, ability);
+    prepare(release * 0.75, [from], 1.66);
+    frame(release * 0.75, release, full, 1.43);
+    frame(release, contact, full, 1.4);
+    frame(contact, 0.98, full, 1.22, ultimate ? 3 : 1);
   } else if (actor === "mage") {
     prepare(0.36, [from], 1.76);
     frame(0.39, 0.52, full, 1.46);

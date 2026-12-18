@@ -1,4 +1,5 @@
 import type { GameView, PlayerView } from "@umbral/protocol";
+import { roadPrices } from "@umbral/content";
 import "./road-stop.css";
 
 type Stop = NonNullable<GameView["roadStop"]>;
@@ -11,8 +12,8 @@ const stops: Record<
     name: "Mercader errante",
     hint: "La compra va a tu bolsa o al cinturón. Una por viajero.",
     choices: [
-      ["potion", "Furia · 1 moneda"],
-      ["gear", "Equipo épico · 2 monedas"],
+      ["potion", "Poción de furia"],
+      ["gear", "Equipo épico"],
     ],
     art: [
       "..gggggggg..",
@@ -46,10 +47,10 @@ const stops: Record<
   },
   smith: {
     name: "Herrero",
-    hint: "Una runa activa por héroe. Grabarla reemplaza la anterior. Solo funciona con la pieza equipada.",
+    hint: "Elegí una pieza para grabar la runa. Solo te da su poder mientras la llevás equipada.",
     choices: [
-      ["weapon", "Arma · +2 daño"],
-      ["chest", "Pecho · +2 defensas"],
+      ["weapon", "Arma"],
+      ["chest", "Pecho"],
     ],
     art: [
       "...wwww.....",
@@ -156,6 +157,92 @@ function Sigil({ art }: { art: string[] }) {
     </svg>
   );
 }
+function coins(amount: number) {
+  return amount + (amount === 1 ? " moneda" : " monedas");
+}
+
+const power = {
+  weapon: "+2 de daño",
+  chest: "+2 de armadura y resistencia mágica",
+};
+
+function Offer({
+  choice,
+  label,
+  game,
+  player,
+  disabled,
+  choose,
+}: {
+  choice: Choice;
+  label: string;
+  game: GameView;
+  player: PlayerView;
+  disabled: boolean;
+  choose: (choice: Choice) => void;
+}) {
+  const full =
+    ((choice === "gear" || choice === "risk") &&
+      !player.inventory.includes(null)) ||
+    (choice === "potion" && !player.potions.includes(null));
+  const onClick = () => choose(choice);
+  if (
+    choice !== "weapon" &&
+    choice !== "chest" &&
+    choice !== "gear" &&
+    choice !== "potion"
+  ) {
+    return (
+      <button className="button" disabled={disabled || full} onClick={onClick}>
+        {label}
+        {full ? " · Sin espacio" : ""}
+      </button>
+    );
+  }
+  const price = roadPrices[choice];
+  const missing = price - (player.coins ?? 0);
+  const smith = choice === "weapon" || choice === "chest";
+  const piece = smith ? player.equipment[choice] : undefined;
+  const block =
+    smith && !piece
+      ? "Sin equipar"
+      : piece && piece === player.rune
+        ? "Runa grabada"
+        : full
+          ? "Sin espacio"
+          : missing > 0
+            ? (missing === 1 ? "Falta " : "Faltan ") + coins(missing)
+            : "";
+  const gear =
+    game.stage === 3
+      ? "Grebas épicas"
+      : game.stage === 2
+        ? "Coraza épica"
+        : "Arma épica";
+  return (
+    <button
+      className="button road-trade"
+      disabled={disabled || !!block}
+      onClick={onClick}
+    >
+      <span>
+        {piece ? game.items[piece].name : choice === "gear" ? gear : label}
+        <small>
+          {smith
+            ? label + " · " + power[choice]
+            : choice === "gear"
+              ? "Equipo de tu clase"
+              : "+6 PV y +3 de daño por 2 turnos"}
+        </small>
+      </span>
+      <span>
+        {block || (smith ? "Grabar" : "Comprar")}
+        <small>{coins(price)}</small>
+      </span>
+    </button>
+  );
+}
+
 export function RoadStop({
   game,
   player,
@@ -173,54 +260,70 @@ export function RoadStop({
   const result = stop.deals.find(
     (d) => d.playerId === player?.id || stop.kind === "shrine",
   );
-  const requiresSpace = (c: Choice) =>
-    ((c === "gear" || c === "risk") && !player?.inventory.includes(null)) ||
-    (c === "potion" && !player?.potions.includes(null));
-  const canChoose = (c: Choice) =>
-    !requiresSpace(c) &&
-    ((c !== "weapon" && c !== "chest") ||
-      (!!player?.equipment[c] && player.equipment[c] !== player.rune));
-  const gear =
-    game.stage === 3
-      ? "Grebas épicas"
-      : game.stage === 2
-        ? "Coraza épica"
-        : "Arma épica";
+  const trading = stop.kind === "smith" || stop.kind === "merchant";
+  const rune =
+    stop.kind === "smith" && player?.rune ? game.items[player.rune] : undefined;
   return (
-    <section className="road-stop" data-table={!player}>
-      <Sigil art={entry.art} />
-      <div>
-        <small>
-          {player ? "ENCUENTRO OPCIONAL" : "ENTRE FASES"}
-          {player && " · " + (player.coins ?? 0) + " monedas"}
-        </small>
+    <section className="road-stop" data-table={!player} data-kind={stop.kind}>
+      {(!player || trading) && <Sigil art={entry.art} />}
+      <div className="road-title">
+        <small>{player ? "ENCUENTRO OPCIONAL" : "ENTRE FASES"}</small>
         <h2>{entry.name}</h2>
       </div>
+      {player && (
+        <span className="road-balance">{coins(player.coins ?? 0)}</span>
+      )}
       {player ? (
         <div className="road-offer" aria-live="polite">
           {result ? (
-            <strong>✓ {result.result}</strong>
+            <strong data-bite={player.boon === "bite"}>
+              {player.boon === "bite" ? "✦ " : "✓ "}
+              {result.result}
+              {rune &&
+                (result.choice === "weapon" || result.choice === "chest") && (
+                  <small>
+                    {power[result.choice]} ·{" "}
+                    {player.equipment[result.choice] === rune.id
+                      ? "Activa"
+                      : "Equipá la pieza para activarla"}
+                  </small>
+                )}
+            </strong>
           ) : (
             <>
               <p>{entry.hint}</p>
+              {rune && (
+                <p className="road-warning">
+                  La nueva runa reemplaza la de {rune.name}.
+                </p>
+              )}
               {entry.choices.map(([choice, label]) => (
-                <button
+                <Offer
                   key={choice}
-                  className="button"
-                  disabled={disabled || !canChoose(choice)}
-                  onClick={() => choose(choice)}
-                >
-                  {choice === "gear" ? gear + " · 2 monedas" : label}
-                  {requiresSpace(choice) ? " · Sin espacio" : ""}
-                </button>
+                  choice={choice}
+                  label={label}
+                  game={game}
+                  player={player}
+                  disabled={disabled}
+                  choose={choose}
+                />
               ))}
             </>
           )}
         </div>
       ) : (
         <span>
-          {result?.result ??
-            "Decidí desde tu celular después de abrir el cofre."}
+          {stop.kind === "mimic"
+            ? stop.deals.length === game.players.length
+              ? "Todo el grupo desafió al mimético."
+              : "Tocá «Arriesgarme» en tu control para desafiarlo."
+            : stop.kind === "smith"
+              ? "Runas grabadas · " +
+                stop.deals.length +
+                " de " +
+                game.players.length
+              : (result?.result ??
+                "Decidí desde tu celular después de abrir el cofre.")}
         </span>
       )}
     </section>

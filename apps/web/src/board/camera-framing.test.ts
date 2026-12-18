@@ -108,9 +108,28 @@ describe("encuadre y seguimiento", () => {
       }
     },
   );
+  it("separa e identifica a seis viajeros fuera de campo", () => {
+    const players = Array.from({ length: 6 }, (_, i) => ({
+      id: String(i),
+      slot: i,
+      name: "Sol",
+      hp: 10,
+      classId: "mage" as const,
+      ...origin,
+      x: 50 + i,
+    }));
+    const markers = edgeMarkers(
+      players,
+      { ...tileCenter(origin), zoom: 0.9 },
+      desktop,
+    );
+    expect(markers.map((m) => m.seat)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(new Set(markers.map((m) => [m.x, m.y].join(","))).size).toBe(6);
+  });
   it("marca solo los viajeros vivos fuera de vista y separa las fichas del mismo borde", () => {
     const hero = {
       id: "a",
+      slot: 0,
       name: "Ada",
       hp: 12,
       classId: "mage" as const,

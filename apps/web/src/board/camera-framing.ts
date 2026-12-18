@@ -1,3 +1,4 @@
+import { travelerName } from "../ui/party";
 import type { GameView } from "@umbral/protocol";
 import type { CameraMode } from "../ui/shared";
 import type { EdgeMarker } from "./camera-controls";
@@ -15,7 +16,7 @@ type Point = { x: number; y: number };
 type BoardMap = Pick<GameView["map"], "minX" | "minY" | "width" | "height">;
 type Hero = Pick<
   GameView["players"][number],
-  "id" | "classId" | "name" | "hp" | "crossed" | "x" | "y"
+  "slot" | "id" | "classId" | "name" | "hp" | "crossed" | "x" | "y"
 >;
 export type Screen = { width: number; height: number; hud: number };
 export type Frame = Point & { zoom: number };
@@ -164,7 +165,7 @@ export function edgeMarkers(
       if (markers.some((m) => Math.hypot(a - m.x, b - m.y) < 46)) return;
       candidates.push({ x: a, y: b });
     };
-    for (let k = 0; k <= 4; k++) {
+    for (let k = 0; k <= Math.max(4, players.length); k++) {
       for (const dir of [-1, 1]) {
         const offset = k * 48 * dir;
         offer(x + offset, top);
@@ -178,7 +179,8 @@ export function edgeMarkers(
     )[0] ?? { x, y };
     markers.push({
       id: hero.id,
-      name: hero.name,
+      name: travelerName(hero, players.length),
+      seat: players.length > 4 ? hero.slot + 1 : undefined,
       classId: hero.classId,
       x: Math.round(best.x),
       y: Math.round(best.y),

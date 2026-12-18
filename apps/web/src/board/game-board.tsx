@@ -1,6 +1,8 @@
+import { travelerName } from "../ui/party";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import Phaser from "phaser";
+import { royalHex } from "./royal-hex";
 import {
   actorRecipes,
   animationTimings,
@@ -48,6 +50,7 @@ import treeLayers from "../../../../assets/mapas/generated/trees.json";
 import { designs, hasDesign, type DesignId } from "./forge-art";
 import { prepareEnemy, playEnemyAttack } from "./enemy-art";
 import { addMoonSite } from "./moon-decor";
+import { supportArt } from "./support-art";
 import { mageArt, prepareHero, playHeroAttack, type HeroArt } from "./mage-art";
 import { warriorArt } from "./warrior-art";
 import { paladinArt } from "./paladin-art";
@@ -68,6 +71,8 @@ import {
 } from "./outcome-presentation";
 const heroArt = {
   mage: mageArt,
+  druid: supportArt("druid"),
+  bard: supportArt("bard"),
   warrior: warriorArt,
   paladin: paladinArt,
   archer: rangerArt,
@@ -1155,13 +1160,20 @@ class Courtyard extends Phaser.Scene {
         }
         actor.add(
           this.add
-            .text(0, 34, player ? entity.name : entity.name.split(" ")[0], {
-              fontFamily: "Pixel Operator",
-              fontSize: "16px",
-              color: "#fff8dc",
-              stroke: "#102018",
-              strokeThickness: 3,
-            })
+            .text(
+              0,
+              34,
+              player
+                ? travelerName(entity, state.players.length, true)
+                : entity.name.split(" ")[0],
+              {
+                fontFamily: "Pixel Operator",
+                fontSize: "16px",
+                color: "#fff8dc",
+                stroke: "#102018",
+                strokeThickness: 3,
+              },
+            )
             .setOrigin(0.5),
         );
         this.actors.set(entity.id, actor);
@@ -1467,6 +1479,28 @@ class Courtyard extends Phaser.Scene {
       const actor = this.actors.get(event.actorId);
       const player = state.players.find((p) => p.id === event.actorId);
       if (!actor) continue;
+      if (
+        event.kind === "BOSS_POWER" &&
+        event.actorId === "final-boss" &&
+        !event.targetId
+      ) {
+        const guards = state.enemies.flatMap((e) => {
+          const guard = this.actors.get(e.id);
+          return e.id !== event.actorId && e.hp > 0 && guard ? [guard] : [];
+        });
+        playCue("crown-call");
+        if (!this.preferences.reducedMotion && guards.length)
+          royalHex(
+            this,
+            actor,
+            guards,
+            100 + state.map.height,
+            () =>
+              epoch === this.presentationEpoch &&
+              !this.preferences.reducedMotion,
+          );
+        continue;
+      }
       const ward =
         event.kind === "CONSECRATED_IMPACT" && player?.classId === "paladin";
       if (!ward && !isBoardAttack(event)) continue;
@@ -1584,6 +1618,39 @@ class Courtyard extends Phaser.Scene {
             if (impacts.some((i) => i.afterHp === 0)) playCue("fall", 80);
           }
           if (pull) playCue("pull");
+          if (
+            event.kind === "ATTACK" &&
+            (classId === "druid" || classId === "bard")
+          ) {
+            for (const benefit of freshEvents) {
+              if (
+                benefit.actorId !== event.actorId ||
+                !benefit.targetId ||
+                !(benefit.kind === "HEAL" || benefit.kind === "RESOURCE") ||
+                !benefit.amount
+              )
+                continue;
+              const recipient = this.actors.get(benefit.targetId);
+              if (!recipient) continue;
+              const healing = benefit.kind === "HEAL";
+              this.showActorEffect(
+                benefit.targetId,
+                recipient,
+                healing ? "potion" : "equip",
+              );
+              const label = this.add
+                .text(0, -82, "+" + benefit.amount + (healing ? " PV" : " ♫"), {
+                  fontFamily: "Pixel Operator",
+                  fontSize: "19px",
+                  color: healing ? "#72ffbf" : "#ffca6a",
+                  stroke: "#142321",
+                  strokeThickness: 4,
+                })
+                .setOrigin(0.5);
+              recipient.add(label);
+              this.time.delayedCall(1050, () => label.destroy());
+            }
+          }
           const passive = impacts.find((i) => byAttack.get(i.hit.id)?.cue);
           if (passive)
             playCue(

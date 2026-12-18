@@ -1,6 +1,6 @@
 # RPG cooperativo web — Brief de arranque y MVP v0.1
 
-Actualizado: 16 de octubre de 2026.
+Actualizado: 18 de diciembre de 2026.
 
 Estado: alcance recomendado para la primera entrega del agente. Este documento convierte los requisitos existentes en trabajo verificable. Las políticas temporales y los datos de prueba indicados aquí no son nuevas reglas definitivas del juego.
 
@@ -18,7 +18,7 @@ Las decisiones confirmadas del reglamento prevalecen sobre los ejemplos de prueb
 
 ## 2. Objetivo de la primera entrega
 
-Entregar un prototipo técnico ejecutable con una pantalla compartida y entre dos y cuatro controles independientes. Debe permitir crear una sala, incorporarse desde los celulares, conservar el orden del lobby, recorrer un escenario por casillas, resolver turnos básicos y recuperar el estado persistido mediante código.
+Entregar un prototipo técnico ejecutable con una pantalla compartida y entre dos y seis controles independientes. Debe permitir crear una sala, incorporarse desde los celulares, conservar el orden del lobby, recorrer un escenario por casillas, resolver turnos básicos y recuperar el estado persistido mediante código.
 
 La entrega demuestra el circuito completo: intención del celular, validación y resolución del servidor, guardado en PostgreSQL, actualización de todas las pantallas y recuperación después de reiniciar el backend.
 
@@ -29,10 +29,10 @@ La instalación de paquetes o las pantallas estáticas por sí solas no cumplen 
 | Área         | Incluido                                                                                                                                                                                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Repositorio  | Workspace TypeScript, frontend, backend, módulo de reglas, protocolo y contenido de prueba.                                                                                                                 |
-| Lobby        | Crear partida, código de entrada/QR, nombre, cuatro posiciones como máximo y selección de paladín, guerrero y mago; arquera excluida por indicación del responsable. Inicio con dos a cuatro participantes. |
+| Lobby        | Crear partida, código de entrada/QR, nombre y elección de una clase libre entre paladín, guerrero, mago, arquera, druida y bardo. Inicio con dos a seis participantes según la [selección de clase](rpg-cooperativo-reglas-v01.md#selección-de-clase-en-la-demo). |
 | Tablero      | Un mapa de prueba, personajes, un enemigo de prueba, salud, actor activo, ronda y fase.                                                                                                                     |
 | Control      | Nombre, clase, salud, ficha simplificada, flechas, movimiento restante y selección de ataque básico.                                                                                                        |
-| Turnos       | Movimiento antes de acción, orden del lobby y fase enemiga. Una sola acción y cierre del movimiento al actuar.                                                                                              |
+| Turnos       | 45 segundos útiles por turno. Movimiento antes de acción, orden del lobby y fase enemiga. Una sola acción y cierre del movimiento al actuar.                                                                |
 | Movimiento   | Dos casillas más bonificación d6, desplazamiento cardinal y bloqueo por aliados/obstáculos.                                                                                                                 |
 | Combate      | Probabilidad de impacto, d20 y multiplicadores del d6, defensa plana y consumo de acción. El crítico de sigilo se verifica en el motor con un escenario de prueba.                                          |
 | Enemigo      | Comportamiento sencillo configurado para el encuentro de prueba; respetar turno, alcance y trayectoria. Su IA completa se entrega en una etapa posterior.                                                   |
@@ -72,7 +72,7 @@ Al resolver un movimiento, todos ven la misma casilla. Al ejecutar una acción, 
 
 Las estadísticas y habilidades definitivas siguen en standby. Usar un catálogo identificado como `prototype-content`, con versión propia y valores en archivos de datos separados del motor.
 
-El agente puede elegir salud, precisión, esquive, agilidad, defensas y salud del enemigo que permitan observar varios turnos. Debe registrar los valores y explicar que son fixtures, no balance aprobado. Conservar los alcances confirmados: paladín/guerrero 1, mago 2 y arquero 3.
+El agente puede elegir salud, precisión, esquive, agilidad, defensas y salud del enemigo que permitan observar varios turnos. Debe registrar los valores y explicar que son fixtures, no balance aprobado. Conservar los alcances confirmados: paladín/guerrero 1, mago 2 y arquera 3. La druida y el bardo tienen alcance provisional 3.
 
 Para que el prototipo sea verificable, se proponen estas políticas temporales explícitas:
 
@@ -85,7 +85,7 @@ Para que el prototipo sea verificable, se proponen estas políticas temporales e
 | Ataque fallido            | Consumir la acción, manteniendo un único intento por turno.                                  |
 | Cobertura parcial         | Desactivada en el mapa inicial; el contrato conserva la capacidad de incorporarla.           |
 | Exploración y alarma      | Fuera del flujo inicial, que comienza como encuentro de prueba ya activo.                    |
-| Caída del jugador activo  | Pausar y permitir recuperación; no avanzar por el solo hecho de perder conexión.             |
+| Caída del jugador activo  | El reloj sigue corriendo y la reconexión conserva su vencimiento.                            |
 | Recuperación de personaje | El coordinador recupera la campaña y autoriza una nueva asociación de dispositivo a su slot. |
 
 Estas políticas solo habilitan una escena de desarrollo. Se documentan en el README y en configuración; no se etiquetan como reglas confirmadas ni se introducen silenciosamente en una aventura definitiva. Un cambio posterior no debe obligar a reescribir el transporte o el guardado.
@@ -100,7 +100,7 @@ El sprite del maestro se recibió y se usa en inicio, lobby y tablero; ver [inve
 
 Si faltan recursos, usar placeholders claramente identificados para que la primera entrega siga siendo comprobable. Su reemplazo se realiza mediante un manifiesto de assets, manteniendo coordenadas lógicas y contratos del motor.
 
-El mapa de prueba contiene espacio para cuatro personajes, un encuentro básico y al menos un obstáculo sólido. Preparar además fixtures de pared, hierba alta y pozo para verificar sus propiedades cuando se incorpore percepción. Tamaño de tiles, escala, animaciones y capas del arte definitivo siguen pendientes.
+El mapa de prueba contiene espacio para seis personajes, un encuentro básico y al menos un obstáculo sólido. Preparar además fixtures de pared, hierba alta y pozo para verificar sus propiedades cuando se incorpore percepción. Tamaño de tiles, escala, animaciones y capas del arte definitivo siguen pendientes.
 
 El inventario general enlaza el detalle de cada carpeta y distingue recursos ausentes de acciones pendientes de asignar. El escenario `Scene_Overview.png` es una imagen plana; la demo incorpora una grilla lógica independiente, sin convertir automáticamente los objetos del fondo en entidades. Los pendientes de arte no impiden construir servidor, controles, tablero y guardado usando placeholders identificados.
 
@@ -144,15 +144,15 @@ Después de estas etapas se evalúa el primer prototipo y se continúa con las f
 | ID  | Comprobación                                                                                                                             |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | A01 | Desde una instalación limpia se pueden instalar dependencias, iniciar servicios, aplicar migraciones y abrir la web siguiendo el README. |
-| A02 | Dos y cuatro controles distintos pueden incorporarse a una misma partida; el tablero mantiene su rol separado.                           |
-| A03 | Los turnos siguen el orden de los slots iniciales. Un controlador no puede actuar por otro jugador.                                      |
+| A02 | Admite de dos a seis controles distintos y rechaza el séptimo. El tablero mantiene su rol separado.                                           |
+| A03 | Los turnos de 45 segundos útiles siguen el orden inicial. Un control solo actúa por su propio personaje.                                 |
 | A04 | La tirada de movimiento ocurre una vez por turno y produce los totales 2, 3 o 4 según el d6.                                             |
 | A05 | Se rechazan movimientos diagonales, pasos bloqueados, cruce de aliados y movimiento sin casillas restantes.                              |
 | A06 | Ejecutar una acción cierra el movimiento y consume la única acción del turno.                                                            |
 | A07 | El motor aplica los multiplicadores 1, 1,25 y 1,50; sacar 20 no activa un efecto adicional.                                              |
 | A08 | En el fixture de ataque desde sigilo, se usa ×1,50 y no se tira un d6 de daño.                                                           |
 | A09 | El tablero y los celulares muestran salud, fase y posición coherentes después de cada confirmación.                                      |
-| A10 | Recargar tras tirar movimiento conserva su resultado y las casillas restantes.                                                           |
+| A10 | Al recargar se conservan la tirada, las casillas restantes y el vencimiento o saldo del turno.                                           |
 | A11 | Duplicar un comando confirmado devuelve el mismo resultado y no ejecuta una segunda acción.                                              |
 | A12 | Recuperar después de reiniciar el backend conserva personajes, slots, fase, salud e identidad del ítem de prueba.                        |
 | A13 | Recuperar el mismo código no crea dos ejecuciones simultáneas de una misma campaña.                                                      |

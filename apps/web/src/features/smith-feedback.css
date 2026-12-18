@@ -1,0 +1,111 @@
+.smith-feedback {
+  position: fixed;
+  pointer-events: none;
+  z-index: 18;
+  top: max(64px, 11svh);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  width: max-content;
+  max-width: 95vw;
+  padding: 0.65em 1em;
+  background: linear-gradient(110deg, #52282a, #221727 56%, #130f1e);
+  box-shadow:
+    inset 0 0 0 3px #201326,
+    inset 0 0 0 4px #8b4b34,
+    0 4px 0 1px #090612,
+    0 6px 28px #0b0516bb;
+  border: 2px solid #ffbd61;
+  color: #ffde97;
+  font-size: clamp(17px, 2vw, 28px);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.smith-feedback b {
+  display: block;
+  font-size: 1.15em;
+  color: #fff0d4;
+}
+.smith-icon {
+  position: relative;
+  width: 4em;
+  flex: none;
+  background: radial-gradient(ellipse, #fc6e277a, transparent 70%);
+}
+.smith-icon svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.smith-icon g {
+  transform-origin: 35px 8px;
+}
+.smith-windup {
+  transform: rotate(38deg);
+}
+.smith-hammer {
+  animation: smith-lift 440ms steps(8);
+}
+@keyframes smith-lift {
+  0%,
+  12% {
+    transform: rotate(0);
+  }
+  73%,
+  100% {
+    transform: rotate(38deg);
+  }
+}
+.smith-sparks,
+.smith-sparks i {
+  position: absolute;
+  left: 45%;
+  top: 43%;
+}
+.smith-sparks i::after {
+  content: "";
+  display: block;
+  position: absolute;
+  width: 0.22em;
+  height: 0.22em;
+  background: #fff9c8;
+  box-shadow:
+    0 0 6px #ff9b16,
+    0 0.22em #ffad36;
+  animation: smith-ember 405ms steps(10) both;
+}
+.smith-sparks i:nth-child(even)::after {
+  animation-duration: 290ms;
+  --distance: -3.2em;
+}
+.smith-sparks i:nth-child(3n)::after {
+  --distance: -2em;
+}
+@keyframes smith-ember {
+  0% {
+    transform: scale(2);
+  }
+  45% {
+    background: #ffd359;
+  }
+  100% {
+    transform: translateY(var(--distance, -4.3em)) scale(0.5);
+    opacity: 0;
+    background: #ef5024;
+  }
+}
+.reduced-motion .smith-icon g {
+  animation: none;
+  transform: rotate(20deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .smith-icon g {
+    animation: none;
+    transform: rotate(20deg);
+  }
+  .smith-sparks {
+    display: none;
+  }
+}

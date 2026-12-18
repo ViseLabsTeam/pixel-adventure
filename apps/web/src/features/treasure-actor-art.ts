@@ -15,6 +15,10 @@ const colors = {
   a: "#4174a7",
   u: "#8bc9e6",
   m: "#6cffe3",
+  G: "#1b4d3b",
+  L: "#30865a",
+  U: "#83cd76",
+  T: "#1ea698",
   r: "#471a25",
   v: "#932831",
   f: "#d8563d",
@@ -126,6 +130,19 @@ const loot = {
     "...kkkzzzzkkk",
     "......kzzk",
     ".......kk",
+  ],
+  hat: [
+    ".kkkk",
+    "kmTTTkk",
+    ".kmmTTkk",
+    "..kTTmk.kvvvkk",
+    "....kmkmvfffvrk",
+    ".....kggghhgggk",
+    ".....kgghBBghgk",
+    "..kkkvvvgAAgvvkk",
+    ".kvvvfffghhgfvvvk",
+    "krrrvvvvvvvvvrvrk",
+    ".kkkkkkkkkkkkkkk",
   ],
   hood: [
     "......kkkk",
@@ -295,6 +312,39 @@ const loot = {
     "kAgk",
     ".kk",
   ],
+  druid: [
+    "......k.....kk",
+    ".....kUk.A.kLk",
+    ".....kLGkBAGUk",
+    "......koABAkLk",
+    "......kghmLok",
+    "......kqoggk",
+    "....kUkoock",
+    "...kLkhgok",
+    "....kggck",
+    "...khockGk",
+    "..kgck..kk",
+    "..kock",
+    ".kggk",
+    "khck",
+    ".kk",
+  ],
+  bard: [
+    "...........kgk",
+    "..........kAAhk",
+    ".........kghgk",
+    "........kgck",
+    ".....kkkgck",
+    "....kghgok",
+    "...kgwwhock",
+    "..khhkcchck",
+    ".khhgkkghok",
+    ".khgghhhgok",
+    ".kggqhhgock",
+    "..kogqgock",
+    "...koccck",
+    "....kkkk",
+  ],
   archer: [
     "..hggkk",
     "...gghgkk",
@@ -328,6 +378,8 @@ const loot = {
 const trims = {
   warrior: { l: "f", b: "v", s: "r" },
   paladin: { l: "h", b: "g", s: "o" },
+  druid: { l: "U", b: "L", s: "G" },
+  bard: { l: "h", b: "v", s: "p" },
   mage: { l: "z", b: "j", s: "p" },
   archer: { l: "u", b: "a", s: "t" },
 };
@@ -336,9 +388,18 @@ function prizeArt(hero: Traveler, item: Reward) {
   if (item.slot === "helmet") {
     if (item.definitionId.split("-").includes("crown")) return loot.crown;
     if (hero === "mage") return loot.diadem;
+    if (hero === "druid")
+      return loot.diadem.map((row) =>
+        row.replace(/z/g, "U").replace(/j/g, "L").replace(/p/g, "G"),
+      );
+    if (hero === "bard") return loot.hat;
     if (hero === "archer") return loot.hood;
     if (hero === "warrior") return loot.helmet;
   }
+  if (item.slot === "chest" && hero === "druid")
+    return loot.robe.map((row) =>
+      row.replace(/j/g, "L").replace(/p/g, "G").replace(/z/g, "U"),
+    );
   if (item.slot === "chest" && hero === "mage") return loot.robe;
   return loot[item.slot ?? "potion"].map((row) =>
     row.replace(/[lbs]/g, (c) => trims[hero][c as "l" | "b" | "s"]),

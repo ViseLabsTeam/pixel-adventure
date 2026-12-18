@@ -6,6 +6,7 @@ type Attribute = "maxHp" | "resistance" | "defense" | "dodge";
 type Effect =
   | Attribute
   | Ability
+  | "support"
   | "reaction"
   | "counter"
   | "wardHealing"

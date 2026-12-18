@@ -49,8 +49,14 @@ export function getBoss(game: GameView) {
     ["final-boss", "selene", "varkhul"].includes(e.archetypeId),
   );
   if (!boss || !boss.hp) return;
+  const escort = stage === 1 && game.enemies.length > 1;
   return {
     ...legends[stage],
+    escort,
+    stunned: boss.effects?.some((effect) => effect.kind === "stun"),
+    guards: game.enemies.filter((e) => e.hp > 0 && e.archetypeId === "goblin")
+      .length,
+    minions: game.enemies.filter((e) => e.hp > 0 && e !== boss).length,
     stage,
     hp: boss.hp,
     maxHp: boss.maxHp,
@@ -82,6 +88,18 @@ export function BossHealth({ game }: { game: GameView }) {
         >
           <div style={{ width: (boss.hp * 100) / boss.maxHp + "%" }} />
         </div>
+        {boss.escort && (
+          <small className="royal-ward">
+            {boss.guards
+              ? "Guardia real −" + boss.guards * 2 + " de daño"
+              : "Sin protección"}
+            {boss.minions
+              ? boss.stunned
+                ? " · Brujería interrumpida"
+                : " · Brujería +2 al ataque de la escolta"
+              : " · Escolta derrotada"}
+          </small>
+        )}
       </div>
     </div>
   );
@@ -150,7 +168,13 @@ export function BossIntro({
           <div>
             <span>{boss.title}</span>
             <h1 id="boss-name">{boss.name}</h1>
-            <p id="boss-line">«{boss.line}»</p>
+            <p id="boss-line">
+              «
+              {boss.escort
+                ? "¡Guardias, cubran a su rey! Mi magia guiará sus golpes."
+                : boss.line}
+              »
+            </p>
           </div>
         </div>
       </dialog>
@@ -211,6 +235,13 @@ export function Tactics({
         {boss && (
           <>
             <BossHealth game={game} />
+            {boss.escort && boss.minions > 0 && (
+              <p>
+                <b>Brujería real</b> Cada guardia en pie reduce en 2 el daño de
+                tus ataques al rey. Aturdí al rey antes de la fase enemiga para
+                impedir que sume 2 al daño de los guardias y del arquero.
+              </p>
+            )}
             <p>
               <b>Marcas de esta ronda</b>{" "}
               {game.round % 2 ? boss.odd : boss.even}.{" "}

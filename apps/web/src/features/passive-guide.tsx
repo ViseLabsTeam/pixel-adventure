@@ -1,5 +1,6 @@
+import { travelerName } from "../ui/party";
 import { useRef } from "react";
-import { ShieldPlus, Flame, Crosshair, Orbit } from "lucide-react";
+import { ShieldPlus, Flame, Crosshair, Orbit, Leaf, Music } from "lucide-react";
 import type { EnemyView, PlayerView } from "@umbral/protocol";
 import "./status-guide.css";
 
@@ -9,7 +10,7 @@ type GuideProps = {
   enemies: EnemyView[];
 };
 
-const passives = {
+export const passives = {
   paladin: {
     name: "Juramento de hierro",
     Icon: ShieldPlus,
@@ -34,6 +35,22 @@ const passives = {
     trigger: "Atacá antes de dar el primer paso de tu turno.",
     effect:
       "Ganás 15 puntos porcentuales de acierto, hasta un máximo del 95%, y hacés un 20% más de daño.",
+  },
+  druid: {
+    name: "Brote vital",
+    Icon: Leaf,
+    color: "#54e4b7",
+    trigger: "Infligí daño con tu ataque básico.",
+    effect:
+      "Curás hasta 4 PV a quien más vida le falte en el tablero, incluida vos. En caso de empate recibe la cura quien esté primero en el orden de turnos.",
+  },
+  bard: {
+    name: "Compás compartido",
+    Icon: Music,
+    color: "#ffaf62",
+    trigger: "Infligí daño con tu ataque básico.",
+    effect:
+      "El aliado con menos recurso en el tablero recupera hasta 25 puntos. No podés recibir tu propia bonificación. Los empates se resuelven por orden de turnos.",
   },
   mage: {
     name: "Resonancia elemental",
@@ -67,7 +84,7 @@ const reactions = [
 
 const spells = { basic: "Básico", special: "Especial", ultimate: "Ulti" };
 
-function LivePassive({ player, players, enemies }: GuideProps) {
+export function LivePassive({ player, players, enemies }: GuideProps) {
   const passive = player.passive;
   if (player.hp <= 0) return <p>Inactiva. Tu personaje ha caído.</p>;
   if (!passive) return <p>Sin datos de la pasiva en esta partida.</p>;
@@ -78,7 +95,9 @@ function LivePassive({ player, players, enemies }: GuideProps) {
         <>
           <p>
             {allies.length
-              ? "Protegés a " + allies.map((p) => p.name).join(", ") + "."
+              ? "Protegés a " +
+                allies.map((p) => travelerName(p, players.length)).join(", ") +
+                "."
               : "Sin aliados a tu lado."}
           </p>
           <p>
@@ -104,6 +123,28 @@ function LivePassive({ player, players, enemies }: GuideProps) {
             : "Inactiva · Sin bonificación de acierto ni daño."}
         </p>
       );
+    case "druid":
+    case "bard": {
+      const target = players.find((p) => p.id === passive.targetId);
+      if (!target)
+        return (
+          <p>
+            {passive.kind === "druid"
+              ? "Nadie necesita curación."
+              : "Ningún aliado puede recuperar recurso."}
+          </p>
+        );
+      const amount =
+        passive.kind === "druid"
+          ? Math.min(4, target.stats.maxHp - target.hp) + " PV"
+          : Math.min(25, 300 - target.resource) + " de recurso";
+      return (
+        <p>
+          {travelerName(target, players.length)} · +{amount} si acertás con
+          daño.
+        </p>
+      );
+    }
     case "mage": {
       const options = passive.reactions.flatMap((r) => {
         const target = enemies.find((e) => e.id === r.targetId && e.hp > 0);
