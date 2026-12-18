@@ -7,6 +7,9 @@ import {
   createGame,
   enablePerception,
   enableSanctuary,
+  enableDungeon,
+  dangerTiles,
+  treasureSlot,
   selenePhase,
   isStealth,
   enemyVisions,
@@ -29,6 +32,7 @@ import {
   joinSchema,
   availabilitySchema,
   reserveClassSchema,
+  type Command,
   type Session,
   type GameView,
   type Receipt,
@@ -48,6 +52,11 @@ const turnDurationMs = 20_000;
 
 function settleTurnClock(game: Game, now: number): Game {
   if (game.status !== "ACTIVE") return game;
+  if (game.dungeon?.treasure) {
+    return game.animationPending && (game.animationUntil ?? 0) <= now
+      ? { ...game, animationPending: false }
+      : game;
+  }
   let next = game;
   if (next.turnRemainingMs === undefined || next.turnDeadlineAt === undefined) {
     next = {
@@ -75,7 +84,7 @@ function clockAfterAction(
   now: number,
   duration: number,
 ) {
-  if (next.status !== "ACTIVE") {
+  if (next.status !== "ACTIVE" || next.dungeon?.treasure) {
     next.turnRemainingMs = 0;
     next.turnDeadlineAt = null;
     return;
@@ -113,8 +122,11 @@ async function expireTurnLocked(
   next.animationPending = duration > 0;
   clockAfterAction(current, next, now, duration);
   const suffix = current.pendingAttack ? "damage" : "turn";
+  const roomKey = current.dungeon
+    ? `:${current.stage}:${current.dungeon.room}`
+    : "";
   const digest = hash(
-    `${current.id}:${current.round}:${actorId}:timeout:${suffix}`,
+    `${current.id}${roomKey}:${current.round}:${actorId}:timeout:${suffix}`,
   );
   const variant = "89ab"[parseInt(digest[16], 16) % 4];
   const commandId = `${digest.slice(0, 8)}-${digest.slice(8, 12)}-8${digest.slice(13, 16)}-${variant}${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
@@ -195,13 +207,14 @@ export async function authenticate(credential: string): Promise<Auth> {
   };
 }
 export async function createCampaign(input: unknown = {}) {
-  const { mode, stage } = createCampaignSchema.parse(input);
+  const { mode, stage, dungeon } = createCampaignSchema.parse(input);
   const id = randomUUID(),
     credential = token(),
     recoveryCode = token(),
     joinCode = code(),
     game = createGame(id, joinCode, prototype);
-  if (stage === 2) enableSanctuary(game, prototype);
+  if (dungeon) enableDungeon(game, prototype, stage ?? 1);
+  else if (stage === 2) enableSanctuary(game, prototype);
   else {
     game.stage = 1;
     enablePerception(game);
@@ -473,6 +486,49 @@ export async function claimPlayer(claimCode: string) {
   updates.emit(session.campaignId);
   return { session };
 }
+// Una apertura o confirmación personal no modifica a los otros viajeros.
+// Bajo el bloqueo de la campaña, exigir un evento persistido por cada revisión
+// omitida. Nunca atravesar una transición, un cambio de equipo ni un hueco.
+function concurrentTreasure(game: Game, auth: Auth, command: Command) {
+  const room = game.dungeon;
+  const type = command.action.type;
+  const gap = game.revision - command.expectedRevision;
+  if (
+    !room?.treasure ||
+    game.status !== "ACTIVE" ||
+    auth.role !== "PLAYER" ||
+    !auth.playerId ||
+    (type !== "OPEN_TREASURE" && type !== "READY_ROOM") ||
+    gap < 1 ||
+    gap >= game.players.length
+  )
+    return false;
+  const opening = type === "OPEN_TREASURE";
+  const kind = opening ? "CHEST_OPEN" : "READY";
+  const actors = opening ? room.claimed : room.ready;
+  const recent = game.events.slice(-gap);
+  if (
+    recent.length !== gap ||
+    new Set(recent.map((e) => e.actorId)).size !== gap
+  )
+    return false;
+  return recent.every((event, i) => {
+    const revision = command.expectedRevision + i + 1;
+    const prefix = `${game.id}:${revision}:`;
+    return (
+      event.kind === kind &&
+      event.id.startsWith(prefix) &&
+      !game.events.at(i - gap - 1)?.id.startsWith(prefix) &&
+      !!event.actorId &&
+      event.actorId !== auth.playerId &&
+      actors.includes(event.actorId) &&
+      (!opening ||
+        event.targetId ===
+          `${event.actorId}:treasure:${game.stage}:${room.room}`)
+    );
+  });
+}
+
 export async function execute(
   credential: string,
   input: unknown,
@@ -523,7 +579,10 @@ export async function execute(
       await expireTurnLocked(client, previous, current, now);
       return { kind: "expired" as const };
     }
-    if (command.expectedRevision !== current.revision)
+    if (
+      command.expectedRevision !== current.revision &&
+      !concurrentTreasure(current, auth, command)
+    )
       throw new RuleError(
         "STALE_REVISION",
         "La mesa se actualizó. Volvé a intentar con el estado actual.",
@@ -566,7 +625,16 @@ export async function execute(
     );
     next.animationUntil = duration ? now + duration + animationGraceMs : 0;
     next.animationPending = duration > 0;
-    clockAfterAction(current, next, now, duration);
+    const intro =
+      current.dungeon?.treasure &&
+      !next.dungeon?.treasure &&
+      next.dungeon?.room === 3 &&
+      next.status === "ACTIVE";
+    if (intro) {
+      next.bossIntroUntil = now + 5500;
+      next.animationUntil = next.bossIntroUntil;
+    }
+    clockAfterAction(current, next, now, intro ? 5500 : duration);
     const ids = new Set(previous.events.map((e) => e.id)),
       result: Receipt = {
         commandId: command.commandId,
@@ -599,12 +667,25 @@ export function projectView(
   storageError = false,
 ): GameView {
   const player = game.players.find((p) => p.id === auth.playerId);
-  const reward = player && nextGearReward(player, prototype);
+  const reward = player && !game.dungeon && nextGearReward(player, prototype);
+  const slot =
+    game.dungeon?.treasure &&
+    player &&
+    !game.dungeon.claimed.includes(player.id)
+      ? treasureSlot(game)
+      : undefined;
   const visions = enemyVisions(game);
   const visibleLoot = (definitionId: string) =>
     !!player && canOwnItem(prototype, definitionId, player.classId);
   return {
     mode: game.mode,
+    ...(game.dungeon && {
+      dungeon: game.dungeon,
+      dangerTiles: game.dungeon.treasure ? [] : dangerTiles(game),
+    }),
+    ...(game.roadStop && { roadStop: game.roadStop }),
+    ...(game.bossIntroUntil && { bossIntroUntil: game.bossIntroUntil }),
+    ...(slot && { treasureSlot: slot }),
     ...(game.stage && { stage: game.stage }),
     animationPending: game.animationPending ?? false,
     animationUntil: game.animationUntil ?? 0,

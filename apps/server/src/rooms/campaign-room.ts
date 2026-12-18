@@ -241,7 +241,12 @@ export class CampaignRoom extends Room {
   }
   private scheduleTurn(game: Awaited<ReturnType<typeof readGame>>) {
     clearTimeout(this.turnTimer);
-    if (this.closing || game.status !== "ACTIVE") return;
+    if (
+      this.closing ||
+      game.status !== "ACTIVE" ||
+      (game.dungeon?.treasure && !game.animationPending)
+    )
+      return;
     const due =
       game.turnDeadlineAt === undefined
         ? Date.now()

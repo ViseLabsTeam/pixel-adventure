@@ -10,6 +10,7 @@ import { useImpactPresentation } from "../ui/use-impact-presentation";
 import { TableDiceSpotlight } from "./table-dice-spotlight";
 import { actionIcon, recentActionEvents } from "./table-chronicle";
 import { expeditionObjective } from "./expedition-objective";
+import { BossHealth, getBoss } from "./boss-intro";
 import {
   configureTableSounds,
   preloadTableSounds,
@@ -135,7 +136,8 @@ export function Table({
   const visibleEvents =
     (resultHidden || movementRolling) && prior ? prior.events : game.events;
   const actionEvents = recentActionEvents(visibleEvents);
-  const objective = expeditionObjective(attackInFlight && prior ? prior : game);
+  const visibleGame = attackInFlight && prior ? prior : game;
+  const objective = expeditionObjective(visibleGame);
   const active = game.players.find(
     (player) => player.id === game.activePlayerId,
   );
@@ -158,7 +160,7 @@ export function Table({
           fallback={<div className="loading">Desplegando el tablero…</div>}
         >
           <GameBoard
-            key={game.stage ?? 0}
+            key={(game.stage ?? 0) + "-" + (game.dungeon?.room ?? 0)}
             game={game}
             visionView={attackInFlight && prior ? prior : game}
             preferences={preferences}
@@ -174,7 +176,10 @@ export function Table({
       </section>
 
       <header className="table-hud" aria-label="Estado de la mesa">
-        <div className="table-turn-summary">
+        <div
+          className="table-turn-summary"
+          data-urgent={game.turnDeadlineAt !== null && secondsLeft <= 5}
+        >
           <span className="table-round">
             {game.encounterMode === "EXPLORATION" ? "EXPLORACIÓN · " : ""}RONDA{" "}
             {game.round}
@@ -225,11 +230,17 @@ export function Table({
             return (
               <article
                 key={player.id}
+                data-fallen={hp <= 0}
+                data-hero={player.classId}
                 className={player.id === active?.id ? "active" : ""}
                 data-player-id={player.id}
                 aria-label={`${player.name}, ${playerState}, ${hp} de ${maxHp} de vida`}
               >
-                <img src={classes[player.classId].portrait} alt="" />
+                <img
+                  src={classes[player.classId].portrait}
+                  alt=""
+                  draggable={false}
+                />
                 <div className="table-player-details">
                   <div className="table-player-heading">
                     <h2 title={player.name}>{player.name}</h2>
@@ -271,10 +282,14 @@ export function Table({
         </button>
       </header>
 
-      {objective && (
-        <div className="table-objective" role="status">
-          <strong>{objective.short}</strong> · {objective.detail}
-        </div>
+      {getBoss(visibleGame) ? (
+        <BossHealth game={visibleGame} />
+      ) : (
+        objective && (
+          <div className="table-objective" role="status">
+            <strong>{objective.short}</strong> · {objective.detail}
+          </div>
+        )
       )}
       {connection.error && (
         <div className="table-alert" role="alert">

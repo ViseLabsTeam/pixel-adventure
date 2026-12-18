@@ -20,7 +20,7 @@
       "height": 105,
       "clips": {
         "idle": "animacion_pasiva.gif",
-        "walk": "caminata_s.gif",
+        "walk": "lateral.gif",
         "walkUp": "caminata_w.gif",
         "walkDown": "caminata_s.gif",
         "basic": "corte.gif",

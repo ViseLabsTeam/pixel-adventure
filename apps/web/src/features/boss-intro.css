@@ -1,0 +1,438 @@
+[data-boss] {
+  --radiance: #ffd579;
+  --blood: #dc3442;
+  --velvet: #51192f;
+  --rim: #b48642;
+}
+[data-boss="selene"] {
+  --radiance: #bcf9ff;
+  --blood: #7174f7;
+  --velvet: #2b1b58;
+  --rim: #917adb;
+}
+[data-boss="varkhul"] {
+  --radiance: #ffcd84;
+  --blood: #ff6625;
+  --velvet: #61251d;
+  --rim: #dd7341;
+}
+dialog.boss-intro {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  text-align: center;
+  background: radial-gradient(
+    ellipse 70% 50% at 50% 40%,
+    transparent 18%,
+    #050811c4 90%,
+    #050811 100%
+  );
+  color: #fffbe6;
+}
+dialog.boss-intro::backdrop {
+  background: #07091b33;
+}
+.boss-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #080914;
+  transition: opacity 0.42s ease-out;
+}
+.boss-stage canvas {
+  position: absolute;
+  left: 50%;
+  top: 39%;
+  translate: -50% -50%;
+  height: 73%;
+  width: auto;
+  image-rendering: pixelated;
+  mask-image: linear-gradient(90deg, transparent, #000 12% 88%, transparent);
+}
+.app.table-mode:has(.game-canvas[data-board-status="ready"]) .boss-stage {
+  opacity: 0;
+  transition-delay: 1.3s;
+}
+@media (orientation: portrait) {
+  .boss-stage canvas {
+    top: 34%;
+    height: min(62%, 130vw);
+  }
+}
+@media (max-height: 500px) {
+  .boss-stage canvas {
+    top: 32%;
+    height: 60%;
+  }
+}
+.boss-intro[data-still="true"] .boss-stage {
+  transition: none;
+}
+.boss-level {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  padding: clamp(10px, 3.2vh, 36px) 0;
+  background: linear-gradient(180deg, #070815 82%, #181527);
+  border-bottom: 2px solid var(--rim);
+  box-shadow: 0 4px #070815;
+  color: var(--radiance);
+  font-size: clamp(16px, 2vw, 25px);
+  font-weight: 700;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+}
+.boss-level span {
+  margin: 0 0.8em;
+}
+.boss-script {
+  position: absolute;
+  bottom: 5vh;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: clamp(16px, 3vw, 36px);
+  align-items: center;
+  justify-content: center;
+  width: min(94%, 980px);
+  padding: clamp(12px, 2.3vh, 24px) 3%;
+  border-block: 2px solid var(--rim);
+  box-shadow:
+    0 -5px #090914,
+    0 5px #090914,
+    0 -6px var(--rim),
+    0 6px var(--rim);
+  background:
+    linear-gradient(
+      90deg,
+      transparent,
+      #0b0a17ee 36%,
+      #0b0a17ee 85%,
+      transparent
+    ),
+    radial-gradient(ellipse at 15% 110%, var(--velvet), #0a0c18 85%);
+  text-align: left;
+}
+.boss-portrait {
+  width: clamp(96px, min(20vw, 22vh), 216px);
+  flex-shrink: 0;
+  background: radial-gradient(
+    ellipse at bottom,
+    var(--blood),
+    var(--velvet) 45%,
+    #100f20
+  );
+  border: 2px solid var(--radiance);
+  box-shadow:
+    0 0 0 4px #090914,
+    0 0 0 6px var(--rim),
+    0 0 32px var(--velvet);
+}
+.boss-portrait svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 0 5px var(--blood));
+}
+.boss-script span {
+  font-size: clamp(15px, min(2vw, 3vh), 25px);
+  color: var(--radiance);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.boss-script h1 {
+  font-size: clamp(28px, min(6.2vw, 8.8vh), 75px);
+  color: #fff5d0;
+  line-height: 1;
+  margin: 3px 0 12px;
+  font-weight: bold;
+  text-shadow:
+    0 3px var(--velvet),
+    0 5px #090914,
+    0 0 29px var(--blood);
+}
+.boss-script p {
+  margin: 0;
+  font-size: clamp(17px, min(2.4vw, 3.6vh), 27px);
+  line-height: 1.12;
+}
+.boss-health {
+  display: flex;
+  align-items: center;
+  padding: 4px 10px;
+  gap: 8px;
+  border: 1px solid var(--rim);
+  color: #fff5d0;
+  background: linear-gradient(95deg, var(--velvet), #0e1020e8 43%);
+  box-shadow:
+    0 0 0 2px #090914,
+    inset 0 0 0 2px #090914;
+}
+.table-view > .boss-health {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--table-hud-height) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94vw, 470px);
+  pointer-events: none;
+}
+.boss-health svg {
+  width: 36px;
+  filter: drop-shadow(0 0 4px var(--blood));
+}
+.boss-health > div {
+  flex: 1;
+}
+.boss-health > div > div:first-child {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 16px;
+  line-height: 1;
+}
+.boss-health span {
+  font-size: 13px;
+  color: var(--radiance);
+}
+.boss-health b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.boss-meter {
+  position: relative;
+  background: #0a0916;
+  border: 1px solid var(--rim);
+  margin: 5px 2px 0;
+  height: 12px;
+  box-shadow: 0 0 0 2px #0a0916;
+}
+.boss-meter::before,
+.boss-meter::after {
+  position: absolute;
+  top: 1px;
+  content: "";
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: var(--radiance);
+  left: -4px;
+}
+.boss-meter::after {
+  left: auto;
+  right: -4px;
+}
+.boss-meter div {
+  height: 100%;
+  background:
+    linear-gradient(#ffffff91 20%, transparent 20% 75%, #0003 75%), var(--blood);
+}
+.boss-health[data-fury="false"] .boss-meter::before {
+  left: 50%;
+  translate: -50% 0;
+  width: 3px;
+  height: 100%;
+  transform: none;
+  top: 0;
+}
+.boss-health[data-fury="false"] .boss-meter div {
+  box-shadow: inset 0 1px #fff7;
+}
+.boss-health[data-fury="true"] .boss-meter div {
+  box-shadow: 0 0 10px var(--blood);
+}
+.boss-wrath {
+  position: fixed;
+  z-index: 17;
+  right: 50%;
+  transform: translateX(50%);
+  bottom: 14%;
+  text-align: center;
+  border-block: 2px solid var(--rim);
+  background: linear-gradient(90deg, #111123, var(--velvet), #111123);
+  color: white;
+  padding: 9px 16px;
+  width: min(88vw, 550px);
+  pointer-events: none;
+  font-size: 17px;
+}
+.boss-wrath strong {
+  display: block;
+  color: var(--radiance);
+  font-size: 22px;
+}
+.controller .tactics-toggle {
+  margin-left: auto;
+  white-space: nowrap;
+  display: grid;
+  place-content: center;
+  gap: 1px;
+  min-height: 34px;
+  border: 1px solid #587765;
+  background: #0b231d;
+  color: #ffe6aa;
+  padding: 2px 5px;
+  line-height: 1;
+  font-size: 14px;
+}
+.app .controller .turn-banner .tactics-toggle small {
+  margin-top: 0;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.app .controller .turn-banner .tactics-guide small {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+@media (max-width: 365px) {
+  .controller .tactics-toggle {
+    padding: 2px;
+    font-size: 12px;
+  }
+  .app .controller .turn-banner {
+    gap: 3px;
+  }
+}
+.app .controller .turn-banner[data-danger="true"] {
+  background: linear-gradient(110deg, #4c2220, #22151b);
+  border-color: #df704d;
+}
+.app .controller .tactics-toggle[data-danger="true"] {
+  color: #fff1b7;
+  background: #9b3023;
+  border-color: #ffa16a;
+}
+dialog.tactics-guide {
+  margin: auto;
+  width: min(92vw, 490px);
+  max-height: 82dvh;
+  padding: 0 14px 18px;
+  background: #0b1622;
+  color: #e0eaef;
+  border: 2px solid #be9155;
+  box-shadow: 0 0 0 4px #111322;
+  font-size: 17px;
+  line-height: 1.24;
+  text-align: left;
+  overscroll-behavior: contain;
+}
+dialog.tactics-guide::backdrop {
+  background: #070915bb;
+}
+.tactics-guide form {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #0b1622;
+  padding: 10px 0;
+  z-index: 1;
+}
+.tactics-guide h2 {
+  font-size: 26px;
+  margin: 0;
+}
+.tactics-guide p {
+  margin: 8px 0 14px;
+}
+.tactics-guide p b,
+.tactics-guide h2 {
+  color: #ffe0a2;
+}
+.tactics-guide .boss-health span {
+  display: none;
+}
+@media (max-width: 520px) {
+  .boss-health > div > div:first-child {
+    font-size: 14px;
+  }
+  .boss-health span {
+    display: none;
+  }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  .boss-script {
+    bottom: 8vh;
+    padding: 18px 10px;
+    flex-direction: column;
+    text-align: center;
+    gap: 15px;
+  }
+  .boss-script h1 {
+    font-size: clamp(30px, 9.7vw, 46px);
+  }
+  .boss-script p {
+    font-size: clamp(18px, 5.2vw, 24px);
+    text-wrap: balance;
+  }
+  .boss-level {
+    font-size: 14px;
+    letter-spacing: 0.09em;
+  }
+}
+@media (max-height: 460px) {
+  .boss-portrait {
+    width: 68px;
+  }
+  .boss-script {
+    padding: 8px 14px;
+  }
+  .boss-script h1 {
+    margin-bottom: 5px;
+    font-size: 25px;
+  }
+  .boss-script span,
+  .boss-script p {
+    font-size: 14px;
+  }
+}
+@keyframes ominous-light {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes lord-speaks {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes hero-shadow {
+  from {
+    filter: brightness(0);
+  }
+  to {
+    filter: brightness(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .boss-intro[data-still="false"] {
+    animation: ominous-light 0.5s ease-out both;
+  }
+  .boss-intro[data-still="false"] .boss-script {
+    animation: lord-speaks 0.48s steps(12) 0.45s both;
+  }
+  .boss-intro[data-still="false"] .boss-portrait {
+    animation: hero-shadow 0.65s steps(8) 0.85s both;
+  }
+  .boss-intro[data-still="false"] p {
+    animation: ominous-light 0.3s steps(6) 1.1s both;
+  }
+  .app:not(.reduced-motion) .boss-meter div {
+    transition: width 0.4s ease-out;
+  }
+}

@@ -1,0 +1,299 @@
+.room-victory {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: #fff0ca;
+  background: radial-gradient(ellipse at 50% 42%, #242836a8, #080d19eb 70%);
+  animation: victory-veil 4.2s ease-out both;
+}
+.room-victory[open] {
+  display: grid;
+  place-items: center;
+}
+.room-victory::backdrop {
+  background: #05081366;
+  backdrop-filter: blur(3px);
+}
+.victory-plate {
+  --path-size: clamp(52px, min(11vw, 14vh), 98px);
+  --gold: #f4cb74;
+  width: min(810px, 98%);
+  padding: clamp(20px, 4vh, 44px) clamp(8px, 4vw, 48px);
+  text-align: center;
+  position: relative;
+  border: 2px solid #d0994a;
+  background:
+    linear-gradient(90deg, transparent 19%, #ffce681a 50%, transparent 81%)
+      center 0/100% 2px no-repeat,
+    radial-gradient(ellipse at top, #3b3040 0%, transparent 66%),
+    #0d1621f7;
+  box-shadow:
+    0 0 0 4px #19121c,
+    0 0 0 6px #9b6634,
+    inset 0 0 0 5px #211c26,
+    inset 0 0 0 6px #906439,
+    0 15px 90px #050610;
+  animation: victory-banner 0.65s steps(11) both;
+}
+.victory-plate::before,
+.victory-plate::after {
+  position: absolute;
+  content: "";
+  left: -8px;
+  right: -8px;
+  height: 14px;
+  background:
+    linear-gradient(45deg, #96522e 25%, #ffe998 26% 67%, #b37a3d 68%) left/14px
+      14px no-repeat,
+    linear-gradient(-45deg, #96522e 25%, #ffe998 26% 67%, #b37a3d 68%)
+      right/14px 14px no-repeat;
+}
+.victory-plate::before {
+  top: -8px;
+}
+.victory-plate::after {
+  bottom: -8px;
+  transform: scaleY(-1);
+}
+.vault-kicker {
+  color: #ffdc90;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: bold;
+  font-size: clamp(12px, 1.45vw, 17px);
+  line-height: 1.15;
+}
+.victory-plate h1 {
+  font-size: clamp(32px, min(12.5vw, 16vh), 124px);
+  white-space: nowrap;
+  line-height: 0.96;
+  margin: 10px 0;
+  color: #ffe598;
+  font-weight: 700;
+  text-shadow:
+    0 3px #bd702f,
+    0 6px #602f2a,
+    0 9px #151220,
+    0 0 44px #efae4150;
+}
+.victory-plate h1::before,
+.victory-plate h1::after {
+  content: "✦";
+  font-size: 0.31em;
+  vertical-align: middle;
+  margin: 0 0.65em;
+  color: #fff5bd;
+  text-shadow: 0 0 0.75em gold;
+}
+.victory-sub {
+  font-size: clamp(20px, 3vw, 30px);
+  color: #fff6db;
+}
+.phase-path {
+  display: flex;
+  align-items: start;
+  justify-content: center;
+  margin: clamp(20px, 4vh, 40px) auto 0;
+  list-style: none;
+  padding: 0;
+  isolation: isolate;
+}
+.phase-path li {
+  position: relative;
+  width: 33.333%;
+  color: #9eacc3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  line-height: 1.12;
+  text-align: center;
+  min-width: 0;
+}
+.phase-path li:not(:first-child)::before {
+  content: "";
+  height: 6px;
+  width: 100%;
+  position: absolute;
+  right: 50%;
+  z-index: -1;
+  top: calc(var(--path-size) / 2 - 3px);
+  background: repeating-linear-gradient(90deg, #606a81 0 9px, #283245 9px 14px);
+  box-shadow:
+    0 -2px #0a0d15,
+    0 2px #0a0d15;
+}
+.phase-path li[data-state="past"],
+.phase-path li[data-state="cleared"] {
+  color: #ffd887;
+}
+.phase-path li[data-state="past"]::before,
+.phase-path li[data-state="cleared"]::before {
+  background: #ffcf71;
+  box-shadow:
+    0 0 12px #ffae4244,
+    0 2px #8b482d;
+}
+.path-medal {
+  width: var(--path-size);
+  aspect-ratio: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #37485c, #192332 65%);
+  border: 3px solid currentColor;
+  box-shadow:
+    inset 0 0 0 4px #111526,
+    inset 0 0 0 5px #60697b,
+    0 3px 0 3px #080e1a;
+  margin-bottom: 10px;
+}
+.path-medal svg {
+  width: 70%;
+  filter: drop-shadow(0 3px #090c18);
+}
+.path-medal b {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  background: #336651;
+  color: #ddffbc;
+  border: 2px solid #e6ec8f;
+  padding: 1px 4px;
+  font-size: clamp(13px, 2vw, 21px);
+}
+.phase-path li[data-state="cleared"] .path-medal {
+  background: linear-gradient(155deg, #995231, #482332 75%);
+  box-shadow:
+    0 0 25px #ffba4460,
+    inset 0 0 0 4px #472030,
+    inset 0 0 0 6px #bd8642,
+    0 4px 0 #5e341f;
+}
+.phase-path li[data-state="past"] .path-medal {
+  background: #14372f;
+  color: #b3e2ab;
+}
+.phase-path li small {
+  font-size: clamp(12px, 1.35vw, 16px);
+  letter-spacing: 0.12em;
+  color: inherit;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.phase-path li span {
+  font-size: clamp(15px, 2vw, 22px);
+  padding-inline: 3px;
+  color: #e5e7ea;
+}
+.room-victory .phase-path li[data-state="cleared"] .path-medal {
+  animation: victory-stamp 0.6s steps(8) 0.8s backwards;
+}
+.room-victory .phase-path li[data-state="cleared"] b {
+  animation: victory-stamp 0.3s steps(5) 1.24s backwards;
+}
+.victory-next {
+  margin-top: clamp(12px, 3vh, 26px);
+  font-size: clamp(16px, 2vw, 23px);
+  color: var(--gold);
+}
+.victory-gate {
+  border-top: 1px solid #58473d;
+  margin: 18px auto 0;
+  padding-top: 14px;
+  color: #efdab0;
+  font-size: clamp(15px, 1.7vw, 20px);
+  animation: victory-gold 0.45s steps(5) 1.6s both;
+}
+.victory-gate::before,
+.victory-gate::after {
+  content: "◆";
+  color: #ffcf72;
+  margin-inline: 12px;
+  font-size: 12px;
+}
+@keyframes victory-gold {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes victory-banner {
+  from {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes victory-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(0.93);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes victory-veil {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  84% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    background-color: #090e17;
+  }
+}
+@media (max-height: 510px) {
+  .victory-plate {
+    padding: 14px;
+    --path-size: 48px;
+  }
+  .victory-plate h1 {
+    font-size: min(12.5vw, 48px);
+    margin: 4px 0;
+  }
+  .victory-sub {
+    font-size: 18px;
+  }
+  .victory-plate .phase-path {
+    margin-top: 14px;
+  }
+  .victory-gate {
+    margin-top: 8px;
+    padding-top: 6px;
+  }
+  .victory-next {
+    margin-top: 8px;
+  }
+}
+.reduced-motion .room-victory,
+.reduced-motion .room-victory * {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-victory,
+  .room-victory * {
+    animation: none !important;
+  }
+}

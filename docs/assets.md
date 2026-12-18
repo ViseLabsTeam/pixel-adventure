@@ -1,6 +1,6 @@
 # Inventario de assets y recursos pendientes
 
-La interfaz usa [Pixel Operator](../assets/fuentes/pixel-operator/README.md), una fuente bitmap con variantes regular y negrita y licencia CC0 incluida. Es un recurso de UI separado de las imágenes de personajes y escenario contabilizadas abajo. La mesa usa además [cuatro sonidos originales](../assets/audio/README.md) generados para este proyecto.
+La interfaz usa [Pixel Operator](../assets/fuentes/pixel-operator/README.md), una fuente bitmap con variantes regular y negrita y licencia CC0 incluida. Es un recurso de UI separado de las imágenes de personajes y escenario contabilizadas abajo. La mesa usa además [efectos y música originales](../assets/audio/README.md) generados para este proyecto.
 
 Revisión de enemigos del **16 de diciembre de 2026**. Este inventario cubre las imágenes, el audio, los metadatos y su uso en la demo. El **paladín es el conjunto completo de referencia**, según la indicación del responsable. Completo describe su catálogo recibido, no el balance definitivo.
 
@@ -9,7 +9,7 @@ Revisión de enemigos del **16 de diciembre de 2026**. Este inventario cubre las
 | Conjunto  | Imágenes fuente    | Dimensiones de origen      | Inventario y estado                                                                          |
 | --------- | -----------------: | -------------------------- | -------------------------------------------------------------------------------------------- |
 | Paladín   |              7 GIF | 720 × 480                  | [Completo como referencia](../assets/paladin/README.md).                                     |
-| Guerrero  |              7 GIF | 720 × 486                  | [Pasiva duplicada recibida; W/S integradas, lateral temporal](../assets/guerrero/README.md). |
+| Guerrero  |              7 GIF + MP4 | 720 × 486 y vídeo | [W/S integradas y caminata lateral de perfil](../assets/guerrero/README.md). |
 | Mago      |              8 GIF | 720 × 486                  | [Reposo, tres caminatas y tres lanzamientos temporales en juego](../assets/mago/README.md). |
 | Arquera   |              7 GIF | 720 px de ancho            | [Jugable; reposo integrado](../assets/arquera/README.md).                                    |
 | Patio de las ruinas | 1 PNG | 1200 × 1200 | [Fondo de la campaña y grilla lógica](../assets/mapas/README.md#patio-de-las-ruinas). |
@@ -22,7 +22,9 @@ Revisión de enemigos del **16 de diciembre de 2026**. Este inventario cubre las
 
 Las **56 imágenes fuente** incluyen 53 archivos recibidos (49 GIF y 4 PNG, 111.945.917 bytes en total), dos GIF creados para el Eco errante y la hoja de objetos [moon-props.png](../assets/mapas/moon-props.png). El recuento excluye los derivados de `generated/` y las [animaciones de enemigos dibujadas por código](#animaciones-de-enemigos-en-juego).
 
-El [audio de la mesa](../assets/audio/README.md) consta de cuatro WAV mono de menos de un segundo: daño, equipar, desequipar y curarse. Proceden de un generador determinista propio, sin muestras de terceros; no forman parte del conteo de imágenes. Las partículas y los brillos de daño, equipo y poción se dibujan en Phaser y no requieren imágenes adicionales.
+El [audio de la mesa](../assets/audio/README.md) incluye los cuatro WAV iniciales, 76 efectos adicionales y 16 bucles instrumentales. Proceden de un generador determinista propio sin muestras de terceros. Las partículas y los brillos de daño, equipo y poción se dibujan en Phaser.
+
+Los emblemas del [camino al jefe](../apps/web/src/features/room-victory.tsx) se dibujan en SVG. El [arte de la sala del tesoro](../apps/web/src/features/treasure-actor-art.ts) dibuja las recompensas en píxeles según el equipo confirmado. Estos dibujos por código quedan fuera del recuento de imágenes fuente.
 
 ## Catálogo de referencia del paladín
 
@@ -47,7 +49,7 @@ La corrección vigente asigna **`W → arriba (−Y)`** y **`S → abajo (+Y)`**
 | Categoría        | Paladín    | Guerrero                                                     | Mago                                                                           | Arquero                            |
 | ---------------- | ---------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------- |
 | Reposo / pasiva  | Disponible | Disponible: `animacion_pasiva.gif` (`indie.gif` es idéntico) | Disponible: `animacion_pasiva.gif`                                             | Disponible: `animacion_pasiva.gif` |
-| Caminata general | Disponible | Falta                                                        | Disponible: `caminata.gif`                                                     | Disponible: `caminata_.gif`        |
+| Caminata general | Disponible | Derivada de `caminataX.mp4` | Disponible: `caminata.gif`                                                     | Disponible: `caminata_.gif`        |
 | Caminata W       | Disponible | Disponible: `caminata_w.gif`                                 | Disponible: `caminata_w.gif`                                                   | Disponible: `caminata_w.gif`       |
 | Caminata S / +Y  | Disponible | Disponible: `caminata_s.gif`                                 | Disponible: `caminata_s.gif`                                                   | Disponible: `caminata_s.gif`       |
 | Ataque básico    | Disponible | Disponible: `corte.gif`                                      | Mapeo temporal: `bola_de_fuego_.gif`                                           | Disponible: `basico_.gif`          |
@@ -61,7 +63,7 @@ Los tres GIF de lanzamiento del mago se conservan para comparar las secuencias o
 | Conjunto                 | Pendiente concreto                                                                                                                                                                                         | Tipo                                                                                |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | Paladín                  | Ningún archivo de las siete categorías de referencia. Retrato, spritesheets y reproducción de acciones integrados en la demo.                                                                              | Integración.                                                                        |
-| Guerrero                 | Caminata general/lateral, equivalente a la del paladín.                                                                                                                                                    | 1 recurso ausente.                                                                  |
+| Guerrero | Caminata lateral integrada desde el original. | Integración. |
 | Mago                     | Caminatas W/S recibidas; reposo integrado desde `animacion_pasiva.gif`.                                                                                                                                    | Integración.                                                                        |
 | Mago                     | Asignar los lanzamientos y el tornado a las acciones visuales; identificar si hace falta otra animación tras esa asignación.                                                                               | Decisión de mapeo, no ausencia confirmada de todos los ataques.                     |
 | Arquera                  | Reposo integrado desde `animacion_pasiva.gif`.                                                                                                                                                             | Integración.                                                                        |
@@ -74,11 +76,11 @@ El [goblin arquero](../assets/enemigos/goblin_archer/README.md) usa una flecha d
 
 Para comprobarlo en la mesa, observá disparos horizontales, verticales y diagonales. Comprobá que el proyectil llegue al objetivo antes de revelar el resultado y que un fallo no muestre el destello de acierto. Repetí con «Reducir movimiento» y verificá que el resultado se muestre sin proyectil.
 
-Los [dados D6/D20](../assets/dados/README.md) están integrados en las tiradas móviles y en la presentación compartida de la mesa, con una pasada de 1,6 s y vistas estáticas derivadas para los botones.
+Los [dados D6/D20](../assets/dados/README.md) usan una pasada de 1,6 s en el control y la mesa. Los botones y la cara que muestra el resultado se dibujan en SVG. Los GIF y sus vistas estáticas derivadas se conservan.
 
 El editor de mapas permite colocar y mover apariciones del [catálogo de enemigos](../packages/content/enemy-recipes.json). Las ubicaciones se guardan en `collision.json` y se generan para las partidas nuevas. El [tutorial](tutorial-editor-mapas.md) describe la edición y la incorporación al juego.
 
-Los cofres, árboles, escaleras y otros elementos visibles en el PNG del patio llegaron integrados en una sola imagen. Siete árboles grandes tienen ahora recortes transparentes derivados del PNG para ordenar su copa frente a los personajes; no son objetos interactivos. Cofres y zonas mantienen marcadores de demo. No se encontraron archivos separados de iconos de inventario o interfaz; su necesidad y alcance se evalúan en la iteración correspondiente. Los cuatro sonidos de acción fueron creados en este proyecto y no provienen de los recursos gráficos recibidos.
+Los cofres, árboles, escaleras y otros elementos visibles en el PNG del patio llegaron integrados en una sola imagen. Siete árboles grandes tienen ahora recortes transparentes derivados del PNG para ordenar su copa frente a los personajes; no son objetos interactivos. Cofres y zonas mantienen marcadores de demo. No se encontraron archivos separados de iconos de inventario o interfaz; su necesidad y alcance se evalúan en la iteración correspondiente. Los sonidos de acción fueron creados en este proyecto y no provienen de los recursos gráficos recibidos.
 
 ## Comparar animaciones
 
@@ -160,8 +162,16 @@ Se comprobó la presentación estática y el desplazamiento entre casillas en Ph
 
 [Generador](../scripts/prepare-animations.mjs): todos los fotogramas de cada GIF, lienzos de 256 px, sin modificar originales. Las [recetas de actores](../packages/content/actor-recipes.json) describen carpeta, fuente de retrato, altura y clips de cada clase/tipo de enemigo; generador y tablero comparten el catálogo. Metadatos animations.json indican fuente, índices, retardos por fotograma, duración, origen y escala. Los retardos de ataque y reposo respetan el GIF; un retardo cero se presenta durante 100 ms. Los retardos de las caminatas se distribuyen proporcionalmente para que una pasada dure 2 s en cualquier dirección. El catálogo generado animation-timings.ts proporciona las mismas duraciones al servidor. Los bucles de reposo no bloquean turnos. Reducir movimiento conserva el estado sin reproducción; respeta el tiempo mínimo común. Eventos ya vistos no se reproducen al reconectar.
 
-Paladín: reposo, caminata genérica horizontal, W hacia −Y y S hacia +Y, básico, protección como especial visual y ulti. Guerrero: reposo, tres ataques, W y S; para X usa temporalmente los fotogramas de `caminata_s.gif` durante 2 s y para −X el mismo clip reflejado. Falta el recurso lateral propio. Mago y arquera: reposo animado desde `animacion_pasiva.gif`, caminata horizontal, W hacia −Y y S hacia +Y, y tres ataques visuales. Todas las caminatas disponibles reproducen todos sus fotogramas en 2 s. El goblin usa reposo, caminata lateral y ataque en cuatro direcciones. Los sprites se reflejan horizontalmente para mirar a izquierda/derecha. El mago usa temporalmente fuego para el básico, hielo para el especial y electricidad para la ulti. El tornado de hielo sigue pendiente. La aprobación de valores de demo no confirma estos mapeos como diseño final.
+Paladín: reposo, caminata genérica horizontal, W hacia −Y y S hacia +Y, básico, protección como especial visual y ulti. Guerrero: reposo, tres ataques, W y S; para X usa 32 cuadros de perfil derivados de `caminataX.mp4`, reflejados al caminar hacia la izquierda. Mago y arquera: reposo animado desde `animacion_pasiva.gif`, caminata horizontal, W hacia −Y y S hacia +Y, y tres ataques visuales. Todas las caminatas disponibles reproducen todos sus fotogramas en 2 s. El goblin usa reposo, caminata lateral y ataque en cuatro direcciones. Los sprites se reflejan horizontalmente para mirar a izquierda/derecha. El mago usa temporalmente fuego para el básico, hielo para el especial y electricidad para la ulti. El tornado de hielo sigue pendiente. La aprobación de valores de demo no confirma estos mapeos como diseño final.
 
 El generador produce `idle-portrait.webp` animado y recortado para las cuatro clases a partir de sus GIF de reposo. Sus retratos de selección siguen siendo PNG estáticos.
 
 El cuerpo visual mide 105 px (1,5 casillas de 70 px); el paladín 112 px (1,6 casillas). El punto de apoyo y las colisiones siguen usando una sola casilla. Los efectos de ataque pueden extenderse fuera del cuerpo.
+
+## Salas de combate
+
+El [tablero de salas](../apps/web/src/board/dungeon-art.ts) dibuja las baldosas, los muros, las antorchas y las puertas de los tres niveles en una textura de Phaser. Cada baldosa de 32 píxeles corresponde a una casilla del mapa enviado por el servidor. Las columnas ocupan las posiciones bloqueadas. Los mapas abiertos siguen disponibles para los guardados anteriores.
+
+La [presentación de los jefes](../apps/web/src/features/boss-stage.tsx) reutiliza las poses del tablero y dibuja en un lienzo las torres, los estandartes, el cielo y las partículas. La escena se reproduce en los controles y en la mesa durante la carga del tablero. Con movimiento reducido se conserva una pose fija.
+
+Las [Forjas del Abismo](../apps/web/src/board/foundry.ts) combinan lava, torres encadenadas, rieles, vagonetas y ruedas de fundición. El [arte de sus enemigos](../apps/web/src/board/forge-art.ts) dibuja al minero de ceniza, el diablillo de lava, el carcelero de hierro, el herrero de las brasas y Varkhul. El tablero prepara reposo y caminata en atlas. Los cuerpos y los efectos dirigidos se dibujan por separado durante el ataque. La [capa de efectos](../apps/web/src/board/dungeon-layer.ts) añade marcas de peligro, partículas, luz y apariciones. Estos recursos se generan al mostrar el tablero y quedan fuera del inventario de imágenes fuente.

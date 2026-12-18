@@ -1,3 +1,5 @@
+@import "./features/play-hud.css";
+
 @font-face {
   font-family: "Pixel Operator";
   src: url("/assets/fuentes/pixel-operator/PixelOperator.ttf")

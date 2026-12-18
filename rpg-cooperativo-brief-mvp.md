@@ -4,6 +4,8 @@ Actualizado: 16 de octubre de 2026.
 
 Estado: alcance recomendado para la primera entrega del agente. Este documento convierte los requisitos existentes en trabajo verificable. Las políticas temporales y los datos de prueba indicados aquí no son nuevas reglas definitivas del juego.
 
+La demo actual ofrece una [expedición por fases](docs/demo.md#expedición-por-fases) por el patio, el Santuario y las Forjas del Abismo. Cada victoria muestra el camino al jefe y abre una sala compartida con un cofre personal por jugador. La recompensa se sortea al abrir desde el celular. Entre fases se puede participar en un encuentro y al final se muestra el balance de la aventura. Para verificar la primera entrega de mapa abierto descrita en este brief, usá una campaña compatible existente o creala por API sin `dungeon: true`.
+
 ## 1. Documentos que debe leer el agente
 
 | Orden | Documento                                                                 | Función                                                                  |

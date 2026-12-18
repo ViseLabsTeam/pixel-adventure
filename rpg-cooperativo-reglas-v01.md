@@ -4,6 +4,18 @@ Actualizado: 16 de octubre de 2026.
 
 Este documento consolida las decisiones de la conversación. Las reglas marcadas como confirmadas proceden de decisiones explícitas del usuario. Las interpretaciones, recomendaciones y pendientes no se consideran reglas aprobadas. Las clases, las cifras de estadísticas y el catálogo de ítems permanecen en desarrollo.
 
+## Expedición por fases en la demo
+
+Las partidas creadas desde la web usan [tres niveles de tres fases](docs/demo.md#expedición-por-fases). El acceso directo al Santuario comienza en su primera fase. Las campañas de mapa abierto conservan sus reglas de exploración, pilares, cofres y cruce individual. Las siguientes decisiones de la demo son provisionales.
+
+- Cada sala comienza en combate. El grupo debe derrotar a todos los enemigos. Se aplica el movimiento con D6 y el equipo inicial ya está puesto. La derrota de todo el grupo termina la expedición.
+- Al despejar una sala, todos los héroes suben un nivel de personaje hasta el tope de 6. Esta experiencia sustituye la de bajas individuales y pilares en este recorrido. Los talentos se eligen entre combates.
+- Tras el último golpe se muestra la fase superada en el camino al jefe. Cada viajero, incluidos los caídos, abre un cofre propio desde el celular, sin turnos ni límite de tiempo. Elige una [poción](docs/demo.md#expedición-por-fases) para consumirla en combate.
+- La sala fija el tipo de pieza. Al abrir el cofre se sortea con igual probabilidad una de tres variantes de la clase, con bonificación de precisión, esquive o agilidad. Cada jefe garantiza un arma legendaria. La recompensa se equipa y la pieza anterior vuelve a la bolsa. Si falta espacio, el cofre sigue pendiente y todavía no se sortea. Reintentar una apertura confirmada conserva el resultado.
+- El [combate por fases](docs/combate-dungeon.md) añade marcas de peligro, afinidades, flanqueo, sinergias y ataques de oportunidad. Los jefes tienen una presentación de 5,5 segundos previa al primer turno. Sus ataques de zona se potencian al llegar al 50 % de vida.
+- El cofre otorga dos monedas. Antes de confirmar, cada viajero puede participar en un [encuentro opcional](docs/demo.md#encuentros-entre-fases). El santuario misterioso admite una sola elección para toda la mesa. El tesoro final carece de encuentro.
+- La última confirmación inicia la siguiente sala. Se conserva equipo, progreso y recurso, se eliminan los estados temporales y se restaura la vida. Después se aplican los efectos del encuentro, incluida la reducción al 75 % de la vida por pacto o mordida. El tesoro del Rey conduce al Santuario y el de Selene a las Forjas del Abismo. La confirmación conjunta tras el tesoro de Varkhul otorga la victoria.
+
 ## 1. Experiencia y alcance confirmados
 
 - Juego web cooperativo para entre dos y cuatro jugadores.
@@ -59,7 +71,7 @@ Cada personaje dispone de dos casillas base más una bonificación determinada p
 | 3–4              |            1 |                3 |
 | 5–6              |            2 |                4 |
 
-En combate se tira movimiento una vez por turno, antes de moverse. En exploración cada jugador tiene seis pasos sin tirar el dado. Las campañas anteriores mantienen el criterio del 06/11/2026, que exige que ningún enemigo vivo esté a siete casillas Manhattan o menos de un jugador vivo. En las nuevas se usa el [sigilo grupal](#8-sigilo-y-entrada-en-combate).
+En combate se tira movimiento una vez por turno, antes de moverse. En exploración cada jugador tiene seis pasos sin tirar el dado. Las campañas anteriores mantienen el criterio del 06/11/2026, que exige que ningún enemigo vivo esté a siete casillas Manhattan o menos de un jugador vivo. En mapa abierto con percepción se usa el [sigilo grupal](#8-sigilo-y-entrada-en-combate).
 
 - Movimiento por casillas en cuatro direcciones: arriba, abajo, izquierda y derecha.
 - Los personajes no se mueven en diagonal.
@@ -209,7 +221,7 @@ Esta información compartida no elimina las comprobaciones de alcance y trayecto
 
 ### Sigilo provisional de la demo
 
-En las campañas nuevas todo el grupo explora mientras ningún enemigo vivo vea a un héroe ni esté buscando. Se conservan el orden de turnos y una acción por turno. Si un aliado está en combate, esconderse individualmente no concede el crítico. El grupo recupera el sigilo cuando terminan todas las alertas y búsquedas.
+En los mapas abiertos con percepción, todo el grupo explora mientras ningún enemigo vivo vea a un héroe ni esté buscando. Se conservan el orden de turnos y una acción por turno. Si un aliado está en combate, esconderse individualmente no concede el crítico. El grupo recupera el sigilo cuando terminan todas las alertas y búsquedas.
 
 El ataque inicial revela la posición del atacante incluso al fallar y consume la acción habitual. Se conserva la comprobación de impacto con D100 cuando corresponde. Un acierto aplica ×1,50 al D20 sin D6 de daño. Juicio del guardián mantiene su excepción al D100 y aplica el beneficio a todos sus blancos. Las campañas con la regla antigua de proximidad conservan el daño habitual.
 
@@ -259,7 +271,7 @@ Cada clase dispone de un conjunto exclusivo de casco, botas, pechera y arma. Las
 
 La apertura manual mantiene los tres resultados equiprobables. **Solo si sale un arma** se tira un D100 para determinar su rareza. Del 1 al 65 es rara, del 66 al 90 épica y del 91 al 100 legendaria. El arma corresponde a la clase de quien abrió el cofre. Si falta espacio, el objeto conserva su identidad y atributos hasta que lo recoja un personaje compatible. Recogerlo o limpiar la sala después no vuelve a sortearlo. La apertura automática conserva el botín bueno configurado para cada cofre.
 
-Del nivel 2 al 6, cada personaje obtiene además una [recompensa de equipo por nivel](docs/demo.md#recompensas-de-equipo). Se reclaman en orden, una sola vez por nivel, durante el turno propio, con el personaje vivo y sin D6 de daño pendiente. Reclamar conserva la acción. Si falta un espacio de bolsa, la entrega queda pendiente.
+En mapa abierto, del nivel 2 al 6, cada personaje obtiene además una [recompensa de equipo por nivel](docs/demo.md#recompensas-de-equipo). Se reclaman en orden, una sola vez por nivel, durante el turno propio, con el personaje vivo y sin D6 de daño pendiente. Reclamar conserva la acción. Si falta un espacio de bolsa, la entrega queda pendiente.
 
 ### Requisitos operativos propuestos
 
@@ -318,7 +330,7 @@ Los personajes muertos avanzan con el estado del grupo a las stages siguientes y
 
 ### Santuario provisional de la demo
 
-En el patio de una campaña nueva hay que activar los cinco pilares y derrotar al Rey de los Goblins. El resto de los enemigos puede quedar vivo. Cruzar exige estar sobre la salida o a distancia Manhattan 1. Consume la acción y termina el turno. Quien cruza espera fuera del tablero, sin turnos, ataques enemigos ni daño final por veneno. Esta protección es provisional.
+En el patio abierto con etapas hay que activar los cinco pilares y derrotar al Rey de los Goblins. El resto de los enemigos puede quedar vivo. Cruzar exige estar sobre la salida o a distancia Manhattan 1. Consume la acción y termina el turno. Quien cruza espera fuera del tablero, sin turnos, ataques enemigos ni daño final por veneno. Esta protección es provisional.
 
 El Santuario comienza cuando todos los supervivientes han cruzado, incluso si el último personaje que quedaba en el patio cayó. El grupo conserva recursos, progreso, inventario y equipo. Los vivos recuperan la mitad de la vida perdida, redondeada hacia arriba. Se eliminan los efectos temporales y el botín abandonado. No hay regreso al patio. El [inicio directo](docs/demo.md#santuario-de-la-luna-sumergida) crea personajes nuevos con su equipo inicial.
 

@@ -98,6 +98,24 @@ const weaponIds = {
   archer: "archer-bow",
 };
 export const itemDefinitions: Record<string, Definition> = {
+  tonic: {
+    name: "Tónico de furia",
+    slot: null,
+    allowedClasses: [...classIds],
+    defense: 0,
+    resistance: 0,
+    heal: 6,
+    restoreResource: 0,
+  },
+  cleanse: {
+    name: "Elixir puro",
+    slot: null,
+    allowedClasses: [...classIds],
+    defense: 0,
+    resistance: 0,
+    heal: 8,
+    restoreResource: 0,
+  },
   potion: {
     name: "Poción menor",
     slot: null,
@@ -112,11 +130,87 @@ export const legacyClassItems = Object.fromEntries(
   classIds.map((id) => [id, {}]),
 ) as Record<ClassId, Record<string, string>>;
 export const levelGear = {} as Record<ClassId, string[]>;
+// La primera definición de cada grupo conserva las piezas de partidas previas.
+// Las otras dos mantienen la potencia de su sala y cambian el atributo extra.
+export const treasureVariants: Record<string, string[]> = {};
+const inscriptions = [
+  ["accuracy", "Puntería"],
+  ["agility", "Celeridad"],
+  ["dodge", "Evasión"],
+] as const;
+const infernalWeapons = {
+  warrior: "Mandoble de Varkhul",
+  mage: "Cetro del sol cautivo",
+  archer: "Arco de la caldera",
+  paladin: "Égida de obsidiana",
+};
 for (const id of classIds) {
   const { items, rewards } = classGear(id);
   for (const { definitionId, definition } of items)
     itemDefinitions[definitionId] = definition;
   levelGear[id] = rewards;
+  const helm = itemDefinitions[id + "-set-helm"];
+  const weapon = itemDefinitions[id + "-set-legendary"];
+  itemDefinitions[id + "-set-crown"] = {
+    ...helm,
+    name: "Corona lunar de " + labels[id],
+    defense: 3,
+    resistance: 3,
+    gear: { ...helm.gear!, rarity: "epic" },
+  };
+  itemDefinitions[id + "-set-eclipse"] = {
+    ...weapon,
+    name: weapon.name + " del eclipse",
+    ...(id === "mage" ? { magicDamage: 7 } : { physicalDamage: 7 }),
+  };
+  itemDefinitions[id + "-set-gauntlets"] = {
+    ...helm,
+    slot: "gloves",
+    name: "Guantes de escoria de " + labels[id],
+    defense: 2,
+    resistance: 3,
+    gear: { ...helm.gear!, rarity: "epic" },
+  };
+  itemDefinitions[id + "-set-greaves"] = {
+    ...helm,
+    slot: "pants",
+    name: "Grebas ígneas de " + labels[id],
+    defense: 3,
+    resistance: 2,
+    gear: { ...helm.gear!, rarity: "epic" },
+  };
+  itemDefinitions[id + "-set-inferno"] = {
+    ...weapon,
+    name: infernalWeapons[id],
+    ...(id === "mage" ? { magicDamage: 10 } : { physicalDamage: 10 }),
+  };
+  for (const key of [
+    "helm",
+    "boots",
+    "legendary",
+    "chest",
+    "crown",
+    "eclipse",
+    "gauntlets",
+    "greaves",
+    "inferno",
+  ]) {
+    const baseId = id + "-set-" + key;
+    const base = itemDefinitions[baseId];
+    const gear = base.gear!;
+    const variants = [baseId];
+    for (const [stat, inscription] of inscriptions) {
+      if (stat === gear.affix.stat) continue;
+      const variantId = `treasure-${baseId}-${stat}`;
+      itemDefinitions[variantId] = {
+        ...base,
+        name: `${base.name} · ${inscription}`,
+        gear: { ...gear, affix: { ...gear.affix, stat } },
+      };
+      variants.push(variantId);
+    }
+    treasureVariants[baseId] = variants;
+  }
 }
 for (const base of bases)
   for (const classId of classIds) {

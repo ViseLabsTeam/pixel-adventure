@@ -186,8 +186,8 @@ export function Home({
           </h1>
           <p>
             {sanctuary
-              ? "Enfrentá a Selene en una partida nueva."
-              : "Reuní a tu grupo. Elegí tu destino."}
+              ? "Vencé a Selene para llegar a las Forjas."
+              : "Tres niveles. Nueve fases. Una expedición."}
             <br />
             {sanctuary
               ? "Tu grupo empieza con el equipo inicial."
@@ -199,7 +199,12 @@ export function Home({
               {...masterInteraction}
               disabled={busy}
               onClick={() =>
-                void run(() => api("campaigns", sanctuary ? { stage: 2 } : {}))
+                void run(() =>
+                  api("campaigns", {
+                    dungeon: true,
+                    ...(sanctuary && { stage: 2 }),
+                  }),
+                )
               }
             >
               <Plus size={18} />
@@ -213,6 +218,7 @@ export function Home({
                 void run(() =>
                   api("campaigns", {
                     mode: "ONLINE",
+                    dungeon: true,
                     ...(sanctuary && { stage: 2 }),
                   }),
                 )

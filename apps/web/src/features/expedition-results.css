@@ -1,0 +1,92 @@
+.game-over[data-journey="true"] {
+  background:
+    linear-gradient(#09111bd9, #080e17ed),
+    url("/assets/mapas/generated/treasury.webp") center/cover fixed;
+}
+.game-over[data-journey="true"] .game-over-card {
+  max-width: 100%;
+  min-width: 0;
+}
+.game-over[data-journey="true"] .game-results,
+.party-totals {
+  background: #101a29ee;
+  border: 2px solid #976e41;
+  box-shadow:
+    0 0 0 3px #080c14,
+    inset 0 0 0 3px #172338;
+  color: #fff3d3;
+}
+.party-totals {
+  margin: 18px 0 12px;
+  padding: 14px;
+}
+.party-totals summary {
+  color: #ffda81;
+  font-size: 21px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.party-totals p,
+.laurels p {
+  margin-top: 8px;
+  color: #c5dadc;
+}
+.party-totals dl,
+.game-over[data-journey="true"] .game-results dl {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  align-items: end;
+}
+.party-totals dl {
+  margin: 12px 0 0;
+}
+.party-totals dt,
+.game-over[data-journey="true"] .game-results dt {
+  color: #b3cfd7;
+}
+.party-totals dd {
+  font-size: 27px;
+  color: #fee69e;
+  font-weight: bold;
+  margin: 2px 0;
+}
+.game-over[data-journey="true"] .game-results {
+  margin: 12px 0 20px;
+}
+.laurels {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: baseline;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  font-size: 16px;
+}
+.laurels b {
+  color: #ffdb8b;
+}
+.laurels details {
+  margin-left: auto;
+  cursor: pointer;
+  color: #94d6da;
+}
+.laurels details[open] {
+  flex-basis: 100%;
+}
+.laurels summary {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 760px) {
+  .party-totals dl,
+  .game-over[data-journey="true"] .game-results dl {
+    grid-template-columns: repeat(3, 1fr);
+    font-size: 15px;
+  }
+  .party-totals dd {
+    font-size: 21px;
+  }
+  .laurels {
+    font-size: 14px;
+  }
+}

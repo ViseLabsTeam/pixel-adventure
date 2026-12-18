@@ -1,10 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { diceTimings } from "@umbral/content";
 import type { GameView } from "@umbral/protocol";
+import { DieFace } from "./die-button-art";
 
 type RollEvent = GameView["events"][number];
+type Kind = "movement" | "d20" | "d6" | "attack";
+const diceByKind = {
+  movement: [6],
+  d20: [20],
+  d6: [6],
+  attack: [20, 6],
+} as const;
 
-export function rollResult(event: RollEvent, dice: number[], damage: boolean) {
+export function rollResult(
+  event: RollEvent,
+  dice: readonly number[],
+  damage: boolean,
+) {
   if (event.outcome === "dodge") return "¡Ataque esquivado!";
   if (event.kind === "ATTACK_MISS_ROLL" || event.kind === "MISS")
     return "¡Falló el ataque!";
@@ -28,77 +40,73 @@ export function DiceRoll({
   onResolved,
 }: {
   event: RollEvent;
-  kind: "movement" | "d20" | "d6" | "attack";
+  kind: Kind;
   reveal: boolean;
   reducedMotion: boolean;
   onResolved?: () => void;
 }) {
-  const dice =
-    kind === "movement" || kind === "d6"
-      ? [6]
-      : kind === "d20"
-        ? [20]
-        : [20, 6];
-  const [playing, setPlaying] = useState(!reducedMotion);
-  const [loaded, setLoaded] = useState<number[]>([]);
+  const dice = diceByKind[kind];
+  const duration = dice[0] === 6 ? diceTimings.d6 : diceTimings.d20;
+  const [landed, setLanded] = useState<string>();
+  const playing = !reducedMotion && landed !== event.id;
+  const resolved = reveal && !playing;
+  const notified = useRef<string | undefined>(undefined);
   const [failed, setFailed] = useState<number[]>([]);
   useEffect(() => {
     if (reducedMotion) {
-      setPlaying(false);
+      setLanded(event.id);
       return;
     }
-    if (loaded.length < dice.length) return;
-    const timer = window.setTimeout(
-      () => setPlaying(false),
-      kind === "movement" || kind === "d6" ? diceTimings.d6 : diceTimings.d20,
-    );
+    // El reloj no depende de la descarga de los GIF. La cara funciona sin red.
+    const timer = window.setTimeout(() => setLanded(event.id), duration);
     return () => window.clearTimeout(timer);
-  }, [event.id, kind, reducedMotion, loaded.length]);
+  }, [event.id, duration, reducedMotion]);
   useEffect(() => {
-    if (reveal && !playing) onResolved?.();
-  }, [reveal, playing, onResolved]);
+    if (resolved && onResolved && notified.current !== event.id) {
+      notified.current = event.id;
+      onResolved();
+    }
+  }, [event.id, resolved, onResolved]);
 
   return (
     <div
-      className={`dice-presentation ${kind} ${playing ? "rolling" : "resolved"}`}
+      className={`dice-presentation gem-roll ${kind} ${playing ? "rolling" : resolved ? "resolved" : "waiting"}`}
+      data-motion={!reducedMotion}
+      data-outcome={resolved ? event.outcome : undefined}
+      style={{ "--roll-duration": duration + "ms" } as CSSProperties}
       role="status"
       aria-live="polite"
     >
       <div className="dice-presentation-art" aria-hidden="true">
-        {dice.map((sides) => (
-          <span className="die-art" key={`${event.id}-${sides}`}>
-            <img
-              src={
-                playing && !failed.includes(sides)
-                  ? `/assets/dados/D${sides}.gif?roll=${encodeURIComponent(event.id)}`
-                  : `/assets/dados/generated/d${sides}.png`
-              }
-              alt=""
-              onLoad={
-                playing && !failed.includes(sides)
-                  ? () =>
-                      setLoaded((previous) =>
-                        previous.includes(sides)
-                          ? previous
-                          : [...previous, sides],
-                      )
-                  : undefined
-              }
-              onError={() => {
-                setFailed((previous) =>
-                  previous.includes(sides) ? previous : [...previous, sides],
-                );
-                setLoaded((previous) =>
-                  previous.includes(sides) ? previous : [...previous, sides],
-                );
-              }}
-            />
-            <small aria-hidden="true">D{sides}</small>
-          </span>
-        ))}
+        {dice.map((sides, index) => {
+          const value = resolved ? (event.dice?.[index] ?? "×") : undefined;
+          const gif = playing && !failed.includes(sides);
+          return (
+            <span
+              className="die-art"
+              key={`${event.id}-${sides}`}
+              data-sides={sides}
+              data-value={value}
+            >
+              <span className="die-stage">
+                {gif && (
+                  <img
+                    src={`/assets/dados/D${sides}.gif?roll=${encodeURIComponent(event.id)}`}
+                    alt=""
+                    onError={() =>
+                      setFailed((previous) => [...previous, sides])
+                    }
+                  />
+                )}
+                <DieFace sides={sides} value={value} />
+              </span>
+              <small>D{sides}</small>
+            </span>
+          );
+        })}
       </div>
       <strong>
-        {reveal && !playing
+        {resolved
           ? rollResult(event, dice, kind === "d6")
           : playing
             ? "Dados girando…"

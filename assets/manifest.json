@@ -70,5 +70,6 @@
       "clips": "enemigos/goblin/generated/animations.json"
     }
   },
-  "map": "mapas/generated/courtyard.webp"
+  "map": "mapas/generated/courtyard.webp",
+  "treasury": "mapas/generated/treasury.webp"
 }

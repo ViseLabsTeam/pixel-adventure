@@ -6,6 +6,8 @@ import "./talent-menu.css";
 
 type Progress = NonNullable<PlayerView["progress"]>;
 type Props = {
+  treasure?: boolean;
+  duringCombat?: boolean;
   player: PlayerView;
   revision: number;
   active: boolean;
@@ -54,6 +56,8 @@ export function talentOptions(
 }
 
 export function TalentMenu({
+  treasure,
+  duringCombat,
   player,
   revision,
   active,
@@ -81,7 +85,7 @@ export function TalentMenu({
     active &&
     !attackPending &&
     !saving &&
-    player.hp > 0 &&
+    (treasure || player.hp > 0) &&
     selection?.revision === revision &&
     selected?.available;
 
@@ -89,7 +93,8 @@ export function TalentMenu({
     if (selected?.learned) return "Talento aprendido";
     if (selected?.requires) return "Requiere " + selected.requires;
     if (saving) return "Guardando talento…";
-    if (player.hp <= 0) return "Tu personaje ha caído.";
+    if (duringCombat) return "Podés aprender talentos en la sala del tesoro.";
+    if (!treasure && player.hp <= 0) return "Tu personaje ha caído.";
     if (!points) return "Necesitás 1 punto de talento.";
     if (!active) return "Podés aprender talentos en tu turno.";
     if (attackPending) return "Primero terminá tu ataque.";
@@ -205,8 +210,9 @@ export function TalentMenu({
                 6 talentos.
               </div>
               <div>
-                Todo el grupo gana 25 XP por enemigo común o pilar, 50 por
-                centinela y 100 por jefe.
+                {treasure
+                  ? "Cada fase superada otorga un nivel de personaje hasta el nivel 6."
+                  : "En expediciones por fases, todo el grupo sube al despejar la sala. En mapas abiertos ganás 25 XP por enemigo común o pilar, 50 por centinela y 100 por jefe."}
               </div>
             </>
           )}

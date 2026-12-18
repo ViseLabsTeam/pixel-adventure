@@ -62,6 +62,7 @@ export class TableCamera {
       zoom:
         zoomForExtraTiles(this.screen) * (this.mode === "strategic" ? 0.77 : 1),
     };
+    if (game.dungeon) this.frame = overviewFrame(game.map, this.screen);
     this.apply();
   }
 
@@ -100,6 +101,10 @@ export class TableCamera {
   }
 
   private focus(duration: number, steady = false) {
+    if (this.game.dungeon) {
+      this.move(overviewFrame(this.game.map, this.screen), duration);
+      return;
+    }
     const active = this.game.players.find(
       (p) => p.id === this.game.activePlayerId,
     );
@@ -113,6 +118,31 @@ export class TableCamera {
       steady ? this.frame : undefined,
     );
     this.move(target, duration);
+  }
+
+  private bossFrame() {
+    const boss =
+      this.game.dungeon?.room === 3
+        ? this.game.enemies[0]
+        : this.game.enemies.find((e) => e.id === "selene");
+    if (!boss) return;
+    const frame = shotFrame([boss], this.screen, 2.35);
+    // Reservar el tercio inferior para los títulos sin ocultar el cuerpo.
+    frame.y += (this.screen.height * 0.085) / frame.zoom;
+    return frame;
+  }
+  introduce(remaining: number) {
+    if (
+      this.view !== "auto" ||
+      this.reduced ||
+      this.mode === "strategic" ||
+      remaining <= 500
+    )
+      return;
+    const frame = this.bossFrame();
+    if (!frame) return;
+    this.phaseRemaining = remaining - 450;
+    this.move(frame, Math.min(1450, this.phaseRemaining * 0.5));
   }
 
   sync(
@@ -166,8 +196,8 @@ export class TableCamera {
     else if (this.showingAttack && this.currentShot)
       this.shot(this.currentShot, 0);
     else if (this.phaseRemaining) {
-      const boss = this.game.enemies.find((e) => e.id === "selene");
-      if (boss) this.move(shotFrame([boss], this.screen, 1.52), 0);
+      const boss = this.bossFrame();
+      if (boss) this.move(boss, 0);
     } else this.focus(0);
     this.apply();
   }

@@ -41,6 +41,7 @@ import { PassiveGuide } from "./passive-guide";
 import { TalentMenu } from "./talent-menu";
 import { UltimatePreview } from "./ultimate-preview";
 import { combatNotice } from "./combat-notice";
+import { Tactics, inDanger } from "./boss-intro";
 import "./stealth.css";
 import { perceivedEnemies, perceptionRange } from "./perceived-enemies";
 import { expeditionObjective } from "./expedition-objective";
@@ -280,7 +281,7 @@ export function Controller({
       <Shield />
     );
   return (
-    <main className="controller">
+    <main className="controller" data-hero={player.classId}>
       <nav
         className="controller-tabs"
         role="tablist"
@@ -322,8 +323,11 @@ export function Controller({
         aria-labelledby="tab-character"
         hidden={view !== "character"}
       >
-        <div className={`turn-banner ${active ? "my-turn" : ""}`}>
-          <span className="live-dot" />
+        <div
+          className={`turn-banner ${active ? "my-turn" : ""}`}
+          data-danger={inDanger(visibleGame, shownPlayer)}
+        >
+          <span className="live-dot" aria-hidden="true" />
           <div>
             <strong>
               {player.crossed
@@ -351,9 +355,13 @@ export function Controller({
                       : "ACCIÓN"}
             </small>
           </div>
-          <span className="pill" title={objective?.detail}>
-            {objective?.short ?? `#${player.slot + 1}`}
-          </span>
+          {visibleGame.dungeon ? (
+            <Tactics game={visibleGame} player={shownPlayer} />
+          ) : (
+            <span className="pill" title={objective?.detail}>
+              {objective?.short ?? `#${player.slot + 1}`}
+            </span>
+          )}
           <StatusGuide
             stage={game.stage}
             lunarSites={game.stage === 2 && game.chests.length > 0}
@@ -396,10 +404,16 @@ export function Controller({
                 <h1 title={player.name}>{player.name}</h1>
               </div>
               <TalentMenu
+                duringCombat={!!game.dungeon}
                 player={shownPlayer}
                 revision={game.revision}
                 active={active}
-                enabled={enabled && player.hp > 0 && !game.pendingAttack}
+                enabled={
+                  !game.dungeon &&
+                  enabled &&
+                  player.hp > 0 &&
+                  !game.pendingAttack
+                }
                 attackPending={!!game.pendingAttack}
                 saving={pending?.action.type === "LEARN_TALENT"}
                 error={connection.error}
@@ -439,7 +453,10 @@ export function Controller({
           <ResourceBar classId={player.classId} value={shownPlayer.resource} />
         </section>
         <div className="control-columns">
-          <section className="panel movement-panel">
+          <section
+            className="panel movement-panel"
+            data-ready={active && game.phase === "MOVEMENT"}
+          >
             <div className="panel-heading">
               <h2
                 data-sight={
@@ -527,7 +544,7 @@ export function Controller({
               </button>
             </div>
           </section>
-          <section className="panel attack-panel">
+          <section className="panel attack-panel" data-ready={canAct}>
             <div className="panel-heading">
               <h2>Tu acción</h2>
               {preview?.valid ? (
@@ -741,7 +758,7 @@ export function Controller({
         </div>
         <section className="panel potion-panel" aria-label="Pociones">
           <div className="panel-heading">
-            <h2>Pociones</h2>
+            <h2>Pociones{player.tonic ? " · Furia +3" : ""}</h2>
             <span>{player.potions.filter(Boolean).length} / 4</span>
           </div>
           <div className="quick-items" aria-label="Consumibles rápidos">
@@ -878,7 +895,10 @@ export function Controller({
                           : label}
                       </span>
                       {itemIcon(item, slot as keyof typeof equipmentSlots)}
-                      <b>{item?.name ?? "Sin equipar"}</b>
+                      <b>
+                        {item && player.rune === item.id && "✦ "}
+                        {item?.name ?? "Sin equipar"}
+                      </b>
                       {item && <small>{rarityName(item.gear)}</small>}
                     </button>
                   );
@@ -902,8 +922,8 @@ export function Controller({
                           })
                         }
                       >
-                        {slot === "gloves" ? "Guantes" : "Pantalones"}{" "}
-                        anteriores: {item.name}
+                        {slot === "gloves" ? "Guantes" : "Piernas"} ·{" "}
+                        {item.name}
                       </button>
                     ) : null;
                   })}
@@ -933,6 +953,7 @@ export function Controller({
           key={inventorySelection.itemId}
           selection={inventorySelection}
           item={selectedItem}
+          rune={player.rune}
           equipment={player.equipment}
           items={game.items}
           replacedItem={

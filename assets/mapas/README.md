@@ -1,5 +1,9 @@
 # Assets de escenario
 
+## Cámara del tesoro
+
+El [fondo original de la sala](treasury.png) se generó para Umbral con la herramienta de imágenes. Los héroes, los cofres y las piezas se dibujan por separado en el cliente. El [preparador de recursos](../../scripts/prepare-assets.mjs) empaqueta el [fondo WebP](generated/treasury.webp) a partir del PNG, sin modificar los mapas jugables ni sus colisiones.
+
 El patio de las ruinas es el escenario inicial. El [Santuario de la Luna Sumergida](#santuario-de-la-luna-sumergida) se puede explorar en una vista independiente del nivel 2. Ver el [inventario general](../../docs/assets.md) para el resto del arte.
 
 ## Imágenes fuente

@@ -1,3 +1,6 @@
+import { BossIntro } from "./features/boss-intro";
+import { TreasureRoom } from "./features/treasure-room";
+import { RoomVictory, useRoomVictory } from "./features/room-victory";
 import { Recovery } from "./features/recovery";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -14,6 +17,7 @@ import { Lobby } from "./features/lobby";
 import { Controller } from "./features/controller";
 import { Table } from "./features/table";
 import { GameOver } from "./features/game-over";
+import { useTableSoundEvents } from "./ui/table-sound-events";
 import {
   loadSession,
   saveSession,
@@ -32,12 +36,25 @@ function App() {
   const connection = useCampaign(session);
   const [liveTable, setLiveTable] = useState<string | null>(null);
   const current = connection.game;
+  const victory = useRoomVictory(current);
+  const inVault =
+    !!current?.dungeon?.treasure &&
+    !current.animationPending &&
+    !victory &&
+    current.status === "ACTIVE";
   const showFinalStrike =
     !!current &&
-    current.stage === 2 &&
+    (current.stage === 2 || !!current.dungeon) &&
+    !(current.dungeon?.treasure && current.status === "WON") &&
     liveTable === current.id &&
     (current.status === "WON" || current.status === "LOST") &&
     !preferences.reducedMotion;
+  useTableSoundEvents(
+    session && session.role !== "PLAYER" ? current : undefined,
+    preferences,
+    showFinalStrike ||
+      !!(current?.dungeon?.treasure && current.animationPending),
+  );
   useEffect(() => {
     if (showFinalStrike) {
       // Si el renderizador se interrumpe, el resumen sigue siendo accesible.
@@ -74,18 +91,18 @@ function App() {
   }
   const activeConnection = {
     ...connection,
-    command: (action: Parameters<typeof connection.command>[0]) => {
+    command: (...args: Parameters<typeof connection.command>) => {
       clickSound(preferences);
-      connection.command(action);
+      connection.command(...args);
     },
   };
   const tableMode =
     !!session &&
     session.role !== "PLAYER" &&
-    (connection.game?.status === "ACTIVE" || showFinalStrike);
+    ((connection.game?.status === "ACTIVE" && !inVault) || showFinalStrike);
   return (
     <div
-      className={`app ${tableMode ? "table-mode" : ""} ${preferences.reducedMotion ? "reduced-motion" : ""}`}
+      className={`app ${tableMode ? "table-mode" : inVault ? "vault-mode" : ""} ${preferences.reducedMotion ? "reduced-motion" : ""}`}
     >
       {!tableMode && (
         <Header
@@ -119,6 +136,19 @@ function App() {
         (connection.game.status === "LOST" ||
           connection.game.status === "WON") ? (
         <GameOver game={connection.game} onHome={home} />
+      ) : inVault ? (
+        <TreasureRoom
+          key={
+            connection.game.id +
+            "-" +
+            connection.game.stage +
+            "-" +
+            connection.game.dungeon!.room
+          }
+          connection={activeConnection}
+          session={session}
+          preferences={preferences}
+        />
       ) : session.role === "PLAYER" ? (
         <Controller
           connection={activeConnection}
@@ -135,8 +165,15 @@ function App() {
           onSettings={() => setSettings(true)}
         />
       )}
+      {victory && current && <RoomVictory game={current} />}
+      {current?.status === "ACTIVE" &&
+        current.dungeon?.room === 3 &&
+        !current.dungeon.treasure && (
+          <BossIntro game={current} preferences={preferences} />
+        )}
       {session?.role === "COORDINATOR" &&
-        connection.game?.status === "LOBBY" && (
+        (connection.game?.status === "LOBBY" ||
+          (connection.game && inVault)) && (
           <Recovery game={connection.game} session={session} />
         )}
       {settings && (

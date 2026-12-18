@@ -47,6 +47,26 @@ export function equipmentBonuses(game: Game, player: Player) {
     agility: 0,
   };
   let pieces = 0;
+  if (player.boon === "ward") {
+    total.defense += 2;
+    total.resistance += 2;
+  }
+  if (player.boon === "grace") total.dodge += 2;
+  const power = player.boon === "fury" ? 4 : player.boon === "might" ? 2 : 0;
+  total.physicalDamage += power;
+  total.magicDamage += power;
+  if (player.rune && player.rune === player.equipment.weapon) {
+    total.physicalDamage += 2;
+    total.magicDamage += 2;
+  }
+  if (player.rune && player.rune === player.equipment.chest) {
+    total.defense += 2;
+    total.resistance += 2;
+  }
+  if (player.tonic) {
+    total.physicalDamage += 3;
+    total.magicDamage += 3;
+  }
   for (const id of Object.values(player.equipment)) {
     if (!id) continue;
     const item = game.items[id];

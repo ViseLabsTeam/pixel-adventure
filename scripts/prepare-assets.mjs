@@ -98,6 +98,9 @@ await mkdir("assets/mapas/generated", { recursive: true });
 await sharp("assets/mapas/Scene_Overview.png")
   .webp({ quality: 90 })
   .toFile("assets/mapas/generated/courtyard.webp");
+await sharp("assets/mapas/treasury.png")
+  .webp({ quality: 94 })
+  .toFile("assets/mapas/generated/treasury.webp");
 await writeFile(
   "assets/manifest.json",
   JSON.stringify(
@@ -124,6 +127,7 @@ await writeFile(
       characters: manifest,
       enemies,
       map: "mapas/generated/courtyard.webp",
+      treasury: "mapas/generated/treasury.webp",
     },
     null,
     2,

@@ -1,8 +1,12 @@
 import type { Preferences } from "./shared";
+import { playScore, stopScore, type Theme } from "./table-sound-music";
+import ranges from "../../../../assets/audio/generated/actions.json";
 
-export type TableSoundKind = "damage" | "equip" | "unequip" | "heal";
+type Individual = "damage" | "equip" | "unequip" | "heal";
+type Bank = Individual | "actions";
+export type TableSoundKind = Individual | keyof typeof ranges;
 
-const urls: Record<TableSoundKind, string> = {
+const urls: Record<Bank, string> = {
   damage: new URL(
     "../../../../assets/audio/generated/damage.wav",
     import.meta.url,
@@ -17,15 +21,20 @@ const urls: Record<TableSoundKind, string> = {
   ).href,
   heal: new URL("../../../../assets/audio/generated/heal.wav", import.meta.url)
     .href,
+  actions: new URL(
+    "../../../../assets/audio/generated/actions.wav",
+    import.meta.url,
+  ).href,
 };
 
-const kinds = Object.keys(urls) as TableSoundKind[];
+const kinds = Object.keys(urls) as Bank[];
 const maxVoices = 4;
 let context: AudioContext | undefined;
 let enabled = true;
 let volume = 0.3;
 let playbackGeneration = 0;
-const buffers = new Map<TableSoundKind, Promise<AudioBuffer | null>>();
+let theme: Theme | undefined;
+const buffers = new Map<Bank, Promise<AudioBuffer | null>>();
 const voices = new Map<AudioBufferSourceNode, GainNode>();
 
 function audioContext(): AudioContext | undefined {
@@ -38,7 +47,7 @@ function audioContext(): AudioContext | undefined {
   return context;
 }
 
-function loadBuffer(kind: TableSoundKind, audio: AudioContext) {
+function loadBuffer(kind: Bank, audio: AudioContext) {
   const prior = buffers.get(kind);
   if (prior) return prior;
   const loading = fetch(urls[kind])
@@ -56,7 +65,7 @@ function loadBuffer(kind: TableSoundKind, audio: AudioContext) {
 }
 
 export function preloadTableSounds() {
-  if (!enabled) return;
+  if (!enabled || volume === 0) return;
   const audio = audioContext();
   if (!audio) return;
   for (const kind of kinds) void loadBuffer(kind, audio);
@@ -64,6 +73,11 @@ export function preloadTableSounds() {
 
 export function tableSoundReady() {
   return context?.state === "running";
+}
+export function setTableTheme(next: Theme | undefined) {
+  theme = next;
+  if (!enabled || !volume || !theme) return stopScore();
+  if (context?.state === "running") playScore(context, theme, volume);
 }
 
 export async function unlockTableSound() {
@@ -77,11 +91,14 @@ export async function unlockTableSound() {
   }
   if (audio.state !== "running") return false;
   preloadTableSounds();
+  setTableTheme(theme);
   return true;
 }
 
 export function stopTableSounds() {
   playbackGeneration++;
+  theme = undefined;
+  stopScore();
   for (const [source, gain] of voices) {
     source.onended = null;
     try {
@@ -104,6 +121,10 @@ export function configureTableSounds(preferences: Preferences) {
   else for (const gain of voices.values()) gain.gain.value = volume * 0.5;
 }
 
+function inAtlas(kind: TableSoundKind): kind is keyof typeof ranges {
+  return Object.hasOwn(ranges, kind);
+}
+
 export function playTableSound(
   kind: TableSoundKind,
   preferences: Preferences,
@@ -113,19 +134,25 @@ export function playTableSound(
   const audio = audioContext();
   if (!audio || audio.state !== "running") return;
   const generation = playbackGeneration;
-  void loadBuffer(kind, audio).then((buffer) => {
+  const at = audio.currentTime;
+  const bank = inAtlas(kind) ? "actions" : kind;
+  void loadBuffer(bank, audio).then((buffer) => {
     if (
       !buffer ||
       generation !== playbackGeneration ||
       !enabled ||
       volume === 0 ||
+      audio.currentTime - at > 0.35 ||
       audio.state !== "running"
     )
       return;
     try {
       if (voices.size >= maxVoices) {
         const oldest = voices.keys().next().value;
-        if (oldest) oldest.stop();
+        if (oldest) {
+          voices.delete(oldest);
+          oldest.stop();
+        }
       }
       const source = audio.createBufferSource();
       const gain = audio.createGain();
@@ -139,7 +166,10 @@ export function playTableSound(
         source.disconnect();
         gain.disconnect();
       };
-      source.start();
+      if (inAtlas(kind)) {
+        const [offset, duration] = ranges[kind];
+        source.start(at, offset, duration);
+      } else source.start(at);
     } catch {
       // Audio is cosmetic and never blocks a confirmed game event.
     }

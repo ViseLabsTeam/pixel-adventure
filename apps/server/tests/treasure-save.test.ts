@@ -1,0 +1,165 @@
+import { randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { prototype } from "@umbral/content/prototype";
+import {
+  createGame,
+  enableDungeon,
+  addPlayer,
+  resolve,
+  type Game,
+} from "@umbral/core";
+import { commandSchema, gameViewSchema } from "@umbral/protocol";
+import { projectView } from "../src/application/campaigns";
+import { validateSave } from "../src/persistence/database";
+
+function session() {
+  let game = createGame(randomUUID(), "ABC234", prototype);
+  enableDungeon(game, prototype, 1);
+  game = addPlayer(game, randomUUID(), "Ada", "warrior", prototype);
+  game = addPlayer(game, randomUUID(), "Bea", "mage", prototype);
+  game = resolve(game, null, { type: "START" }, prototype, () => 1);
+  const actor = game.players[0];
+  Object.assign(game.enemies[0], { x: actor.x + 1, y: actor.y, hp: 1 });
+  game.enemies[1].hp = 0;
+  const d20 = resolve(
+    game,
+    actor.id,
+    { type: "ATTACK", targetId: game.enemies[0].id },
+    prototype,
+    (n) => (n === 20 ? 20 : 1),
+  );
+  return resolve(d20, actor.id, { type: "ROLL_ATTACK_D6" }, prototype, () => 1);
+}
+function reload(game: Game) {
+  return validateSave(JSON.parse(JSON.stringify(game)));
+}
+function view(game: Game, playerId: string | null) {
+  const raw = projectView(
+    game,
+    {
+      campaignId: game.id,
+      playerId,
+      role: playerId ? "PLAYER" : "DISPLAY",
+      tokenHash: "test",
+    },
+    game.players.map((p) => p.id),
+    null,
+  );
+  expect(raw).not.toHaveProperty("treasureItem");
+  return gameViewSchema.parse(raw);
+}
+function draw(game: Game, roll: number) {
+  return resolve(
+    game,
+    game.players[0].id,
+    { type: "OPEN_TREASURE", potion: "cleanse" },
+    prototype,
+    () => roll,
+  );
+}
+
+describe("seguridad y recuperación del tesoro", () => {
+  it("antes de abrir solo comunica la ranura al dueño, incluso al reconectar", () => {
+    const game = reload(session());
+    expect(game.dungeon?.treasure).toBe(true);
+    const [a, b] = game.players;
+    for (const actor of [a.id, b.id, null]) {
+      const projected = view(game, actor);
+      if (actor) expect(projected.treasureSlot).toBe("helmet");
+      else expect(projected).not.toHaveProperty("treasureSlot");
+      expect(projected).not.toHaveProperty("gearReward");
+      expect(JSON.stringify(projected)).not.toContain(":treasure:");
+      expect(JSON.stringify(projected)).not.toContain("-set-helm");
+    }
+  });
+  it.each([1, 2, 3])(
+    "conserva la variante %i y la poción sin repetir la apertura",
+    (roll) => {
+      const treasure = session();
+      const [a, b] = treasure.players;
+      const id = a.id + ":treasure:1:1";
+      const opened = draw(treasure, roll);
+      const game = reload(opened);
+      if (roll === 1)
+        expect(game.items[id].definitionId).toBe("warrior-set-helm");
+      expect(game.players[0].equipment.helmet).toBe(id);
+      expect(game.items[id]).toEqual(opened.items[id]);
+      expect(game.items[id + ":potion"]).toMatchObject({
+        ownerId: a.id,
+        definitionId: "cleanse",
+      });
+      for (const actor of [a.id, b.id, null]) {
+        const projected = view(game, actor);
+        expect(projected.items[id]).toMatchObject(game.items[id]);
+        expect(
+          projected.events.filter((e) => e.kind === "CHEST_OPEN"),
+        ).toMatchObject([{ actorId: a.id, targetId: id }]);
+        if (actor === b.id) expect(projected.treasureSlot).toBe("helmet");
+        else expect(projected).not.toHaveProperty("treasureSlot");
+        expect(JSON.stringify(projected)).not.toContain(b.id + ":treasure:");
+      }
+      expect(() => draw(game, 2)).toThrow(
+        expect.objectContaining({ code: "ALREADY_CLAIMED" }),
+      );
+    },
+  );
+  it.each(["slot", "definitionId", "roll", "actorId", "equipment", "gear"])(
+    "el cliente no puede fijar %s",
+    (key) => {
+      const command = {
+        commandId: randomUUID(),
+        expectedRevision: 42,
+        action: { type: "OPEN_TREASURE", potion: null },
+      };
+      expect(commandSchema.safeParse(command).success).toBe(true);
+      expect(
+        commandSchema.safeParse({
+          ...command,
+          action: {
+            ...command.action,
+            [key]: key === "roll" ? 3 : "warrior-set-helm",
+          },
+        }).success,
+      ).toBe(false);
+    },
+  );
+  it.each(["claims", "owner", "affix", "future", "slot", "forged-id"])(
+    "rechaza el guardado si se altera %s",
+    (mutation) => {
+      const game = draw(session(), 3);
+      const [a, b] = game.players;
+      const id = a.equipment.helmet!;
+      const piece = game.items[id];
+      switch (mutation) {
+        case "claims":
+          game.dungeon!.claimed = [];
+          break;
+        case "owner":
+          piece.ownerId = b.id;
+          break;
+        case "affix":
+          piece.gear!.affix.value += 1;
+          break;
+        case "forged-id":
+        case "future": {
+          const replacement =
+            mutation === "future" ? a.id + ":treasure:2:2" : randomUUID();
+          game.items[replacement] = { ...piece, id: replacement };
+          a.equipment.helmet = replacement;
+          delete game.items[id];
+          break;
+        }
+        case "slot": {
+          const definitionId = "warrior-set-boots";
+          const { allowedClasses, ...properties } =
+            prototype.items[definitionId];
+          game.items[id] = { ...properties, definitionId, id, ownerId: a.id };
+          a.inventory[0] = id;
+          a.equipment.helmet = null;
+          break;
+        }
+      }
+      expect(() => reload(game)).toThrow();
+    },
+  );
+});

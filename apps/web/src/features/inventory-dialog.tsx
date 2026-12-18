@@ -20,6 +20,7 @@ const labels = {
 
 export function InventoryDialog({
   selection,
+  rune,
   item,
   equipment,
   items,
@@ -31,6 +32,7 @@ export function InventoryDialog({
   onCancel,
 }: {
   selection: InventorySelection;
+  rune?: string;
   item: GameView["items"][string];
   equipment: GameView["players"][number]["equipment"];
   items: GameView["items"];
@@ -62,7 +64,11 @@ export function InventoryDialog({
     operation === "DISCARD_ITEM"
       ? `El objeto se eliminará de ${selection.origin === "potion" ? "tus casillas de pociones" : "tu bolsa"} y no podrá recuperarse.`
       : operation === "USE_ITEM"
-        ? "Se consumirá el objeto para recuperar vida o recurso."
+        ? item.definitionId === "tonic"
+          ? "Recuperás 6 PV y ganás +3 de daño en tus dos próximos turnos."
+          : item.definitionId === "cleanse"
+            ? "Recuperás 8 PV y eliminás veneno y raíces."
+            : "Recuperás hasta 12 PV y 100 de recurso."
         : operation === "UNEQUIP"
           ? blocked
             ? "La bolsa está llena. Liberá un espacio antes de desequipar."
@@ -93,6 +99,15 @@ export function InventoryDialog({
         {enabled ? "ACCIÓN DE INVENTARIO" : "DETALLE DEL OBJETO"}
       </span>
       <h2 id="inventory-dialog-title">{item.name}</h2>
+      {rune === item.id && (
+        <p>
+          ✦ Runa del herrero ·{" "}
+          {item.slot === "weapon"
+            ? "+2 de daño"
+            : "+2 de armadura y resistencia mágica"}{" "}
+          al equipar.
+        </p>
+      )}
       {item.slot && (
         <GearDetails item={item} equipment={equipment} items={items} />
       )}

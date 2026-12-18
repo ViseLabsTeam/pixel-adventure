@@ -17,6 +17,7 @@ import {
 import { clearPath } from "./targeting";
 import { talentBonus } from "./progression";
 import { equipmentDamage } from "./gear";
+import { tacticalDamage } from "./dungeon-tactics";
 
 type Pending = NonNullable<Game["pendingAttack"]>;
 
@@ -60,6 +61,7 @@ function strike(
         ? Math.floor(armor(enemy) / 2)
         : armor(enemy);
   const flat =
+    tacticalDamage(game, player, enemy, ability) +
     equipmentDamage(game, player) +
     talentBonus(player, content, ability) +
     (reaction ? talentBonus(player, content, "reaction") : 0) +

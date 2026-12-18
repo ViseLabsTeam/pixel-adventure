@@ -3,17 +3,20 @@ import { randomUUID } from "node:crypto";
 import { moonSanctuary, talentTrees } from "@umbral/content";
 // Default to successful attacks. A dodge fixture overrides only the D100.
 // Keep IDs and loot draws real.
-const combatRoll = vi.hoisted(() => ({ d100: 1 }));
+const combatRoll = vi.hoisted(() => ({ d100: 1, drawsD3: 0, drawsD2: 0 }));
 vi.mock("node:crypto", async (importOriginal) => {
   const crypto = await importOriginal<typeof import("node:crypto")>();
   return {
     ...crypto,
-    randomInt: (min: number, max?: number) =>
-      min === 1 && max === 101
+    randomInt: (min: number, max?: number) => {
+      if (min === 1 && max === 4) combatRoll.drawsD3++;
+      if (min === 1 && max === 3) combatRoll.drawsD2++;
+      return min === 1 && max === 101
         ? combatRoll.d100
         : max === undefined
           ? crypto.randomInt(min)
-          : crypto.randomInt(min, max),
+          : crypto.randomInt(min, max);
+    },
   };
 });
 process.env.DATABASE_URL =
@@ -714,6 +717,308 @@ const command = (revision: number, type: string) => ({
   action: { type },
 });
 describe("PostgreSQL real: integridad y recuperación", () => {
+  async function enterTreasure() {
+    const host = await api.createCampaign({ dungeon: true, stage: 2 });
+    campaigns.push(host.session.campaignId);
+    const join = async (name: string, classId: "warrior" | "mage") =>
+      (await api.joinCampaign({ code: host.session.code, name, classId }))
+        .session;
+    const first = await join("Ada", "warrior");
+    const second = await join("Bea", "mage");
+    const online = [first.playerId!, second.playerId!];
+    await api.execute(host.session.token, command(2, "START"), online);
+    const game = await api.readGame(host.session.campaignId);
+    expect(game.dungeon).toMatchObject({ room: 1, treasure: false });
+    Object.assign(game.enemies[0], {
+      x: game.players[0].x + 1,
+      y: game.players[0].y,
+      hp: 1,
+    });
+    game.enemies[1].hp = 0;
+    game.phase = "ACTION";
+    game.actionUsed = true;
+    game.pendingAttack = {
+      actorId: first.playerId!,
+      targetId: game.enemies[0].id,
+      ability: "basic",
+      d20: 20,
+    };
+    await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+      JSON.stringify(game),
+      game.id,
+    ]);
+    const lastHit = command(game.revision, "ROLL_ATTACK_D6");
+    const result = await api.execute(first.token, lastHit, online);
+    const treasure = await api.readGame(game.id);
+    expect(treasure).toMatchObject({
+      stage: 2,
+      activePlayerId: null,
+      turnDeadlineAt: null,
+      turnRemainingMs: 0,
+      dungeon: { room: 1, treasure: true, claimed: [], ready: [] },
+    });
+    expect(await api.execute(first.token, lastHit, online)).toEqual(result);
+    expect(await api.readGame(game.id)).toEqual(treasure);
+    return { host, game, treasure, first, second, online };
+  }
+  it("recupera la tirada del mimético y reserva 5500 ms de presentación antes del primer turno de Selene", async () => {
+    const { host, treasure, first, second, online } = await enterTreasure();
+    // Fijar el tipo de encuentro. Tanto la tirada del mimético como
+    // el guardado, los recibos y el reloj se resuelven por la API real.
+    treasure.roadStop = { kind: "mimic", deals: [] };
+    await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+      JSON.stringify(treasure),
+      treasure.id,
+    ]);
+    const clock = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(treasure.animationUntil! + 1);
+    try {
+      const read = () => api.readGame(treasure.id);
+      const open = async (token: string) =>
+        api.execute(
+          token,
+          {
+            ...command((await read()).revision, "OPEN_TREASURE"),
+            action: { type: "OPEN_TREASURE", potion: null },
+          },
+          online,
+        );
+      const confirm = async () => {
+        await api.execute(
+          first.token,
+          command((await read()).revision, "READY_ROOM"),
+          online,
+        );
+        const ready = command((await read()).revision, "READY_ROOM");
+        const receipt = await api.execute(second.token, ready, online);
+        return { ready, receipt };
+      };
+      await open(first.token);
+      const request = {
+        ...command((await read()).revision, "ROAD_DEAL"),
+        action: { type: "ROAD_DEAL", choice: "risk" },
+      };
+      const before = combatRoll.drawsD2;
+      await expect(
+        api.execute(host.session.token, request, online),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(
+        api.execute(second.token, request, online),
+      ).rejects.toMatchObject({ code: "STOP_UNAVAILABLE" });
+      expect(combatRoll.drawsD2).toBe(before);
+      const receipt = await api.execute(first.token, request, online);
+      const applied = await read();
+      expect(applied.roadStop?.deals).toMatchObject([
+        { playerId: first.playerId, choice: "risk" },
+      ]);
+      expect(await api.execute(first.token, request, online)).toEqual(receipt);
+      await expect(
+        api.execute(
+          first.token,
+          {
+            ...request,
+            commandId: randomUUID(),
+            expectedRevision: applied.revision,
+          },
+          online,
+        ),
+      ).rejects.toMatchObject({ code: "STOP_USED" });
+      expect(await read()).toEqual(applied);
+      expect(combatRoll.drawsD2).toBe(before + 1);
+
+      await open(second.token);
+      await confirm();
+      const chamber = await read();
+      expect(chamber.dungeon?.room).toBe(2);
+      expect(chamber.roadStop).toBeUndefined();
+      expect(await api.execute(first.token, request, online)).toEqual(receipt);
+      expect(combatRoll.drawsD2).toBe(before + 1);
+      expect(await read()).toEqual(chamber);
+      chamber.enemies.forEach((e) => (e.hp = 0));
+      Object.assign(chamber.enemies[0], {
+        x: chamber.players[0].x + 1,
+        y: chamber.players[0].y,
+        hp: 1,
+      });
+      chamber.phase = "ACTION";
+      chamber.actionUsed = true;
+      chamber.pendingAttack = {
+        actorId: first.playerId!,
+        targetId: chamber.enemies[0].id,
+        ability: "basic",
+        d20: 20,
+      };
+      await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+        JSON.stringify(chamber),
+        chamber.id,
+      ]);
+      await api.execute(
+        first.token,
+        command(chamber.revision, "ROLL_ATTACK_D6"),
+        online,
+      );
+      const start = (await read()).animationUntil! + 1;
+      clock.mockReturnValue(start);
+      await open(first.token);
+      await open(second.token);
+      const advance = await confirm();
+      const boss = await read();
+      expect(boss).toMatchObject({
+        bossIntroUntil: start + 5500,
+        animationUntil: start + 5500,
+        turnDeadlineAt: null,
+        turnRemainingMs: 20000,
+        dungeon: { room: 3, treasure: false },
+      });
+      const roll = command(boss.revision, "ROLL_MOVEMENT");
+      clock.mockReturnValue(start + 5499);
+      await api.finishAnimation(host.session.token, boss.revision);
+      await expect(
+        api.execute(first.token, roll, online),
+      ).rejects.toMatchObject({ code: "ANIMATION_PLAYING" });
+      expect(await api.execute(second.token, advance.ready, online)).toEqual(
+        advance.receipt,
+      );
+      expect(await api.tickTurn(boss.id)).toBe(false);
+      expect((await read()).turnDeadlineAt).toBeNull();
+      clock.mockReturnValue(start + 5500);
+      expect(await api.tickTurn(boss.id)).toBe(true);
+      expect((await read()).turnDeadlineAt).toBe(start + 5500 + 20000);
+      const accepted = await api.execute(first.token, roll, online);
+      expect(accepted.revision).toBe(boss.revision + 1);
+      expect((await read()).bossIntroUntil).toBeUndefined();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+  it("recupera la sala de tesoro sin reloj, equipo duplicado ni doble avance", async () => {
+    const { host, game, treasure, first, second, online } =
+      await enterTreasure();
+    const clock = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(treasure.animationUntil! + 60_000);
+    try {
+      const open = (expectedRevision: number) => ({
+        commandId: randomUUID(),
+        expectedRevision,
+        action: { type: "OPEN_TREASURE", potion: "tonic" },
+      });
+      const request = open(treasure.revision);
+      const initialDraws = combatRoll.drawsD3;
+      await expect(
+        api.execute(host.session.token, request, online),
+      ).rejects.toThrow();
+      expect(combatRoll.drawsD3).toBe(initialDraws);
+      const gift = await api.execute(second.token, request, online);
+      expect(combatRoll.drawsD3).toBe(initialDraws + 1);
+      const after = await api.readGame(game.id);
+      expect(after.dungeon?.claimed).toEqual([second.playerId]);
+      expect(after.turnDeadlineAt).toBeNull();
+      const added = Object.values(after.items).filter(
+        (item) => !treasure.items[item.id],
+      );
+      expect(added).toHaveLength(2);
+      expect(added.every((item) => item.ownerId === second.playerId)).toBe(
+        true,
+      );
+      expect(added.find((item) => item.definitionId === "tonic")).toBeDefined();
+      expect(after.items[after.players[1].equipment.chest!].gear?.set.id).toBe(
+        "mage",
+      );
+      expect(await api.execute(second.token, request, online)).toEqual(gift);
+      await expect(
+        api.execute(second.token, open(after.revision), online),
+      ).rejects.toMatchObject({ code: "ALREADY_CLAIMED" });
+      expect(await api.readGame(game.id)).toEqual(after);
+      expect(combatRoll.drawsD3).toBe(initialDraws + 1);
+      await api.execute(
+        second.token,
+        command(after.revision, "READY_ROOM"),
+        online,
+      );
+      await expect(
+        api.execute(first.token, open(after.revision), online),
+      ).rejects.toMatchObject({ code: "STALE_REVISION" });
+      expect(combatRoll.drawsD3).toBe(initialDraws + 1);
+      await api.execute(first.token, open(after.revision + 1), online);
+      const ready = command(after.revision + 2, "READY_ROOM");
+      const advanced = await api.execute(first.token, ready, online);
+      const next = await api.readGame(game.id);
+      expect(next).toMatchObject({
+        stage: 2,
+        activePlayerId: first.playerId,
+        turnRemainingMs: 20_000,
+        dungeon: { room: 2, treasure: false, claimed: [], ready: [] },
+      });
+      expect(next.players[1].equipment).toEqual(after.players[1].equipment);
+      expect(await api.execute(first.token, ready, online)).toEqual(advanced);
+      expect(await api.execute(second.token, request, online)).toEqual(gift);
+      expect(await api.readGame(game.id)).toEqual(next);
+      expect(combatRoll.drawsD3).toBe(initialDraws + 2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+  it("admite aperturas y confirmaciones simultáneas entre viajeros sin conceder tiradas extra ni aceptar otra sala", async () => {
+    const { game, treasure, first, second, online } = await enterTreasure();
+    const clock = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(treasure.animationUntil! + 60_000);
+    try {
+      const initialDraws = combatRoll.drawsD3;
+      const open = () => ({
+        commandId: randomUUID(),
+        expectedRevision: treasure.revision,
+        action: { type: "OPEN_TREASURE", potion: null },
+      });
+      const actors = [first, second];
+      const requests = actors.map(open);
+      const receipts = await Promise.all(
+        actors.map((p, i) => api.execute(p.token, requests[i], online)),
+      );
+      expect(receipts.map((r) => r.revision).sort((a, b) => a - b)).toEqual([
+        treasure.revision + 1,
+        treasure.revision + 2,
+      ]);
+      const claimed = await api.readGame(game.id);
+      expect(claimed.dungeon?.claimed.slice().sort()).toEqual(
+        [...online].sort(),
+      );
+      for (const [i, p] of actors.entries()) {
+        const id = p.playerId + ":treasure:2:1";
+        expect(claimed.players[i].equipment.chest).toBe(id);
+        expect(claimed.items[id].ownerId).toBe(p.playerId);
+        expect(
+          receipts[i].events.filter((e) => e.kind === "CHEST_OPEN"),
+        ).toMatchObject([{ actorId: p.playerId, targetId: id }]);
+        expect(await api.execute(p.token, requests[i], online)).toEqual(
+          receipts[i],
+        );
+      }
+      const confirm = actors.map(() => command(claimed.revision, "READY_ROOM"));
+      const done = await Promise.all(
+        actors.map((p, i) => api.execute(p.token, confirm[i], online)),
+      );
+      expect(
+        done.flatMap((r) => r.events).filter((e) => e.kind === "ROOM_START"),
+      ).toHaveLength(1);
+      const room = await api.readGame(game.id);
+      expect(room.dungeon).toEqual({
+        room: 2,
+        treasure: false,
+        claimed: [],
+        ready: [],
+      });
+      await expect(
+        api.execute(first.token, open(), online),
+      ).rejects.toMatchObject({ code: "STALE_REVISION" });
+      expect(await api.readGame(game.id)).toEqual(room);
+      expect(combatRoll.drawsD3).toBe(initialDraws + 2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
   it("crea el santuario directamente y conserva su mapa, apariciones y percepción al comenzar", async () => {
     const host = await api.createCampaign({ stage: 2 });
     campaigns.push(host.session.campaignId);

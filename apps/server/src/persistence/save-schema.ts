@@ -1,6 +1,9 @@
 import { z } from "zod";
 import {
   consecratedPercentSchema,
+  dungeonSchema,
+  roadStopSchema,
+  travelSchema,
   enemyEffectsSchema,
   playerEffectsSchema,
   fissureSchema,
@@ -32,6 +35,9 @@ export const saveSchema = z.object({
   itemClassRulesVersion: z.literal(1).optional(),
   potionSlotsVersion: z.literal(1).optional(),
   paladinShieldVersion: z.literal(1).optional(),
+  dungeon: dungeonSchema.optional(),
+  bossIntroUntil: integer.optional(),
+  roadStop: roadStopSchema.optional(),
   id: z.string(),
   code: z.string(),
   revision: integer,
@@ -59,7 +65,7 @@ export const saveSchema = z.object({
   phase: z.enum(["MOVEMENT", "ACTION"]),
   encounterMode: z.enum(["EXPLORATION", "COMBAT"]).optional(),
   perceptionVersion: z.literal(1).optional(),
-  stage: z.union([z.literal(1), z.literal(2)]).optional(),
+  stage: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
   sanctuaryVersion: z.literal(1).optional(),
   movementMode: z.enum(["EXPLORATION", "COMBAT"]).optional(),
   movementSpent: integer.max(6).optional(),
@@ -76,6 +82,8 @@ export const saveSchema = z.object({
         progress: progressSchema.optional(),
         claimedGearLevel: integer.min(1).max(6).optional(),
         crossed: z.literal(true).optional(),
+        ...travelSchema,
+        tonic: integer.min(1).max(3).optional(),
         slot: integer.max(3),
         hp: integer,
         resource: integer.max(300),
@@ -87,6 +95,9 @@ export const saveSchema = z.object({
             damageDealt: integer,
             damageTaken: integer,
             kills: integer,
+            healing: integer.optional(),
+            criticals: integer.optional(),
+            equipmentFound: integer.optional(),
           })
           .optional(),
         consecratedBuff: z

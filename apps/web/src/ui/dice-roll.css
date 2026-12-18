@@ -1,0 +1,281 @@
+/* Ataque en rubí, movimiento en jade y daño en ámbar. */
+.gem-roll,
+.die-button-icon {
+  --die-light: #ffb693;
+  --die-mid: #dd3e46;
+  --die-dark: #831737;
+  --die-ink: #370d25;
+  --die-glow: #ff5968;
+}
+.gem-roll.movement,
+.dice-button .die-button-icon {
+  --die-light: #9cffee;
+  --die-mid: #059f9d;
+  --die-dark: #08516b;
+  --die-ink: #032033;
+  --die-glow: #48ffe5;
+}
+.gem-roll.d6,
+.gem-roll.attack .die-art[data-sides="6"],
+.attack-die .die-button-icon[data-sides="6"] {
+  --die-light: #fff3a0;
+  --die-mid: #e18b16;
+  --die-dark: #843810;
+  --die-ink: #3b1607;
+  --die-glow: #ffbd45;
+}
+.die-button-icon {
+  display: inline-grid;
+  place-items: center;
+}
+.attack-die .die-button-icon {
+  width: min(100%, 56px);
+  height: 54px;
+}
+.die-button-icon .cut-die,
+.controller .dice-button .die-button-icon .cut-die {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cut-die .die-numeral {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 900;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0;
+  text-shadow: none;
+}
+.die-button-icon[data-ready="true"] .cut-die {
+  filter: drop-shadow(
+    0 0 4px color-mix(in srgb, var(--die-glow) 55%, transparent)
+  );
+  animation: gem-idle 3.5s ease-in-out infinite;
+}
+.gem-roll .dice-presentation-art {
+  gap: 6px;
+  max-width: 100%;
+}
+.gem-roll.dice-presentation .dice-presentation-art .die-art {
+  width: var(--die-size);
+  height: calc(var(--die-size) + 16px);
+  grid-template-rows: var(--die-size) 16px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  animation: none;
+}
+.character-dice-overlay .dice-presentation.gem-roll {
+  --die-size: min(138px, 43vw, 42dvh);
+  background: radial-gradient(
+    ellipse at 50% 34%,
+    color-mix(in srgb, var(--die-dark) 52%, #172022),
+    #0e1b1c 74%
+  );
+  box-shadow:
+    0 16px 40px #000a,
+    inset 0 0 0 4px #142320,
+    inset 0 0 0 5px #ebc56e50;
+  gap: 7px;
+  padding: 14px;
+  text-align: center;
+  font-size: clamp(14px, 4vw, 18px);
+  min-height: min(230px, 80dvh);
+}
+.gem-roll .die-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
+}
+.gem-roll .die-stage::before,
+.gem-roll .die-stage::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+.gem-roll .die-stage::before {
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--die-glow), transparent 71%);
+  opacity: 0.32;
+}
+.gem-roll .die-stage::after {
+  bottom: 1%;
+  width: 65%;
+  height: 9%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #000d, transparent 72%);
+}
+.gem-roll .die-art .die-stage img,
+.gem-roll .die-stage .cut-die {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: auto;
+}
+.gem-roll .die-stage .cut-die {
+  width: 88%;
+  height: 88%;
+  filter: drop-shadow(0 4px 2px #0007);
+}
+.gem-roll .die-art .die-stage img {
+  filter: saturate(1.35);
+}
+.gem-roll.movement .die-stage img {
+  filter: hue-rotate(-99deg) saturate(1.5);
+}
+.gem-roll:not(.movement) [data-sides="6"] .die-stage img {
+  filter: hue-rotate(124deg) saturate(1.8);
+}
+.gem-roll.dice-presentation .die-art small {
+  position: static;
+  transform: none;
+  background: none;
+  padding: 0;
+  font:
+    700 11px/1 system-ui,
+    sans-serif;
+  color: var(--die-light);
+  letter-spacing: 0.13em;
+}
+.gem-roll.rolling .die-stage img {
+  animation: gem-throw var(--roll-duration) linear both;
+}
+.gem-roll.rolling .die-stage img + .cut-die {
+  animation: gem-turn var(--roll-duration) ease-out both;
+}
+.gem-roll.rolling .die-stage .cut-die:only-child {
+  animation: gem-spin var(--roll-duration) ease-out both;
+}
+.gem-roll.resolved[data-motion="true"] .die-stage .cut-die {
+  animation: gem-contact 250ms ease-out both;
+}
+.gem-roll[data-outcome="critical"] .die-stage .cut-die {
+  filter: drop-shadow(0 0 4px #fff3ad) drop-shadow(0 0 7px #ff9f18);
+}
+.gem-roll[data-outcome="critical"] > strong {
+  color: #ffe596;
+}
+.gem-roll[data-outcome="critical"] .die-stage::before {
+  opacity: 0.8;
+  background: repeating-conic-gradient(
+    #ffdd6d99 0 3deg,
+    transparent 4deg 22.5deg
+  );
+  mask-image: radial-gradient(circle, #000 23%, transparent 72%);
+}
+.table-dice-spotlight .table-dice-content .gem-roll {
+  --die-size: clamp(66px, 6.5vw, 92px);
+  flex-direction: row;
+  text-align: left;
+  gap: 10px;
+  font-size: clamp(13px, 1.08vw, 17px);
+}
+.table-dice-spotlight .table-dice-content .gem-roll.attack {
+  --die-size: clamp(58px, 5.7vw, 80px);
+}
+.table-dice-spotlight .table-dice-content > strong,
+.table-dice-spotlight .table-dice-content > p,
+.gem-roll > strong {
+  overflow-wrap: anywhere;
+  line-height: 1.18;
+}
+.table-dice-spotlight .table-dice-content > p {
+  font-size: 12px;
+}
+.table-dice-spotlight.reduced .table-dice-content > p.revealed {
+  animation: none;
+}
+@media (min-width: 760px) and (max-width: 1100px), (max-width: 410px) {
+  .table-dice-spotlight .table-dice-portrait {
+    display: none;
+  }
+}
+@media (max-height: 500px), (max-width: 330px) {
+  .table-dice-spotlight .table-dice-content .dice-presentation.gem-roll {
+    --die-size: 52px;
+    gap: 6px;
+    margin-top: 3px;
+    font-size: 12px;
+  }
+  .table-dice-spotlight .table-dice-content > p {
+    font-size: 10px;
+  }
+  .gem-roll .dice-presentation-art {
+    gap: 2px;
+  }
+}
+@keyframes gem-idle {
+  0%,
+  70%,
+  100% {
+    transform: none;
+  }
+  82% {
+    transform: translateY(-2px) rotate(-6deg);
+  }
+  92% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes gem-throw {
+  0% {
+    transform: translateY(8%) rotate(-35deg) scale(0.7);
+  }
+  25% {
+    transform: translateY(-6%) rotate(15deg);
+  }
+  53% {
+    transform: translateY(4%) rotate(-12deg);
+  }
+  73% {
+    transform: translateY(-5%) rotate(9deg);
+    opacity: 1;
+  }
+  82%,
+  100% {
+    transform: scale(0.73) rotate(26deg);
+    opacity: 0;
+  }
+}
+@keyframes gem-turn {
+  0%,
+  74% {
+    opacity: 0;
+    transform: perspective(220px) rotateX(-76deg) rotate(-42deg) scale(0.78);
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-6%) rotate(4deg);
+  }
+}
+@keyframes gem-spin {
+  0% {
+    transform: perspective(240px) rotateX(-540deg) rotate(-360deg) scale(0.6);
+  }
+  100% {
+    transform: translateY(-6%) rotate(4deg);
+  }
+}
+@keyframes gem-contact {
+  0% {
+    transform: translateY(-6%) rotate(4deg);
+  }
+  28% {
+    transform: translateY(4%) scale(1.04, 0.93);
+  }
+  62% {
+    transform: translateY(-2%) scale(0.99, 1.02);
+  }
+  100% {
+    transform: none;
+  }
+}

@@ -156,9 +156,29 @@ El servidor gobierna el límite de 20 segundos útiles de cada turno de jugador.
 
 Al comprobar la salida: primero se verifica si quedan personajes vivos. Si no queda ninguno, se aplica derrota; no se permite que una condición vacía de «todos los vivos cruzaron» avance una partida perdida. Si hay vivos y todos están esperando la salida, se realiza una única transición. Los muertos conservan su estado.
 
+### Expedición por fases
+
+La web envía `dungeon: true` a `POST /api/campaigns` en modo local y online. El acceso directo al Santuario añade `stage: 2`. El servidor llama a [enableDungeon](packages/core/src/dungeon.ts) en el lobby, antes de incorporar jugadores. La ausencia de `dungeon` mantiene los contratos de mapa abierto indicados a continuación. No se convierte ningún guardado existente.
+
+El estado opcional `game.dungeon` guarda `room` (1–3), `treasure` y las listas de identificadores `claimed` y `ready`. La [validación de sala](packages/core/src/dungeon.ts) comprueba mapa, apariciones, ocupación y pertenencia de los jugadores. Solo puede figurar listo quien ya abrió su cofre. En tesoro, `activePlayerId` y `turnDeadlineAt` son nulos y los comandos se autorizan por sesión. Se mantiene la espera de la animación de la última baja.
+
+- `OPEN_TREASURE` acepta `potion` con valor `"potion"`, `"tonic"`, `"cleanse"` o `null`. Antes de tirar, el motor valida que el cofre esté pendiente y haya espacio para la pieza anterior y la poción solicitada. La clase, la etapa y la sala determinan las [tres variantes](packages/content/src/items.ts). Un D3 inyectado elige una. El motor equipa la pieza y emite `CHEST_OPEN` con el actor y el ID de instancia `<playerId>:treasure:<stage>:<room>`. El catálogo conserva las definiciones previas para cargar premios antiguos.
+- `ROAD_DEAL` envía una elección tras abrir el cofre. El [motor de encuentros](packages/core/src/road.ts) valida pertenencia, oportunidad, coste y espacio. El D6 del encuentro se resuelve al despejar la sala, salvo en la última. El D2 del cofre mimético se resuelve al aceptar el riesgo. El estado `roadStop` registra las decisiones confirmadas. Monedas, runa y efecto de la próxima fase se conservan por personaje.
+- `READY_ROOM` bloquea nuevas acciones de ese viajero en tesoro. La última confirmación instala la siguiente sala o produce `WON` en la tercera sala del tercer nivel. Las partidas antiguas terminadas en el segundo nivel siguen siendo válidas. La revisión, el recibo y los eventos se confirman juntos. Reintentar un comando confirmado conserva su resultado aunque ya haya cambiado la sala.
+
+El acceso a `stage: 3` se habilita tras el tesoro de Selene en una expedición. El [catálogo de las Forjas](packages/content/src/forge-enemies.ts) define cinco arquetipos. Las posiciones, los muros y el equipo de cada sala se definen en [dungeon.ts](packages/core/src/dungeon.ts). En cada entrada a una sala de jefe, el servidor establece `bossIntroUntil` para que los 5 500 ms de presentación no consuman tiempo del turno. La mesa y los celulares calculan el tiempo restante con `serverNow`.
+
+La vista incluye `dangerTiles`, calculado con el mismo [motor de combate](packages/core/src/dungeon-tactics.ts) que resuelve las zonas antes del movimiento enemigo. El [balance final](apps/web/src/features/expedition-results.ts) usa los contadores `battleStats` de cada jugador.
+
+La vista del viajero con cofre pendiente indica únicamente la ranura en `treasureSlot`. Una vez confirmado el comando, la mesa y el control muestran el objeto guardado en `items`. La [transición de victoria](apps/web/src/features/room-victory.tsx) se activa localmente si el cliente vio el combate y terminó la animación de la última baja. Recuperar una sala de tesoro entra directamente en ella.
+
+Para dos aperturas o confirmaciones simultáneas, el [servidor](apps/server/src/application/campaigns.ts) comprueba cada revisión intermedia bajo bloqueo de campaña. Solo admite una revisión anterior si cada paso omitido corresponde a la misma operación personal de un viajero distinto en esa sala. Una transición o una acción diferente exige actualizar la vista. El recibo de un reintento confirmado sigue teniendo prioridad.
+
+La [presentación de dados](apps/web/src/ui/dice-roll.tsx) usa los valores confirmados en `event.dice`. Omite los valores mientras la presentación no autorice revelarlos y nunca tira de nuevo. El modo de movimiento reducido evita el giro sin acortar la espera de servidor.
+
 ### Transición del patio al Santuario en la demo
 
-La [creación de campaña](apps/server/src/application/campaigns.ts) asigna `stage: 1` al patio. El [inicio directo](apps/web/src/features/home.tsx) de `/#/santuario` solicita `stage: 2` al crear la mesa local u online. El servidor prepara el escenario en el lobby y los personajes empiezan con su equipo inicial. Las campañas anteriores sin `stage` mantienen el final del patio.
+En mapa abierto, la [creación de campaña](apps/server/src/application/campaigns.ts) asigna `stage: 1` al patio o `stage: 2` al Santuario. El servidor prepara el escenario en el lobby y los personajes empiezan con su equipo inicial. Las campañas anteriores sin `stage` mantienen el final del patio.
 
 En una partida activa de etapa 1 el mando envía `INTERACT` con `targetId: "exit"`. El [motor](packages/core/src/index.ts) exige proximidad, acción disponible, todos los pilares activos y el rey derrotado. La espera individual se guarda como `crossed: true`. El cruce emite `CROSS` y cierra el turno. Los personajes en espera quedan fuera de la selección de actores y blancos enemigos.
 
@@ -178,7 +198,7 @@ La [vista de campaña](apps/server/src/application/campaigns.ts) indica a la mes
 
 ### Percepción de la demo
 
-El servidor inicia las campañas nuevas con `game.perceptionVersion: 1`. Cada enemigo conserva en `awareness` su orientación cardinal y, si procede, una memoria con la última casilla conocida y una o dos fases enemigas restantes. El motor deriva el sigilo del grupo y la visión de cada enemigo vivo. La vista expone `stealth` y `vision` (orientación, estado y casillas visibles). Los clientes no deciden la detección ni reciben la memoria interna.
+El servidor inicia las campañas de mapa abierto con `game.perceptionVersion: 1`. Cada enemigo conserva en `awareness` su orientación cardinal y, si procede, una memoria con la última casilla conocida y una o dos fases enemigas restantes. El motor deriva el sigilo del grupo y la visión de cada enemigo vivo. La vista expone `stealth` y `vision` (orientación, estado y casillas visibles). Los clientes no deciden la detección ni reciben la memoria interna.
 
 La demo persiste `encounterMode`, `movementMode` y `movementSpent` para distinguir el modo del grupo, la asignación de movimiento y los pasos gastados. En la versión 1 hay exploración mientras ningún enemigo vivo esté alertado o buscando. Los guardados sin versión mantienen la proximidad a siete casillas Manhattan y no reciben la bonificación de sigilo. En ambos casos se explora por turnos con seis pasos sin dado y una acción.
 

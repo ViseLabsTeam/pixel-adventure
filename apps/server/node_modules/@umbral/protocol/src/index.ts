@@ -6,10 +6,45 @@ export type CampaignMode = z.infer<typeof campaignModeSchema>;
 export const createCampaignSchema = z
   .object({
     mode: campaignModeSchema.default("LOCAL"),
+    dungeon: z.literal(true).optional(),
     stage: z.literal(2).optional(),
   })
   .strict();
 export const classSchema = z.enum(["paladin", "warrior", "mage", "archer"]);
+export const roadChoiceSchema = z.enum([
+  "potion",
+  "gear",
+  "sacrifice",
+  "weapon",
+  "chest",
+  "rest",
+  "might",
+  "grace",
+  "risk",
+]);
+export const roadStopSchema = z.strictObject({
+  kind: z.enum(["merchant", "altar", "smith", "camp", "shrine", "mimic"]),
+  deals: z
+    .array(
+      z.strictObject({
+        playerId: z.string().min(1),
+        choice: roadChoiceSchema,
+        result: z.string().min(1).max(180),
+      }),
+    )
+    .max(4),
+});
+export const travelSchema = {
+  coins: z.number().int().min(0).max(50).optional(),
+  rune: z.string().min(1).optional(),
+  boon: z.enum(["fury", "ward", "might", "grace", "bite"]).optional(),
+};
+export const dungeonSchema = z.strictObject({
+  room: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  treasure: z.boolean(),
+  claimed: z.array(z.string().min(1)).max(4),
+  ready: z.array(z.string().min(1)).max(4),
+});
 const gearLevel = z.number().int().min(2).max(6);
 const gearValue = z.number().int().positive().max(10);
 const setBonusSchema = z.strictObject({
@@ -175,6 +210,12 @@ export const commandSchema = z.strictObject({
     z.strictObject({ type: z.literal("END_TURN") }),
     z.strictObject({ type: z.literal("CLAIM_GEAR"), level: gearLevel }),
     z.strictObject({
+      type: z.literal("OPEN_TREASURE"),
+      potion: z.enum(["potion", "tonic", "cleanse"]).nullable(),
+    }),
+    z.strictObject({ type: z.literal("READY_ROOM") }),
+    z.strictObject({ type: z.literal("ROAD_DEAL"), choice: roadChoiceSchema }),
+    z.strictObject({
       type: z.literal("LEARN_TALENT"),
       talentId: talentIdSchema,
     }),
@@ -233,6 +274,10 @@ export interface Stats {
   damageMultiplier?: number;
 }
 export interface PlayerView {
+  coins?: number;
+  rune?: string;
+  boon?: "fury" | "ward" | "might" | "grace" | "bite";
+  tonic?: number;
   crossed?: true;
   gearReward?: z.infer<typeof rewardSchema>;
   progress?: z.infer<typeof progressViewSchema>;
@@ -245,7 +290,14 @@ export interface PlayerView {
   slot: number;
   hp: number;
   stats: Stats;
-  battleStats?: { damageDealt: number; damageTaken: number; kills: number };
+  battleStats?: {
+    damageDealt: number;
+    damageTaken: number;
+    kills: number;
+    healing?: number;
+    criticals?: number;
+    equipmentFound?: number;
+  };
   consecratedBuff?: {
     percent: z.infer<typeof consecratedPercentSchema>;
     sourcePlayerId: string;
@@ -288,7 +340,12 @@ export interface EnemyView {
   maxHp: number;
 }
 export interface GameView {
-  stage?: 1 | 2;
+  dangerTiles?: { x: number; y: number }[];
+  bossIntroUntil?: number;
+  roadStop?: z.infer<typeof roadStopSchema>;
+  dungeon?: z.infer<typeof dungeonSchema>;
+  treasureSlot?: ItemView["slot"];
+  stage?: 1 | 2 | 3;
   stealth?: boolean;
   mode: CampaignMode;
   animationUntil: number;
@@ -485,7 +542,29 @@ export const classAvailabilitySchema: z.ZodType<ClassAvailability> = z.object({
   reserved: z.array(classSchema),
 });
 
+const itemViewSchema = z.object({
+  id: z.string(),
+  definitionId: z.string(),
+  gear: gearSchema.optional(),
+  ownerId: z.string(),
+  name: z.string(),
+  slot: equipmentSlotSchema.nullable(),
+  defense: z.number(),
+  resistance: z.number(),
+  heal: nonnegative,
+  restoreResource: nonnegative,
+  physicalDamage: nonnegative.optional(),
+  magicDamage: nonnegative.optional(),
+  allowedClasses: z.array(classSchema).min(1),
+});
 export const gameViewSchema: z.ZodType<GameView> = z.object({
+  treasureSlot: z
+    .enum(["helmet", "boots", "weapon", "chest", "gloves", "pants"])
+    .optional(),
+  bossIntroUntil: nonnegative.optional(),
+  dangerTiles: z.array(pointSchema).max(100).optional(),
+  roadStop: roadStopSchema.optional(),
+  dungeon: dungeonSchema.optional(),
   mode: campaignModeSchema,
   animationUntil: nonnegative,
   animationPending: z.boolean(),
@@ -500,7 +579,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
   phase: z.enum(["MOVEMENT", "ACTION"]),
   encounterMode: z.enum(["EXPLORATION", "COMBAT"]).optional(),
   stealth: z.boolean().optional(),
-  stage: z.union([z.literal(1), z.literal(2)]).optional(),
+  stage: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
   movementMode: z.enum(["EXPLORATION", "COMBAT"]).optional(),
   activePlayerId: z.uuid().nullable(),
   movementRoll: z.number().int().min(1).max(6).nullable(),
@@ -520,6 +599,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
     .optional(),
   players: z.array(
     pointSchema.extend({
+      ...travelSchema,
       effects: playerEffectsSchema.optional(),
       passive: passiveSchema.optional(),
       resource: nonnegative,
@@ -528,6 +608,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
       classId: classSchema,
       progress: progressViewSchema.optional(),
       crossed: z.literal(true).optional(),
+      tonic: z.number().int().min(1).max(3).optional(),
       gearReward: rewardSchema.optional(),
       slot: nonnegative,
       hp: nonnegative,
@@ -536,6 +617,9 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
           damageDealt: nonnegative,
           damageTaken: nonnegative,
           kills: nonnegative,
+          healing: nonnegative.optional(),
+          criticals: nonnegative.optional(),
+          equipmentFound: nonnegative.optional(),
         })
         .optional(),
       stats: z.object({
@@ -584,24 +668,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
       maxHp: z.number().positive(),
     }),
   ),
-  items: z.record(
-    z.string(),
-    z.object({
-      id: z.string(),
-      definitionId: z.string(),
-      gear: gearSchema.optional(),
-      ownerId: z.string(),
-      name: z.string(),
-      slot: equipmentSlotSchema.nullable(),
-      defense: z.number(),
-      resistance: z.number(),
-      heal: nonnegative,
-      restoreResource: nonnegative,
-      physicalDamage: nonnegative.optional(),
-      magicDamage: nonnegative.optional(),
-      allowedClasses: z.array(classSchema).min(1),
-    }),
-  ),
+  items: z.record(z.string(), itemViewSchema),
   chests: z.array(
     pointSchema.extend({
       id: z.string(),

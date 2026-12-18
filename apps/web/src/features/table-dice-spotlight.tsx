@@ -131,7 +131,14 @@ function RollCard({
       <div className="table-dice-content">
         <span className="eyebrow">
           {roll.actorLabel} ·{" "}
-          {roll.kind === "movement" ? "Movimiento" : "Ataque"}
+          {
+            {
+              movement: "Movimiento",
+              d20: "Ataque",
+              d6: "Daño",
+              attack: "Ataque y daño",
+            }[roll.kind]
+          }
         </span>
         <strong>{roll.actorName} lanza los dados</strong>
         <DiceRoll

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Preferences } from "./shared";
+import ranges from "../../../../assets/audio/generated/actions.json";
 
 const preferences: Preferences = {
   cameraMode: "dynamic",
@@ -11,13 +12,16 @@ const preferences: Preferences = {
 };
 
 class FakeSource {
+  loop = false;
   onended: (() => void) | null = null;
   buffer: unknown;
   starts = 0;
   stops = 0;
   connect() {}
   disconnect() {}
-  start() {
+  segment?: [number, number];
+  start(_at: number, offset: number, duration: number) {
+    this.segment = [offset, duration];
     this.starts++;
   }
   stop() {
@@ -27,12 +31,25 @@ class FakeSource {
 }
 
 class FakeGain {
-  gain = { value: 0 };
+  gain = {
+    value: 0,
+    setValueAtTime(value: number) {
+      this.value = value;
+    },
+    linearRampToValueAtTime(value: number) {
+      this.value = value;
+    },
+    setTargetAtTime(value: number) {
+      this.value = value;
+    },
+    cancelScheduledValues() {},
+  };
   connect() {}
   disconnect() {}
 }
 
 class FakeAudioContext {
+  currentTime = 0;
   static instances: FakeAudioContext[] = [];
   state = "suspended";
   destination = {};
@@ -48,6 +65,10 @@ class FakeAudioContext {
   }
   async decodeAudioData() {
     return {};
+  }
+  createBuffer(_channels: number, length: number) {
+    const data = new Float32Array(length);
+    return { getChannelData: () => data };
   }
   createBufferSource() {
     const source = new FakeSource();
@@ -77,13 +98,37 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("sonidos de acciones confirmadas en la mesa", () => {
-  it("carga cuatro archivos diferentes y usa un timbre por acción", async () => {
+  it("inicia la música solo tras desbloquear, cambia de tema sin apilar bucles y respeta el silencio", async () => {
+    const sound = await import("./table-sound");
+    sound.configureTableSounds(preferences);
+    sound.setTableTheme("courtyard");
+    expect(FakeAudioContext.instances).toHaveLength(0);
+    await sound.unlockTableSound();
+    const audio = FakeAudioContext.instances[0];
+    expect(audio.sources[0].loop).toBe(true);
+    sound.setTableTheme("courtyard");
+    expect(audio.sources).toHaveLength(1);
+    sound.setTableTheme("treasure");
+    expect(audio.sources[0].stops).toBe(1);
+    expect(audio.sources[1].loop).toBe(true);
+    sound.configureTableSounds({ ...preferences, volume: 0 });
+    expect(audio.sources[1].stops).toBe(1);
+    sound.setTableTheme("boss");
+    expect(audio.sources).toHaveLength(2);
+  });
+  it("carga los cuatro archivos originales y un solo banco de acciones", async () => {
     const sound = await import("./table-sound");
     expect(await sound.unlockTableSound()).toBe(true);
-    await vi.waitFor(() => expect(fetchSound).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(fetchSound).toHaveBeenCalledTimes(5));
     const urls = fetchSound.mock.calls.map(([url]) => String(url));
-    expect(new Set(urls).size).toBe(4);
-    for (const name of ["damage", "equip", "unequip", "heal"] as const)
+    expect(new Set(urls).size).toBe(5);
+    for (const name of [
+      "damage",
+      "equip",
+      "unequip",
+      "heal",
+      "actions",
+    ] as const)
       expect(urls.some((url) => url.endsWith(`${name}.wav`))).toBe(true);
 
     for (const kind of ["damage", "equip", "unequip", "heal"] as const)
@@ -98,6 +143,39 @@ describe("sonidos de acciones confirmadas en la mesa", () => {
       0.3, 0.3, 0.3, 0.3,
     ]);
     sound.stopTableSounds();
+  });
+
+  it("reutiliza el banco por segmento y limita las voces simultáneas", async () => {
+    const sound = await import("./table-sound");
+    await sound.unlockTableSound();
+    const audio = FakeAudioContext.instances[0];
+    const kinds = [
+      "archerBasic",
+      "warriorStep",
+      "selene",
+      "fountain",
+      "loot",
+      "turn",
+    ] as const;
+    for (const kind of kinds) sound.playTableSound(kind, preferences);
+    await vi.waitFor(() => expect(audio.sources).toHaveLength(6));
+    expect(audio.sources.map((s) => s.segment)).toEqual(
+      kinds.map((k) => ranges[k]),
+    );
+    expect(audio.sources.map((s) => s.stops)).toEqual([1, 1, 0, 0, 0, 0]);
+    expect(fetchSound).toHaveBeenCalledTimes(5);
+    sound.stopTableSounds();
+  });
+
+  it("descarta acciones cuyo audio llega demasiado tarde", async () => {
+    const sound = await import("./table-sound");
+    await sound.unlockTableSound();
+    const audio = FakeAudioContext.instances[0];
+    sound.playTableSound("warriorStep", preferences);
+    audio.currentTime = 1;
+    sound.playTableSound("archerStep", preferences);
+    await vi.waitFor(() => expect(audio.sources).toHaveLength(1));
+    expect(audio.sources[0].segment).toEqual(ranges.archerStep);
   });
 
   it("no reproduce sin gesto, con mute o con volumen cero", async () => {

@@ -62,8 +62,12 @@ describe("recetas de actores", () => {
     );
   });
 
-  it("reproduce la caminata temporal del guerrero en el eje X", () => {
-    expect(actorRecipes.players.warrior.clips.walk).toBe("caminata_s.gif");
+  it("reserva el ciclo de perfil del guerrero para el eje X", () => {
+    expect(actorRecipes.players.warrior.clips).toMatchObject({
+      walk: "lateral.gif",
+      walkDown: "caminata_s.gif",
+      walkUp: "caminata_w.gif",
+    });
     expect(animationTimings.warrior.walk).toBe(movementStepMs);
   });
 

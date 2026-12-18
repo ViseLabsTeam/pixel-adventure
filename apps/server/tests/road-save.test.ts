@@ -1,0 +1,174 @@
+import { randomUUID } from "node:crypto";
+import { it, expect } from "vitest";
+import { prototype } from "@umbral/content/prototype";
+import {
+  createGame,
+  addPlayer,
+  enableDungeon,
+  resolve,
+  type Game,
+} from "@umbral/core";
+import { commandSchema, gameViewSchema } from "@umbral/protocol";
+import { projectView } from "../src/application/campaigns";
+import { validateSave } from "../src/persistence/database";
+
+function visit() {
+  let g = createGame(randomUUID(), "ABC234", prototype);
+  enableDungeon(g, prototype, 1);
+  const id = randomUUID();
+  g = addPlayer(g, id, "Sol", "warrior", prototype);
+  g = addPlayer(g, randomUUID(), "Luz", "mage", prototype);
+  g = resolve(g, null, { type: "START" }, prototype, () => 1);
+  Object.assign(g.enemies[0], {
+    x: g.players[0].x + 1,
+    y: g.players[0].y,
+    hp: 1,
+  });
+  g.enemies[1].hp = 0;
+  g = resolve(
+    g,
+    id,
+    { type: "ATTACK", targetId: g.enemies[0].id },
+    prototype,
+    (s) => (s === 20 ? 20 : 1),
+  );
+  g = resolve(g, id, { type: "ROLL_ATTACK_D6" }, prototype, () => 3);
+  g = resolve(
+    g,
+    id,
+    { type: "OPEN_TREASURE", potion: null },
+    prototype,
+    () => 1,
+  );
+  return resolve(
+    g,
+    id,
+    { type: "ROAD_DEAL", choice: "chest" },
+    prototype,
+    () => 1,
+  );
+}
+it.each(["merchant", "mimic"] as const)(
+  "el botín de %s exige el trato de esta sala",
+  (kind) => {
+    const g = visit();
+    g.roadStop = { kind, deals: [] };
+    const withPrize = resolve(
+      g,
+      g.players[0].id,
+      { type: "ROAD_DEAL", choice: kind === "merchant" ? "gear" : "risk" },
+      prototype,
+      () => 1,
+    );
+    expect(() => reload(withPrize)).not.toThrow();
+    const inconsistent = structuredClone(withPrize);
+    inconsistent.players[0].boon = "bite";
+    expect(() => reload(inconsistent)).toThrow(
+      expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
+    );
+    withPrize.roadStop!.deals = [];
+    expect(() => reload(withPrize)).toThrow(
+      expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
+    );
+  },
+);
+
+const reload = (g: Game) => validateSave(JSON.parse(JSON.stringify(g)));
+
+it("conserva runa, monedas y trato, reservando las estadísticas para el desenlace", () => {
+  const g = visit();
+  const loaded = reload(g);
+  const view = gameViewSchema.parse(
+    projectView(
+      loaded,
+      {
+        campaignId: g.id,
+        playerId: null,
+        role: "DISPLAY",
+        tokenHash: "fixture",
+      },
+      [],
+      null,
+    ),
+  );
+  expect(view.roadStop).toEqual(g.roadStop);
+  expect(view.players[0]).toMatchObject({
+    coins: 2,
+    rune: g.players[0].equipment.chest,
+  });
+  expect(view.players[0].battleStats).toBeUndefined();
+  expect(loaded.players[0].battleStats).toMatchObject({
+    equipmentFound: 1,
+    kills: 1,
+  });
+  const summary = projectView(
+    { ...loaded, status: "LOST" },
+    {
+      campaignId: g.id,
+      playerId: null,
+      role: "DISPLAY",
+      tokenHash: "fixture",
+    },
+    [],
+    null,
+  );
+  expect(gameViewSchema.parse(summary).players[0].battleStats).toEqual(
+    loaded.players[0].battleStats,
+  );
+  expect(() =>
+    resolve(
+      loaded,
+      g.players[0].id,
+      { type: "ROAD_DEAL", choice: "chest" },
+      prototype,
+      () => 1,
+    ),
+  ).toThrow(expect.objectContaining({ code: "STOP_USED" }));
+});
+it("rechaza alterar el tipo de parada, el titular, las monedas y la misma decisión repetida", () => {
+  const valid = visit();
+  for (const change of [
+    (g: Game) => (g.roadStop!.kind = "merchant"),
+    (g: Game) => (g.roadStop!.deals[0].playerId = g.players[1].id),
+    (g: Game) => g.roadStop!.deals.push(g.roadStop!.deals[0]),
+    (g: Game) => (g.players[0].coins = -1),
+    (g: Game) => (g.players[0].rune = g.players[1].equipment.chest!),
+    (g: Game) => (g.players[0].rune = g.players[0].equipment.helmet!),
+  ]) {
+    const g = structuredClone(valid);
+    change(g);
+    expect(() => reload(g)).toThrow(
+      expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
+    );
+  }
+});
+it("rechaza ventajas sin trato y presentaciones de jefe en la sala del tesoro", () => {
+  const g = visit();
+  const free = structuredClone(g);
+  free.players[1].boon = "fury";
+  expect(() => reload(free)).toThrow(
+    expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
+  );
+  const intro = structuredClone(g);
+  intro.bossIntroUntil = 5500;
+  intro.animationUntil = 5500;
+  expect(() => reload(intro)).toThrow(
+    expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
+  );
+});
+it("el control solo elige una opción, sin poder fijar actor, precio ni resultado", () => {
+  const action = { type: "ROAD_DEAL", choice: "risk" };
+  const request = { commandId: randomUUID(), expectedRevision: 5, action };
+  expect(commandSchema.safeParse(request).success).toBe(true);
+  for (const extra of [
+    { playerId: randomUUID() },
+    { coins: 0 },
+    { roll: 1 },
+    { choice: "free" },
+  ]) {
+    expect(
+      commandSchema.safeParse({ ...request, action: { ...action, ...extra } })
+        .success,
+    ).toBe(false);
+  }
+});

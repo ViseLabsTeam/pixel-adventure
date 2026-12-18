@@ -38,14 +38,66 @@ for (const classId of Object.keys(classes) as (keyof typeof classes)[]) {
   const pieces = Object.values(prototype.items).filter(
     (item) => item.gear && item.allowedClasses.includes(classId),
   );
-  assert.equal(pieces.length, 6);
+  const pools = [
+    ["helm", "helmet", "rare"],
+    ["boots", "boots", "rare"],
+    ["legendary", "weapon", "legendary"],
+    ["chest", "chest", "epic"],
+    ["crown", "helmet", "epic"],
+    ["eclipse", "weapon", "legendary"],
+    ["gauntlets", "gloves", "epic"],
+    ["greaves", "pants", "epic"],
+    ["inferno", "weapon", "legendary"],
+  ] as const;
+  const treasureIds = new Set<string>();
+  for (const [key, slot, rarity] of pools) {
+    const base = classId + "-set-" + key;
+    const ids = prototype.treasureVariants[base];
+    assert.equal(ids[0], base);
+    const items = ids.map((id) => prototype.items[id]);
+    assert.equal(new Set(items.map((item) => item.name)).size, 3);
+    assert.deepEqual(items.map((item) => item.gear?.affix.stat).sort(), [
+      "accuracy",
+      "agility",
+      "dodge",
+    ]);
+    for (const id of ids) {
+      assert(!treasureIds.has(id));
+      treasureIds.add(id);
+      const item = prototype.items[id];
+      assert.deepEqual(item.allowedClasses, [classId]);
+      assert.equal(item.slot, slot);
+      assert.equal(item.gear?.rarity, rarity);
+      assert.equal(item.gear?.affix.value, rarity === "legendary" ? 2 : 1);
+      for (const stat of [
+        "defense",
+        "resistance",
+        "physicalDamage",
+        "magicDamage",
+      ] as const)
+        assert.equal(item[stat], items[0][stat]);
+    }
+  }
+  assert.equal(pieces.length, treasureIds.size + 2);
+  assert.equal(prototype.items[classId + "-set-crown"].gear?.rarity, "epic");
+  assert.equal(
+    prototype.items[classId + "-set-eclipse"].gear?.rarity,
+    "legendary",
+  );
   for (const item of pieces) {
     assert.equal(item.gear?.set.id, classId);
     assert.deepEqual(item.gear?.set, rewards[0].gear?.set);
   }
   const weapons = pieces.filter((item) => item.slot === "weapon");
-  assert.deepEqual(weapons.map((item) => item.gear?.rarity).sort(), [
+  const openWeapons = Object.entries(prototype.items)
+    .filter(
+      ([id, item]) => !id.startsWith("treasure-") && weapons.includes(item),
+    )
+    .map(([, item]) => item.gear?.rarity);
+  assert.deepEqual(openWeapons.sort(), [
     "epic",
+    "legendary",
+    "legendary",
     "legendary",
     "rare",
   ]);

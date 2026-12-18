@@ -1,4 +1,6 @@
 import type { Content, Game, Enemy, Player } from "./index";
+import { validateRoad } from "./road";
+import { validateDungeon } from "./dungeon";
 import { addEvent, damagePlayer, statusDamage } from "./combat";
 import { applyEffect } from "./status-effects";
 import { clearPath, distance, same } from "./targeting";
@@ -129,6 +131,13 @@ function validSites(game: Game, content: Content) {
 }
 
 export function validateStage(game: Game, content: Content) {
+  validateRoad(game);
+  requireRule(
+    !!game.dungeon || game.stage !== 3,
+    "INCOMPATIBLE_SAVE",
+    "Las Forjas solo se juegan en expedición.",
+  );
+  if (game.dungeon) return validateDungeon(game, content);
   const waiting = game.players.filter((p) => p.crossed);
   requireRule(
     !waiting.length ||

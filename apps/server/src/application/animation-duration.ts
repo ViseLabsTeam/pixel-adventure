@@ -13,6 +13,8 @@ export function animationDuration(
   action: Action,
   playerId: string | null,
 ) {
+  // Un arquetipo compartido entre dos salas es otro enemigo, no un desplazamiento.
+  if (action.type === "READY_ROOM") return 0;
   const player = previous.players.find((p) => p.id === playerId);
   if (player && action.type === "ROLL_MOVEMENT") return diceTimings.d6;
   if (player && action.type === "MOVE_STEP") return movementStepMs;

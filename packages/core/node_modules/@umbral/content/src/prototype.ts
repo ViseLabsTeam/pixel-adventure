@@ -10,6 +10,7 @@ import {
 import enemyRecipes from "../enemy-recipes.json";
 import { moonSanctuary } from "./moon-sanctuary";
 import { moonEnemies } from "./moon-enemies";
+import { forgeEnemies } from "./forge-enemies";
 import { moonSites } from "./moon-sites";
 import lunarPlan from "../moon-sanctuary.json";
 import {
@@ -17,6 +18,7 @@ import {
   starterItems,
   legacyClassItems,
   levelGear,
+  treasureVariants,
 } from "./items";
 import { levelThresholds, talentTrees } from "./progression";
 export { enemyRecipes };
@@ -36,6 +38,7 @@ export function spawnEnemy(
   return { id, archetypeId, ...recipe, x, y, hp: recipe.maxHp };
 }
 const basePrototype = {
+  forgeEnemies,
   version: "prototype-content-0.3.0",
   sanctuary: {
     enemies: moonEnemies,
@@ -210,6 +213,7 @@ const basePrototype = {
   items: itemDefinitions,
   starterItems,
   levelGear,
+  treasureVariants,
   legacyClassItems,
   resource: {
     max: 300,

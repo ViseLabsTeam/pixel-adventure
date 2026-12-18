@@ -17,7 +17,26 @@ import {
   validPendingAttack,
 } from "./targeting";
 export { validPendingAttack };
+import {
+  clearRoom,
+  dungeonSpawn,
+  readyRoom,
+  rollTreasure,
+  treasureSlot,
+  type Dungeon,
+} from "./dungeon";
+export { enableDungeon, treasureSlot } from "./dungeon";
+import {
+  beginStop,
+  makeDeal,
+  leaveStop,
+  recordResults,
+  type RoadStop,
+  type RoadChoice,
+} from "./road";
 import { resolveHits } from "./resolve-hits";
+import { intercept, resolveHazards } from "./dungeon-tactics";
+export { dangerTiles } from "./dungeon-tactics";
 import {
   enableSanctuary,
   moonImpact,
@@ -102,6 +121,10 @@ export interface Stats {
 }
 export type Ability = "basic" | "special" | "ultimate";
 export interface Player extends Point {
+  coins?: number;
+  rune?: string;
+  boon?: "fury" | "ward" | "might" | "grace" | "bite";
+  tonic?: number;
   crossed?: true;
   claimedGearLevel?: number;
   progress?: { xp: number; talents: string[] };
@@ -114,7 +137,14 @@ export interface Player extends Point {
   slot: number;
   hp: number;
   stats: Stats;
-  battleStats?: { damageDealt: number; damageTaken: number; kills: number };
+  battleStats?: {
+    damageDealt: number;
+    damageTaken: number;
+    kills: number;
+    healing?: number;
+    criticals?: number;
+    equipmentFound?: number;
+  };
   consecratedBuff?: {
     // Los guardados previos mantienen su bonificación hasta que venza.
     percent: 15 | 25 | 45 | 75;
@@ -189,6 +219,7 @@ export interface Interactable extends Point {
   used: boolean;
 }
 export interface Content {
+  forgeEnemies: Enemy[];
   sanctuary: {
     map: Content["map"];
     enemies: Enemy[];
@@ -197,6 +228,7 @@ export interface Content {
     zones: Zone[];
   };
   levelGear: Record<ClassId, string[]>;
+  treasureVariants: Record<string, string[]>;
   progression: Progression;
   version: string;
   classes: Record<ClassId, Stats>;
@@ -251,7 +283,10 @@ export interface Content {
   };
 }
 export interface Game {
-  stage?: 1 | 2;
+  bossIntroUntil?: number;
+  roadStop?: RoadStop;
+  dungeon?: Dungeon;
+  stage?: 1 | 2 | 3;
   sanctuaryVersion?: 1;
   perceptionVersion?: 1;
   fissure?: { sourceId: string; cells: Point[]; remaining: 1 | 2 };
@@ -304,6 +339,9 @@ export interface Game {
   fountainUsed: string[];
 }
 export type Action =
+  | { type: "ROAD_DEAL"; choice: RoadChoice }
+  | { type: "OPEN_TREASURE"; potion: "potion" | "tonic" | "cleanse" | null }
+  | { type: "READY_ROOM" }
   | { type: "LEARN_TALENT"; talentId: string }
   | { type: "CLAIM_GEAR"; level: number }
   | { type: "START" | "ROLL_MOVEMENT" | "FINISH_MOVEMENT" | "END_TURN" }
@@ -456,7 +494,9 @@ export function addPlayer(
     progress: { xp: 0, talents: [] },
     resource: content.resource.initial,
     stats: { ...content.classes[classId] },
-    ...stageMap(game, content).spawns[slot],
+    ...(game.dungeon
+      ? dungeonSpawn(slot)
+      : stageMap(game, content).spawns[slot]),
     inventory: [null, null, null, null],
     potions: [null, null, null, null],
     equipment: {
@@ -471,6 +511,15 @@ export function addPlayer(
   game.players.push(player);
   for (const definitionId of content.starterItems[classId])
     giveItem(game, player, `${id}:${definitionId}`, definitionId, content);
+  if (game.dungeon) {
+    for (const [i, itemId] of player.inventory.entries()) {
+      const slot = itemId && game.items[itemId].slot;
+      if (slot) {
+        player.equipment[slot] = itemId;
+        player.inventory[i] = null;
+      }
+    }
+  }
   addEvent(game, "JOIN", `${name} se sentó a la mesa.`);
   game.revision++;
   assertInventory(game, content);
@@ -545,9 +594,10 @@ function passable(game: Game, content: Content, p: Point, exceptId: string) {
     p.y >= game.map.minY &&
     p.x < game.map.minX + game.map.width &&
     p.y < game.map.minY + game.map.height &&
-    stageMap(game, content).terrain[p.y - game.map.minY]?.[
-      p.x - game.map.minX
-    ] === "1" &&
+    (game.dungeon ||
+      stageMap(game, content).terrain[p.y - game.map.minY]?.[
+        p.x - game.map.minX
+      ] === "1") &&
     !game.map.walls.some((w) => same(w, p)) &&
     !game.players.some((a) => a.id !== exceptId && onBoard(a) && same(a, p)) &&
     !game.enemies.some((a) => a.id !== exceptId && a.hp > 0 && same(a, p)) &&
@@ -555,6 +605,7 @@ function passable(game: Game, content: Content, p: Point, exceptId: string) {
   );
 }
 function consumeAction(game: Game) {
+  if (game.dungeon?.treasure) return;
   requireRule(
     !game.actionUsed,
     "ACTION_USED",
@@ -723,9 +774,10 @@ function enemyRoute(game: Game, content: Content, enemy: Enemy) {
         point.y < game.map.minY ||
         point.x >= game.map.minX + game.map.width ||
         point.y >= game.map.minY + game.map.height ||
-        stageMap(game, content).terrain[point.y - game.map.minY]?.[
-          point.x - game.map.minX
-        ] !== "1"
+        (!game.dungeon &&
+          stageMap(game, content).terrain[point.y - game.map.minY]?.[
+            point.x - game.map.minX
+          ] !== "1")
       )
         continue;
       visited.add(key);
@@ -737,15 +789,17 @@ function enemyRoute(game: Game, content: Content, enemy: Enemy) {
 
 function updateEncounter(game: Game, newTurn = false) {
   observe(game);
-  const combat = game.perceptionVersion
-    ? !isStealth(game)
-    : game.enemies.some(
-        (enemy) =>
-          enemy.hp > 0 &&
-          game.players.some(
-            (player) => onBoard(player) && distance(enemy, player) <= 7,
-          ),
-      );
+  const combat = game.dungeon
+    ? true
+    : game.perceptionVersion
+      ? !isStealth(game)
+      : game.enemies.some(
+          (enemy) =>
+            enemy.hp > 0 &&
+            game.players.some(
+              (player) => onBoard(player) && distance(enemy, player) <= 7,
+            ),
+        );
   const mode = combat ? "COMBAT" : "EXPLORATION";
   const previous = game.encounterMode;
   game.encounterMode = mode;
@@ -789,6 +843,7 @@ function openChest(
 ) {
   const weapons = Object.keys(content.items).filter(
     (id) =>
+      !id.startsWith("treasure-") &&
       content.items[id].slot === "weapon" &&
       canOwnItem(content, id, player.classId),
   );
@@ -799,6 +854,7 @@ function openChest(
   );
   const potions = Object.keys(content.items).filter(
     (id) =>
+      id === "potion" &&
       content.items[id].slot === null &&
       (content.items[id].heal > 0 || content.items[id].restoreResource > 0) &&
       canOwnItem(content, id, player.classId),
@@ -918,6 +974,7 @@ function enemyTurn(
   enemy: Enemy,
   dice: Dice,
   counters: Set<string>,
+  opportunities: Set<string>,
 ) {
   const burn = findEffect(enemy, "blaze") ?? findEffect(enemy, "burn");
   if (burn) {
@@ -948,6 +1005,7 @@ function enemyTurn(
     // El espectro se materializa únicamente en el destino del salto.
     if (enemy.archetypeId === "moon-specter" && i < steps - 1) continue;
     const wasInside = fissure?.cells.some((p) => same(p, enemy));
+    const from = { x: enemy.x, y: enemy.y };
     face(enemy, path[i]);
     enemy.x = path[i].x;
     enemy.y = path[i].y;
@@ -969,6 +1027,7 @@ function enemyTurn(
       );
       scorched = true;
     }
+    intercept(game, enemy, from, opportunities);
   }
   if (bloodLoss) statusDamage(game, enemy, "Sangrado", bloodLoss);
   if (!enemy.hp || findEffect(enemy, "stun")) return;
@@ -985,7 +1044,8 @@ function enemyTurn(
       species === "wisp" ||
       species === "moon-specter" ||
       species === "abyss-siren" ||
-      species === "selene";
+      species === "selene" ||
+      (game.dungeon && (species === "lava-imp" || species === "ember-smith"));
     const defense = effectiveStats(game, target),
       chance = hitChance(
         { ...enemy, damageType: magic ? "magic" : "physical" },
@@ -1006,6 +1066,14 @@ function enemyTurn(
       );
       const amount = result.amount - (protection?.share ?? 0);
       const lostHp = damagePlayer(target, amount);
+      if (game.dungeon && result.amount === 0)
+        addEvent(
+          game,
+          "BLOCK",
+          `${target.name} bloquea el golpe de ${enemy.name}.`,
+          undefined,
+          { actorId: enemy.id, targetId: target.id, amount: 0 },
+        );
       if (
         species === "snake" &&
         lostHp &&
@@ -1079,11 +1147,14 @@ function enemyTurn(
 function enemyPhase(game: Game, content: Content, dice: Dice) {
   // Toda la fase se confirma en una única revisión.
   const counters = new Set<string>();
+  const opportunities = new Set<string>();
+  resolveHazards(game);
+  if (game.dungeon && !game.players.some(onBoard)) return;
   for (const enemy of game.enemies) {
     if (!enemy.hp) continue;
     const searching =
       game.perceptionVersion && !visibleHeroes(game, enemy).length;
-    enemyTurn(game, content, enemy, dice, counters);
+    enemyTurn(game, content, enemy, dice, counters, opportunities);
     if (searching) ageMemory(enemy);
     expireEffects(enemy);
     if (!enemy.hp) safeLoot(game, content);
@@ -1106,6 +1177,7 @@ function endTurn(game: Game, content: Content, dice: Dice, previous: Game) {
     );
   }
   expireEffects(current);
+  if (current.tonic && --current.tonic === 0) delete current.tonic;
   let next = game.players.find((p) => p.slot > current.slot && onBoard(p));
   if (!next) {
     if (game.players.some(onBoard)) enemyPhase(game, content, dice);
@@ -1160,6 +1232,7 @@ export function resolve(
   assertInventory(input, content);
   assertPerception(input);
   const game = structuredClone(input);
+  delete game.bossIntroUntil;
   if (action.type === "START") {
     requireRule(
       actorId === null,
@@ -1191,14 +1264,45 @@ export function resolve(
     "WRONG_PHASE",
     "La aventura no está activa.",
   );
+  const treasure = game.dungeon?.treasure;
   requireRule(
-    actorId && actorId === game.activePlayerId,
+    actorId && (treasure || actorId === game.activePlayerId),
     "NOT_YOUR_TURN",
     "Esperá tu turno.",
   );
-  const player = game.players.find((p) => p.id === actorId)!;
+  const player = game.players.find((p) => p.id === actorId);
+  requireRule(player, "FORBIDDEN", "El viajero no pertenece a esta mesa.");
+  if (treasure) {
+    requireRule(
+      !game.dungeon!.ready.includes(player.id) &&
+        [
+          "ROAD_DEAL",
+          "OPEN_TREASURE",
+          "READY_ROOM",
+          "LEARN_TALENT",
+          "EQUIP",
+          "UNEQUIP",
+          "DISCARD_ITEM",
+        ].includes(action.type),
+      "WRONG_PHASE",
+      "La sala de tesoros no permite esa acción.",
+    );
+  } else {
+    requireRule(
+      action.type !== "ROAD_DEAL" &&
+        action.type !== "OPEN_TREASURE" &&
+        action.type !== "READY_ROOM" &&
+        (!game.dungeon || action.type !== "LEARN_TALENT"),
+      "WRONG_PHASE",
+      "Esperá a la sala del tesoro.",
+    );
+  }
   game.movementSpent ??= spentSteps(game);
-  requireRule(player.hp > 0, "PLAYER_DEAD", "Tu personaje ha caído.");
+  requireRule(
+    treasure || player.hp > 0,
+    "PLAYER_DEAD",
+    "Tu personaje ha caído.",
+  );
   requireRule(!player.crossed, "ALREADY_CROSSED", "Ya cruzaste la puerta.");
   requireRule(
     !game.pendingAttack || action.type === "ROLL_ATTACK_D6",
@@ -1206,13 +1310,60 @@ export function resolve(
     "Primero tirá el D6 del ataque pendiente.",
   );
   switch (action.type) {
+    case "ROAD_DEAL":
+      makeDeal(game, player, action.choice, dice, content, giveItem);
+      break;
+    case "OPEN_TREASURE": {
+      const d = game.dungeon!;
+      requireRule(
+        !d.claimed.includes(player.id),
+        "ALREADY_CLAIMED",
+        "Ya abriste tu cofre.",
+      );
+      const slot = treasureSlot(game);
+      const id = `${player.id}:treasure:${game.stage}:${d.room}`;
+      const previous = player.equipment[slot];
+      // Comprobar capacidad e intención antes de consumir la única tirada.
+      const free = previous ? freeItemSlot(player.inventory) : undefined;
+      if (action.potion !== null) {
+        requireRule(
+          ["potion", "tonic", "cleanse"].includes(action.potion),
+          "UNKNOWN_ITEM",
+          "Poción inválida.",
+        );
+        giveItem(game, player, id + ":potion", action.potion, content);
+      }
+      const definition = rollTreasure(game, player, content, dice);
+      if (free !== undefined) player.inventory[free] = previous;
+      game.items[id] = {
+        ...itemProperties(content, definition),
+        definitionId: definition,
+        id,
+        ownerId: player.id,
+      };
+      player.equipment[slot] = id;
+      d.claimed.push(player.id);
+      player.coins = (player.coins ?? 0) + 2;
+      addEvent(
+        game,
+        "CHEST_OPEN",
+        player.name + " equipa " + game.items[id].name + ".",
+        undefined,
+        { actorId: player.id, targetId: id },
+      );
+      break;
+    }
+    case "READY_ROOM":
+      readyRoom(game, player, content);
+      if (!game.dungeon?.treasure) leaveStop(game);
+      break;
     case "LEARN_TALENT":
       learnTalent(game, player, content, action.talentId);
       break;
     case "CLAIM_GEAR": {
       const reward = nextGearReward(player, content);
       requireRule(
-        reward && action.level === reward.level,
+        !game.dungeon && reward && action.level === reward.level,
         "GEAR_UNAVAILABLE",
         "Esa recompensa no está disponible.",
       );
@@ -1545,6 +1696,28 @@ export function resolve(
       );
       player.potions[index] = null;
       delete game.items[item.id];
+      if (item.definitionId === "tonic") {
+        player.tonic = 3;
+        addEvent(
+          game,
+          "POTION_BUFF",
+          player.name + " gana +3 de daño durante sus próximos dos turnos.",
+          undefined,
+          { actorId: player.id, source: "POTION" },
+        );
+        break;
+      }
+      if (item.definitionId === "cleanse") {
+        delete player.effects;
+        addEvent(
+          game,
+          "POTION_CLEANSE",
+          player.name + " purifica sus estados negativos.",
+          undefined,
+          { actorId: player.id, source: "POTION" },
+        );
+        break;
+      }
       addEvent(
         game,
         "HEAL",
@@ -1565,6 +1738,7 @@ export function resolve(
       );
       consumeAction(game);
       slots[index] = null;
+      if (player.rune === item.id) delete player.rune;
       delete game.items[item.id];
       addEvent(
         game,
@@ -1774,17 +1948,17 @@ export function resolve(
       endTurn(game, content, dice, input);
       break;
   }
-  if (game.stage === 2 && game.status === "ACTIVE") {
+  if (!treasure && game.stage === 2 && game.status === "ACTIVE") {
     const boss = game.enemies.find((e) => e.archetypeId === "selene");
     const before = input.enemies.find((e) => e.archetypeId === "selene");
     // Un reflejo letal puede cerrar la ronda y resolver quemaduras o contragolpes.
     if (
       !player.hp &&
       game.activePlayerId === player.id &&
-      (boss?.hp || !game.players.some(onBoard))
+      (boss?.hp || game.dungeon || !game.players.some(onBoard))
     )
       endTurn(game, content, dice, input);
-    if (boss && boss.hp === 0 && game.players.some(onBoard)) {
+    if (!game.dungeon && boss && boss.hp === 0 && game.players.some(onBoard)) {
       game.status = "WON";
       game.activePlayerId = null;
       addEvent(
@@ -1817,7 +1991,13 @@ export function resolve(
       action.type === "INTERACT")
   )
     awardProgress(input, game, content);
-  if (game.status === "ACTIVE") updateEncounter(game);
+  if (!treasure) {
+    clearRoom(game);
+    if (game.dungeon?.treasure) beginStop(game, dice);
+  }
+  recordResults(input, game);
+  if (game.status === "ACTIVE" && !game.dungeon?.treasure)
+    updateEncounter(game, !!treasure);
   game.revision++;
   assertInventory(game, content);
   assertPerception(game);
@@ -1904,6 +2084,8 @@ export function assertInventory(game: Game, content: Content) {
     );
     requireRule(
       item.id === id &&
+        (!item.definitionId.startsWith("treasure-") ||
+          (!!game.dungeon && id.startsWith(`${item.ownerId}:treasure:`))) &&
         matchesDefinition(item, content.items[item.definitionId]) &&
         (item.ownerId ? seen.has(item.id) : drops.has(item.id)),
       "INVENTORY_CORRUPT",

@@ -1,0 +1,174 @@
+import { describe, it, expect, vi } from "vitest";
+import { prototype } from "@umbral/content/prototype";
+import {
+  addPlayer,
+  createGame,
+  enableDungeon,
+  effectiveStats,
+  resolve,
+  validateStage,
+  type Action,
+  type Game,
+} from "./index";
+
+const open = { type: "OPEN_TREASURE", potion: null } as const;
+const ready = { type: "READY_ROOM" } as const;
+type Choice = Extract<Action, { type: "ROAD_DEAL" }>["choice"];
+const deal = (choice: Choice): Action => ({ type: "ROAD_DEAL", choice });
+function act(
+  g: Game,
+  action: Action,
+  actor = "one",
+  dice: (sides: number) => number = () => 1,
+) {
+  return resolve(g, actor, action, prototype, dice);
+}
+function start() {
+  let g = createGame("road", "ABC234", prototype);
+  enableDungeon(g, prototype, 1);
+  g = addPlayer(g, "one", "Sol", "warrior", prototype);
+  g = addPlayer(g, "two", "Luz", "mage", prototype);
+  return resolve(g, null, { type: "START" }, prototype, () => 1);
+}
+function kill(game: Game, roll: number) {
+  const g = structuredClone(game);
+  const target = g.enemies[0];
+  g.enemies.forEach((e) => (e.hp = 0));
+  Object.assign(target, { hp: 1, x: g.players[0].x + 1, y: g.players[0].y });
+  const d20 = act(g, { type: "ATTACK", targetId: target.id }, "one", (s) =>
+    s === 20 ? 20 : 1,
+  );
+  const dice = vi
+    .fn<(sides: number) => number>()
+    .mockReturnValueOnce(6)
+    .mockReturnValueOnce(roll);
+  const next = act(d20, { type: "ROLL_ATTACK_D6" }, "one", dice);
+  expect(dice.mock.calls).toEqual([[6], [6]]);
+  expect(next.dungeon?.treasure).toBe(true);
+  return next;
+}
+const stop = (n: number) => act(kill(start(), n), open);
+const advance = (g: Game) => act(act(act(g, open, "two"), ready, "two"), ready);
+function reject(g: Game, action: Action, code: string, who = "one") {
+  const dice = vi.fn(() => 1);
+  const saved = structuredClone(g);
+  expect(() => act(g, action, who, dice)).toThrow(
+    expect.objectContaining({ code }),
+  );
+  expect(dice).not.toHaveBeenCalled();
+  expect(g).toEqual(saved);
+}
+
+describe("encuentros entre salas", () => {
+  it("requiere cofre abierto y elección válida antes de confirmar", () => {
+    const g = kill(start(), 6);
+    expect(g.roadStop).toEqual({ kind: "mimic", deals: [] });
+    reject(g, deal("risk"), "STOP_UNAVAILABLE");
+    const opened = act(g, open);
+    reject(opened, deal("might"), "INVALID_CHOICE");
+    reject(act(opened, ready), deal("risk"), "WRONG_PHASE");
+    reject(start(), deal("risk"), "WRONG_PHASE");
+    for (const n of [0, 7, 1.5])
+      expect(() => kill(start(), n)).toThrow(
+        expect.objectContaining({ code: "INVALID_ROLL" }),
+      );
+  });
+  it("cuenta las bajas, los críticos, equipo real y vida recuperada sin repetir al avanzar", () => {
+    const g = stop(1);
+    expect(g.players[0].battleStats).toMatchObject({
+      kills: 1,
+      criticals: 1,
+      damageDealt: 1,
+      equipmentFound: 1,
+    });
+    expect(g.players[0].coins).toBe(2);
+    const bought = act(g, deal("gear"));
+    expect(bought.players[0].coins).toBe(0);
+    expect(bought.items["one:road:1:1"]).toMatchObject({
+      ownerId: "one",
+      gear: { set: { id: "warrior" } },
+    });
+    reject(bought, deal("potion"), "STOP_USED");
+    const next = advance(bought);
+    expect(next.roadStop).toBeUndefined();
+    const p = next.players[0];
+    p.hp -= 2;
+    const used = act(next, { type: "USE_ITEM", itemId: p.potions[0]! });
+    expect(used.players[0].battleStats).toMatchObject({
+      healing: 2,
+      equipmentFound: 2,
+      criticals: 1,
+    });
+    expect(used.players[1].battleStats).toMatchObject({
+      healing: 0,
+      equipmentFound: 1,
+      criticals: 0,
+    });
+  });
+  it("no descuenta por error del mercader y permite comprar una poción", () => {
+    const g = stop(1);
+    g.players[0].coins = 1;
+    reject(g, deal("gear"), "NO_COINS");
+    const bought = act(g, deal("potion"));
+    expect(bought.players[0].coins).toBe(0);
+    expect(bought.players[0].potions).toContain("one:road:1:1");
+    expect(bought.items["one:road:1:1"].definitionId).toBe("tonic");
+  });
+  it("el pacto aplica el costo sobre la vida restaurada y dura solo un combate", () => {
+    const g = stop(2);
+    const normal = advance(g);
+    const bound = advance(act(g, deal("sacrifice")));
+    const p = bound.players[0];
+    expect(p.hp).toBe(Math.floor(p.stats.maxHp * 0.75));
+    expect(effectiveStats(bound, p).physicalDamage).toBe(
+      (effectiveStats(normal, normal.players[0]).physicalDamage ?? 0) + 4,
+    );
+    expect(kill(bound, 1).players[0].boon).toBeUndefined();
+  });
+  it("graba la pieza del dueño y solo se activa al equiparla", () => {
+    const g = stop(3);
+    const p = g.players[0];
+    const normal = effectiveStats(g, p);
+    const next = act(g, deal("chest"));
+    expect(next.players[0].rune).toBe(p.equipment.chest);
+    expect(effectiveStats(next, next.players[0]).resistance).toBe(
+      normal.resistance + 2,
+    );
+    const away = act(next, { type: "UNEQUIP", slot: "chest" });
+    expect(
+      effectiveStats(away, away.players[0]).resistance,
+    ).toBeLessThanOrEqual(normal.resistance);
+    const lost = act(away, {
+      type: "DISCARD_ITEM",
+      itemId: p.equipment.chest!,
+    });
+    expect(lost.players[0].rune).toBeUndefined();
+    expect(() => validateStage(lost, prototype)).not.toThrow();
+  });
+  it("fogata personal y santuario grupal con una sola bendición", () => {
+    const rested = advance(act(stop(4), deal("rest")));
+    expect(rested.players.map((p) => p.boon)).toEqual(["ward", undefined]);
+    const blessed = act(act(stop(5), open, "two"), deal("grace"));
+    expect(blessed.players.map((p) => p.boon)).toEqual(["grace", "grace"]);
+    reject(blessed, deal("might"), "STOP_USED", "two");
+  });
+  it("el mimético resuelve un D2 una vez y nunca duplica el botín", () => {
+    const g = stop(6);
+    const dice = vi.fn(() => 1);
+    const win = act(g, deal("risk"), "one", dice);
+    expect(dice.mock.calls).toEqual([[2]]);
+    expect(win.items["one:road:1:1"]).toMatchObject({
+      ownerId: "one",
+      gear: { rarity: "legendary", set: { id: "warrior" } },
+    });
+    reject(win, deal("risk"), "STOP_USED");
+    const bitten = advance(act(g, deal("risk"), "one", () => 2));
+    expect(bitten.players[0].hp).toBe(
+      Math.floor(bitten.players[0].stats.maxHp * 0.75),
+    );
+    expect(bitten.items["one:road:1:1"]).toBeUndefined();
+    expect(() => act(g, deal("risk"), "one", () => 3)).toThrow(
+      expect.objectContaining({ code: "INVALID_ROLL" }),
+    );
+  });
+});

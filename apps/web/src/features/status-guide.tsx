@@ -107,7 +107,7 @@ export function StatusGuide({
   perception,
 }: {
   player: PlayerView;
-  stage?: 1 | 2;
+  stage?: 1 | 2 | 3;
   lunarSites?: boolean;
   enemies: EnemyView[];
   perception?: boolean;

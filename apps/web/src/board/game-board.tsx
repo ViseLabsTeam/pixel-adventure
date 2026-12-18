@@ -13,9 +13,17 @@ import {
 } from "@umbral/content";
 import type { GameView } from "@umbral/protocol";
 import type { Preferences } from "../ui/shared";
-import { playTableSound } from "../ui/table-sound";
+import { playTableSound, type TableSoundKind } from "../ui/table-sound";
+import {
+  attackAudio,
+  boardAudio,
+  resultSound,
+  stepSound,
+} from "../ui/table-sound-events";
 import { facingOriginX } from "./sprite-facing";
 import { flightPlan } from "./attack-flight";
+import { drawDungeon } from "./dungeon-art";
+import { DungeonLayer, tacticalImpact } from "./dungeon-layer";
 import { launchProjectile } from "./projectile";
 import { goblinId, goblinAction, prepareGoblin } from "./goblin-art";
 import { launchGoblinSlash } from "./goblin-slash";
@@ -37,7 +45,7 @@ import { TableCamera, type CameraUI } from "./table-camera";
 import { bindCamera } from "./camera-input";
 import { CameraControls } from "./camera-controls";
 import treeLayers from "../../../../assets/mapas/generated/trees.json";
-import { designs, hasDesign, type DesignId } from "../animation/enemy-designs";
+import { designs, hasDesign, type DesignId } from "./forge-art";
 import { prepareEnemy, playEnemyAttack } from "./enemy-art";
 import { addMoonSite } from "./moon-decor";
 import { mageArt, prepareHero, playHeroAttack, type HeroArt } from "./mage-art";
@@ -81,7 +89,7 @@ function hasPoseAtlas(
 ): id is typeof archerId | typeof goblinId | DesignId | keyof typeof heroArt {
   return isHero(id) || id === archerId || id === goblinId || hasDesign(id);
 }
-const ART_VERSION = "passive-20261019";
+const ART_VERSION = "dungeon-20261217";
 // Marcadores provisionales hasta disponer del arte de pilares y del rey.
 function drawPillar(g: Phaser.GameObjects.Graphics, active: boolean) {
   const accent = active ? 0x73ffdb : 0xffd381;
@@ -152,6 +160,8 @@ class Courtyard extends Phaser.Scene {
   private heroCasts = 0;
   private presentationEpoch = 0;
   private ground?: FissureLayer;
+  private dungeonLayer?: DungeonLayer;
+  private received = performance.now();
   cones?: Phaser.GameObjects.Graphics;
   private vision = visionPlan([]);
   private pendingFissure?: string;
@@ -194,8 +204,13 @@ class Courtyard extends Phaser.Scene {
   seen = new Set<string>();
   initialized = false;
   visualJobs = new Set<() => void>();
+  private resultCue?: TableSoundKind;
   finishPresentation() {
     if (this.visualJobs.size) return;
+    if (this.resultCue) {
+      playTableSound(this.resultCue, this.preferences);
+      this.resultCue = undefined;
+    }
     this.director?.finish();
     if (this.snapshot.status === "WON" || this.snapshot.status === "LOST")
       this.onFinalStrike();
@@ -412,6 +427,12 @@ class Courtyard extends Phaser.Scene {
   update(_time: number, delta: number) {
     if (!this.ready) return;
     this.ground?.draw(this.time.now, this.preferences.reducedMotion);
+    this.dungeonLayer?.draw(
+      this.snapshot,
+      this.time.now,
+      this.preferences.reducedMotion,
+      this.actors,
+    );
     this.director?.tick(delta);
   }
   healthOffset(
@@ -419,7 +440,8 @@ class Courtyard extends Phaser.Scene {
   ) {
     if ("classId" in entity) return entity.classId === "paladin" ? -96 : -89;
     return entity.archetypeId === "final-boss" ||
-      entity.archetypeId === "selene"
+      entity.archetypeId === "selene" ||
+      entity.archetypeId === "varkhul"
       ? -96
       : hasDesign(entity.archetypeId)
         ? -76
@@ -475,7 +497,6 @@ class Courtyard extends Phaser.Scene {
       }
     };
     const damaging = isDamagingImpact(event);
-    if (damaging) playTableSound("damage", this.preferences);
     if (this.preferences.reducedMotion) {
       finishHealth();
       return;
@@ -642,28 +663,53 @@ class Courtyard extends Phaser.Scene {
       snapshot.activePlayerId,
       snapshot.round,
     );
-    this.initialCameraCenter = tileCenter(focus ?? { x: 0, y: 0 });
+    this.initialCameraCenter = snapshot.dungeon
+      ? {
+          x: OFFSET + (TILE * snapshot.map.width) / 2,
+          y: OFFSET + (TILE * snapshot.map.height) / 2,
+        }
+      : tileCenter(focus ?? { x: 0, y: 0 });
+  }
+  // Open maps can spawn additional enemies. A dungeon's roster is fixed
+  // until the next scene, so avoid building unused pose atlases on phones.
+  private inRoom(id: string) {
+    return (
+      (!this.snapshot.dungeon &&
+        ![
+          "varkhul",
+          "iron-warden",
+          "lava-imp",
+          "ash-miner",
+          "ember-smith",
+        ].includes(id)) ||
+      this.snapshot.players.some((p) => p.classId === id) ||
+      this.snapshot.enemies.some((e) => e.archetypeId === id)
+    );
   }
   preload() {
     this.load.on("loaderror", () =>
       this.report("No se pudieron cargar todos los gráficos."),
     );
-    this.load.image(
-      "courtyard",
-      this.snapshot.stage === 2
-        ? moonSanctuary.image
-        : "/assets/mapas/generated/courtyard.webp",
-    );
-    preloadArcher(this);
-    this.load.spritesheet(
-      "goblin-arrow",
-      `/assets/${actorRecipes.enemies["goblin-archer"].folder}/generated/projectile.png`,
-      { frameWidth: 100, frameHeight: 100 },
-    );
-    for (const layer of this.snapshot.stage === 2 ? [] : treeLayers)
+    if (!this.snapshot.dungeon)
+      this.load.image(
+        "courtyard",
+        this.snapshot.stage === 2
+          ? moonSanctuary.image
+          : "/assets/mapas/generated/courtyard.webp",
+      );
+    if (this.inRoom(archerId)) preloadArcher(this);
+    if (this.inRoom(archerId))
+      this.load.spritesheet(
+        "goblin-arrow",
+        `/assets/${actorRecipes.enemies["goblin-archer"].folder}/generated/projectile.png`,
+        { frameWidth: 100, frameHeight: 100 },
+      );
+    for (const layer of this.snapshot.stage === 2 || this.snapshot.dungeon
+      ? []
+      : treeLayers)
       this.load.image("tree-" + layer.id, `/assets/${layer.image}`);
     for (const id of Object.keys(actorArt) as (keyof typeof actorArt)[]) {
-      if (hasDesign(id)) continue;
+      if (!this.inRoom(id) || hasDesign(id)) continue;
       const recipe = actorArt[id];
       if (id in classes)
         this.load.image(id, classes[id as keyof typeof classes].portrait);
@@ -701,14 +747,13 @@ class Courtyard extends Phaser.Scene {
         this.clearImpactVisual(id);
       for (const id of [...this.actorEffects.keys()]) this.clearActorEffect(id);
     });
-    this.poseClips = {
-      [archerId]: prepareArcher(this),
-      [goblinId]: prepareGoblin(this),
-    };
+    this.poseClips = {};
+    if (this.inRoom(archerId)) this.poseClips[archerId] = prepareArcher(this);
+    if (this.inRoom(goblinId)) this.poseClips[goblinId] = prepareGoblin(this);
     for (const art of Object.values(heroArt))
-      this.poseClips[art.id] = prepareHero(this, art);
+      if (this.inRoom(art.id)) this.poseClips[art.id] = prepareHero(this, art);
     for (const id of Object.keys(designs) as DesignId[])
-      this.poseClips[id] = prepareEnemy(this, id);
+      if (this.inRoom(id)) this.poseClips[id] = prepareEnemy(this, id);
     for (const id of new Set([
       ...Object.keys(actorArt),
       ...Object.keys(this.poseClips),
@@ -731,7 +776,8 @@ class Courtyard extends Phaser.Scene {
     }
     const moon = this.snapshot.stage === 2;
     const scale = TILE / (moon ? moonSanctuary.tileSize : 16);
-    if (this.textures.exists("courtyard"))
+    if (this.snapshot.dungeon) drawDungeon(this, this.snapshot);
+    else if (this.textures.exists("courtyard"))
       this.add
         .image(
           OFFSET - (moon ? 0 : 494 * scale),
@@ -740,7 +786,7 @@ class Courtyard extends Phaser.Scene {
         )
         .setOrigin(0, 0)
         .setScale(scale);
-    for (const layer of moon ? [] : treeLayers) {
+    for (const layer of moon || this.snapshot.dungeon ? [] : treeLayers) {
       if (!this.textures.exists("tree-" + layer.id)) continue;
       const image = this.add
         .image(
@@ -757,6 +803,8 @@ class Courtyard extends Phaser.Scene {
     this.grid = this.add.graphics();
     this.highlights = this.add.graphics();
     this.decor = this.add.container(0, 0);
+    if (this.snapshot.dungeon)
+      this.dungeonLayer = new DungeonLayer(this, this.snapshot, this.received);
     this.director = new TableCamera(
       this.cameras.main,
       this.game.canvas.parentElement!,
@@ -767,13 +815,16 @@ class Courtyard extends Phaser.Scene {
     );
     this.ready = true;
     this.paint(this.snapshot, this.vision);
+    if (this.dungeonLayer)
+      this.director.introduce(this.dungeonLayer.introRemaining());
     this.report(
-      this.textures.exists("courtyard")
+      this.snapshot.dungeon || this.textures.exists("courtyard")
         ? "ready"
         : "No se pudo cargar la imagen del mapa.",
     );
   }
   paint(state: GameView, vision = visionPlan(state.enemies)) {
+    if (state !== this.snapshot) this.received = performance.now();
     this.snapshot = state;
     this.vision = vision;
     if (!this.ready) return;
@@ -951,7 +1002,40 @@ class Courtyard extends Phaser.Scene {
     const freshEvents = this.initialized
       ? state.events.filter((event) => !this.seen.has(event.id))
       : [];
+    if (!this.preferences.reducedMotion)
+      for (const cue of freshEvents) {
+        if (
+          !cue.targetId ||
+          (cue.kind !== "HAZARD" && cue.kind !== "OPPORTUNITY")
+        )
+          continue;
+        const victim = this.actors.get(cue.targetId);
+        if (!victim) continue;
+        if (cue.kind === "HAZARD")
+          tacticalImpact(this, victim, cue.kind, cue.amount);
+        else
+          this.time.delayedCall(movementStepMs * 0.66, () => {
+            if (victim.active && epoch === this.presentationEpoch)
+              tacticalImpact(this, victim, cue.kind, cue.amount);
+          });
+      }
     const { byAttack, splash } = passiveImpacts(freshEvents);
+    const playCue = (sound: TableSoundKind, delay = 0) => {
+      if (!this.preferences.tableSound || !this.preferences.volume) return;
+      if (!delay) playTableSound(sound, this.preferences);
+      else
+        this.time.delayedCall(delay, () => {
+          if (epoch === this.presentationEpoch)
+            playTableSound(sound, this.preferences);
+        });
+    };
+    if (freshEvents.length) {
+      this.resultCue = resultSound(freshEvents);
+      boardAudio(
+        freshEvents.filter((e) => !splash.has(e.id)),
+        state,
+      ).forEach((sound, i) => playCue(sound, i * 140));
+    }
     const pulls = this.preferences.reducedMotion
       ? []
       : freshEvents.filter((e) => e.kind === "PULL" && e.path?.length === 2);
@@ -996,6 +1080,7 @@ class Courtyard extends Phaser.Scene {
       );
     }
     const movementDurations = new Map<string, number>();
+    let enemySteps = false;
     let cameraDuration = 0;
     const present = state.players.filter((p) => !p.crossed);
     for (const entity of [...present, ...state.enemies]) {
@@ -1112,6 +1197,20 @@ class Courtyard extends Phaser.Scene {
                 ? "walk"
                 : "idle";
         const moveDuration = movementStepMs;
+        if (
+          (player &&
+            entity.id === state.activePlayerId &&
+            !freshEvents.some(
+              (e) => e.targetId === entity.id && e.kind === "PULL",
+            )) ||
+          (!player && !enemySteps)
+        ) {
+          if (!player) enemySteps = true;
+          const sound = stepSound(player ? entity.classId : entity.archetypeId);
+          playCue(sound);
+          if (!this.preferences.reducedMotion && sound !== "glide")
+            playCue(sound, moveDuration / 2);
+        }
         movementDurations.set(entity.id, moveDuration);
         if (entity.id === state.activePlayerId) cameraDuration = moveDuration;
         this.face(actor, previous.x, entity.x);
@@ -1300,6 +1399,11 @@ class Courtyard extends Phaser.Scene {
             : event.kind === "ATTACK_D6"
               ? diceTimings.d6 + combatPresentation.rollResultMs
               : diceTimings.d20 + combatPresentation.rollResultMs;
+        if (event.kind === "ATTACK_MISS_ROLL")
+          playCue(
+            event.outcome === "dodge" ? "dodge" : "miss",
+            this.preferences.reducedMotion ? 0 : diceTimings.d20,
+          );
         if (!this.preferences.reducedMotion) {
           const done = this.beginVisual();
           if (event.kind === "ATTACK_MISS_ROLL") {
@@ -1346,19 +1450,13 @@ class Courtyard extends Phaser.Scene {
       if (["ATTACK_D20", "ATTACK_MISS_ROLL", "ATTACK_D6"].includes(event.kind))
         continue;
       if (this.initialized && event.kind === "EQUIP") {
-        playTableSound("equip", this.preferences);
         if (event.actorId) {
           const actor = this.actors.get(event.actorId);
           if (actor) this.showActorEffect(event.actorId, actor, "equip");
         }
         continue;
       }
-      if (this.initialized && event.kind === "UNEQUIP") {
-        playTableSound("unequip", this.preferences);
-        continue;
-      }
       if (this.initialized && event.kind === "HEAL") {
-        playTableSound("heal", this.preferences);
         if (event.source === "POTION" && event.actorId) {
           const actor = this.actors.get(event.actorId);
           if (actor) this.showActorEffect(event.actorId, actor, "potion");
@@ -1430,6 +1528,13 @@ class Courtyard extends Phaser.Scene {
               : 1100;
       const startAttack = () => {
         if (!actor.active || epoch !== this.presentationEpoch) return;
+        for (const cue of attackAudio(
+          player?.classId ?? enemyArtId ?? "",
+          event.kind === "COUNTER" ? "counter" : ability,
+          duration,
+          this.preferences.reducedMotion,
+        ))
+          playCue(cue.sound, cue.at);
         if (from)
           this.director?.attack({
             from,
@@ -1468,9 +1573,38 @@ class Courtyard extends Phaser.Scene {
         };
         const show = () => {
           if (epoch !== this.presentationEpoch) return;
+          if (event.kind === "MISS")
+            playCue(event.outcome === "dodge" ? "dodge" : "miss");
+          else if (impacts.some((i) => isDamagingImpact(i.hit))) {
+            playCue(
+              impacts.some((i) => i.hit.outcome === "critical")
+                ? "critical"
+                : "damage",
+            );
+            if (impacts.some((i) => i.afterHp === 0)) playCue("fall", 80);
+          }
+          if (pull) playCue("pull");
+          const passive = impacts.find((i) => byAttack.get(i.hit.id)?.cue);
+          if (passive)
+            playCue(
+              byAttack.get(passive.hit.id)?.cue?.kind === "GUARD"
+                ? "guard"
+                : "reaction",
+            );
           revealFissure();
           if (!this.heroCasts) this.syncMarkers();
           for (const impact of impacts) {
+            if (
+              impact.hit.kind === "ENEMY" &&
+              !this.preferences.reducedMotion &&
+              freshEvents.some(
+                (cue) =>
+                  cue.kind === "BLOCK" &&
+                  cue.actorId === impact.hit.actorId &&
+                  cue.targetId === impact.hit.targetId,
+              )
+            )
+              tacticalImpact(this, impact.target, "BLOCK");
             const cue = byAttack.get(impact.hit.id)?.cue;
             const source = cue?.actorId && this.actors.get(cue.actorId);
             if (cue && source)
@@ -1581,7 +1715,8 @@ class Courtyard extends Phaser.Scene {
             () => this.preferences.reducedMotion,
             show,
             this.beginVisual(),
-            attacker?.lunarPhase,
+            attacker?.lunarPhase ??
+              (attacker && attacker.hp * 2 <= attacker.maxHp ? 2 : 1),
           );
           return;
         }

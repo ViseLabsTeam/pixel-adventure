@@ -1,10 +1,10 @@
 # Assets del guerrero
 
-Inventario revisado el **16 de diciembre de 2026**. Hay siete GIF disponibles. `animacion_pasiva.gif` y `indie.gif` tienen contenido binario idéntico. Las siete categorías del [paladín](../paladin/README.md) sirven de referencia. Ver también el [inventario general](../../docs/assets.md).
+Hay siete GIF originales y un MP4 con la caminata lateral. `animacion_pasiva.gif` y `indie.gif` tienen contenido binario idéntico. Las siete categorías del [paladín](../paladin/README.md) sirven de referencia. Ver también el [inventario general](../../docs/assets.md).
 
 ## Archivos disponibles
 
-Todos tienen un lienzo de **720 × 486** y transparencia declarada. La duración corresponde a una pasada según los retardos del GIF.
+Los GIF originales tienen un lienzo de **720 × 486** y transparencia declarada. La duración corresponde a una pasada según los retardos del GIF.
 
 | Archivo | Fotogramas | Duración | Contenido observado |
 | --- | ---: | ---: | --- |
@@ -24,15 +24,13 @@ En el [visor del guerrero](http://127.0.0.1:8088/animaciones?personaje=warrior) 
 
 La ulti en juego enlaza las poses de `ultimate.gif` sin salto. El guerrero mantiene los pies en su casilla mientras gira la espada, la baja, la clava en el suelo y luego la retira. Desde la grieta avanza un frente de fuego hasta la casilla vecina elegida, donde estalla y deja brasas.
 
-La carga azul, el rayo y el fuego se dibujan por separado para evitar recortes. Los GIF originales se conservan intactos. El paso lateral sigue usando provisionalmente `caminata_s.gif`, reflejado hacia la izquierda.
+La carga azul, el rayo y el fuego se dibujan por separado para evitar recortes. Los originales se conservan intactos.
 
-## Recursos faltantes
+## Caminata lateral
 
-Falta **la caminata lateral general**, equivalente a la del paladín:
+El original [caminataX.mp4](caminataX.mp4) mide 1280 × 720 y dura aproximadamente 10,03 s. Muestra al guerrero de perfil hacia la derecha sobre fondo verde. El derivado transparente [lateral.gif](lateral.gif) contiene un ciclo de 32 cuadros de 256 × 180, con 40 ms por cuadro. El visor y el tablero reproducen esos cuadros en 2 s por casilla y los reflejan para caminar hacia la izquierda. W sigue asignada a subida y S a bajada.
 
-- Caminata general, referencia `caminata.gif`.
-
-Ese es un nombre de referencia, no un archivo existente en esta carpeta. No falta una animación de reposo: `animacion_pasiva.gif` cubre visualmente esa categoría.
+El GIF derivado queda versionado. Para volver a extraerlo desde el MP4 ejecutá `node scripts/prepare-warrior.mjs` desde la raíz con Microsoft Edge instalado. El [conversor](../../scripts/prepare-warrior.mjs) decodifica el video local, elimina el verde, busca dos poses cercanas para cerrar el ciclo y guarda el GIF. Después, `pnpm assets:prepare` reconstruye [walk.png](generated/walk.png) y [animations.json](generated/animations.json) según la [receta](../../packages/content/actor-recipes.json). La preparación habitual solo necesita el GIF ya generado.
 
 ## Integración pendiente
 
@@ -46,4 +44,4 @@ Originales conservados en esta carpeta. El proceso `pnpm assets:prepare` genera 
 
 Spritesheets derivados y animations.json en generated, reproducibles con `pnpm assets:prepare`. Asignaciones, tiempos originales y fallbacks documentados en [inventario general](../../docs/assets.md#animaciones-de-demo). Originales conservados.
 
-Las hojas originales conservan todos los fotogramas. En juego se seleccionan poses limpias para separar los efectos de ataque. El tamaño visual es 1,5 casillas (paladín 1,6) sin ampliar colisión. W y S se reproducen durante 2 s por casilla. Para X se reproduce provisionalmente `caminata_s.gif` durante 2 s y para −X se refleja ese clip. Sigue faltando un GIF lateral propio. La ficha móvil usa el derivado animado `generated/idle-portrait.webp` de `animacion_pasiva.gif`; los originales se conservan.
+Las hojas originales conservan todos los fotogramas. En juego se seleccionan poses limpias para separar los efectos de ataque. El tamaño visual es 1,5 casillas (paladín 1,6) sin ampliar colisión. Todas las caminatas se reproducen durante 2 s por casilla. La ficha móvil usa el derivado animado `generated/idle-portrait.webp` de `animacion_pasiva.gif`.

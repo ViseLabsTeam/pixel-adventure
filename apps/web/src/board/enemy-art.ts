@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { isMoonId, movementStepMs } from "@umbral/content";
 import { moonImpactMs } from "../animation/moon-effects";
-import { designs, type DesignId } from "../animation/enemy-designs";
+import { designs, type DesignId } from "./forge-art";
 import { addPoseAtlas, type Clip } from "./pose-atlas";
 
 export function prepareEnemy(scene: Phaser.Scene, id: DesignId) {

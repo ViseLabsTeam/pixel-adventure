@@ -1,6 +1,19 @@
 import type { GameView } from "@umbral/protocol";
 
 export function expeditionObjective(game: GameView) {
+  if (game.dungeon) {
+    const foes = game.enemies.filter((e) => e.hp > 0);
+    const room = game.dungeon.room;
+    const remaining = foes.length;
+    return {
+      short: `Nivel ${game.stage} · Fase ${room}/3`,
+      detail: !remaining
+        ? "Sala superada"
+        : room === 3
+          ? `${foes[0].name} · ${foes[0].hp} PV`
+          : `${remaining} ${remaining === 1 ? "enemigo" : "enemigos"} · Despejá la sala`,
+    };
+  }
   if (game.stage === 2) {
     const boss = game.enemies.find((e) => e.archetypeId === "selene");
     if (!boss) return null;

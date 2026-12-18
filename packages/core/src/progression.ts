@@ -179,6 +179,16 @@ export function awardProgress(previous: Game, game: Game, content: Content) {
     )
   )
     reward += rewards.pillar;
+  if (game.dungeon) {
+    if (
+      game.status !== "ACTIVE" ||
+      game.dungeon.treasure ||
+      game.enemies.some((e) => e.hp > 0)
+    )
+      return;
+    const prior = progressView(game.players[0], content);
+    reward = (levelThresholds[prior.level] ?? cap) - prior.xp;
+  }
   if (!reward) return;
   addEvent(game, "XP_GAINED", `El grupo gana ${reward} XP.`, undefined, {
     amount: reward,

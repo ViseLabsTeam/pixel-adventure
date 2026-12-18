@@ -1,0 +1,975 @@
+/* Mesa y control comparten la luz de clase y el borde biselado de los marcos. */
+[data-hero="paladin"] {
+  --hero-light: #ffd16e;
+}
+[data-hero="warrior"] {
+  --hero-light: #ff9174;
+}
+[data-hero="mage"] {
+  --hero-light: #77cdff;
+}
+[data-hero="archer"] {
+  --hero-light: #a8e67c;
+}
+
+.app :is(.table-view, .controller) {
+  --ink: #0a1719;
+  --edge: #455e54;
+  --inlay: inset 0 1px #ffffff12, inset 0 -2px #030d10a8;
+  --plate: linear-gradient(150deg, #1c3330, #112421 74%);
+  --gold: #ffdc92;
+  --muted: #b6c7ba;
+}
+
+.table-view .table-hud {
+  gap: 7px;
+  padding: 8px 12px 10px;
+  background: linear-gradient(#071619ee 12%, #061719ba 65%, transparent);
+}
+.table-hud .table-turn-summary,
+.table-mode .table-view .table-hud .party-bar article {
+  border-radius: 3px;
+  border: 1px solid var(--edge);
+  background: linear-gradient(105deg, #1a302ef7, #0c1c1bf2);
+  box-shadow:
+    var(--inlay),
+    0 3px 0 #050f1299;
+  min-width: 0;
+}
+.table-hud .table-turn-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 5px;
+  align-content: center;
+  align-items: center;
+  padding: 5px 10px;
+  flex-basis: clamp(184px, 18vw, 244px);
+  border-left: 3px solid var(--gold);
+}
+.table-hud :is(.table-turn-summary strong, .table-round, .table-movement) {
+  grid-column: 1/-1;
+  line-height: 1.05;
+}
+.table-hud .table-round {
+  color: #a3cebb;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+.table-hud .table-turn-summary strong {
+  color: #fff2ca;
+  font-size: 16px;
+}
+.table-hud .table-turn-summary .turn-countdown {
+  grid-row: 3;
+  grid-column: 1/-1;
+  color: var(--gold);
+  font-size: 20px;
+  margin: 0;
+  text-shadow: 0 2px #000;
+}
+.table-hud .table-turn-summary[data-urgent="true"] .turn-countdown {
+  color: #ff9272;
+}
+.table-hud .table-movement {
+  font-size: 10px;
+  color: #d2e3d2;
+}
+.table-mode .table-view .table-hud .party-bar {
+  overflow: visible;
+  gap: 6px;
+}
+.table-mode .table-view .table-hud .party-bar article {
+  padding: 5px 9px;
+  gap: 9px;
+  position: relative;
+  max-width: 310px;
+  background:
+    radial-gradient(
+      ellipse at left bottom,
+      color-mix(in srgb, var(--hero-light) 14%, transparent),
+      transparent 65%
+    ),
+    #0c1d1cf5;
+}
+.table-mode .table-view .table-hud .party-bar article.active {
+  border-color: #f8cd74;
+  background: linear-gradient(105deg, #524122f7, #202a21fa 75%);
+  box-shadow:
+    var(--inlay),
+    inset 0 -3px #d69f40,
+    0 3px 0 #080c0bdd;
+}
+.table-view article[data-fallen="true"] img {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.table-mode .table-view .table-hud .party-bar img {
+  width: clamp(36px, 3.8vw, 56px);
+  height: 100%;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 0 #0006);
+}
+.table-view .table-player-heading h2 {
+  color: #fff3db;
+  font-size: 15px;
+}
+.table-view .table-player-heading span {
+  font-size: 10px;
+}
+.table-view .table-player-heading span,
+.table-view .party-bar .party-level {
+  color: var(--gold);
+}
+.table-view .party-vitals small {
+  font-size: 10px;
+  color: #c5dac8;
+}
+.table-view .resource-bar.compact .resource-caption small {
+  display: inline;
+  margin: 0;
+}
+.table-view .table-menu-toggle {
+  border-radius: 3px;
+  background: var(--plate);
+  box-shadow: var(--inlay);
+  color: var(--gold);
+}
+.table-view .table-chronicle {
+  border-color: var(--edge);
+  background: linear-gradient(105deg, #081918f5, #081918d1);
+  border-left: 3px solid #82bca4;
+  border-radius: 2px;
+}
+.table-view .table-chronicle .event-log p {
+  color: #e7f0e1;
+}
+.table-view .table-chronicle .event-log li:first-child p {
+  color: #ffebbf;
+}
+.table-view .table-objective {
+  border-radius: 2px;
+  background: #091c1bef;
+  box-shadow: var(--inlay);
+}
+.table-view .table-menu {
+  background: var(--plate);
+  border-color: var(--edge);
+}
+@media (max-width: 1040px) {
+  .table-mode .table-view .table-hud .party-bar article {
+    padding: 4px;
+    gap: 4px;
+  }
+  .table-view .table-player-heading h2 {
+    font-size: 13px;
+  }
+  .table-hud .table-turn-summary {
+    flex-basis: 160px;
+  }
+}
+@media (max-width: 950px) {
+  .table-view .table-hud {
+    padding: 5px 6px 7px;
+    gap: 5px;
+  }
+  .table-hud .table-turn-summary {
+    gap: 2px;
+    padding: 4px 6px;
+  }
+  .table-hud .table-round,
+  .table-hud .table-movement {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .table-hud .table-turn-summary strong {
+    font-size: 13px;
+  }
+  .table-view .table-player-heading {
+    display: flex;
+  }
+  .table-view .table-player-heading span {
+    font-size: 8px;
+  }
+  .table-view .table-hud .resource-caption {
+    font-size: 9px;
+  }
+  .table-view .party-vitals small {
+    font-size: 9px;
+  }
+}
+@media (max-width: 740px) {
+  .table-view .table-player-heading {
+    display: block;
+  }
+  .table-view .table-player-heading span {
+    font-size: 9px;
+  }
+  .table-hud .table-turn-summary {
+    flex-basis: 135px;
+  }
+  .table-view .table-hud .resource-caption {
+    display: none;
+  }
+  .table-view .table-hud .resource-track {
+    height: 5px;
+  }
+  .table-view .table-hud .party-bar article {
+    max-height: 100%;
+  }
+  .table-view .table-hud .party-vitals small {
+    font-size: 9px;
+  }
+}
+@media (max-width: 620px) {
+  .app.table-mode .table-view {
+    --table-hud-height: 112px;
+  }
+  .table-view .table-hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 36px;
+    grid-template-rows: 38px minmax(0, 1fr);
+    gap: 4px;
+  }
+  .table-hud .table-turn-summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 5px;
+    padding: 2px 6px;
+  }
+  .table-hud .table-round {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .table-hud .table-turn-summary strong {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .table-hud .table-turn-summary .turn-countdown {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 14px;
+    text-align: right;
+  }
+  .table-hud .table-movement {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: right;
+    font-size: 8px;
+  }
+  .table-view .table-menu-toggle {
+    grid-row: 1;
+    grid-column: 2;
+    height: 36px;
+    width: 36px;
+  }
+  .table-mode .table-view .table-hud .party-bar {
+    grid-column: 1/-1;
+    gap: 3px;
+  }
+  .table-mode .table-view .table-hud .party-bar article {
+    padding: 2px 4px 5px;
+  }
+  .table-view .table-player-heading span {
+    display: none;
+  }
+  .table-view .table-hud .party-vitals small {
+    font-size: 8px;
+  }
+  .table-view .table-player-heading h2 {
+    font-size: 11px;
+  }
+  .table-view .table-chronicle .event-log p {
+    font-size: 11px;
+  }
+}
+@media (max-height: 450px) {
+  .app.table-mode .table-view {
+    --table-hud-height: 64px;
+  }
+  .table-view .table-hud {
+    display: flex;
+    padding: 3px 5px 5px;
+  }
+  .table-view .table-hud .table-turn-summary {
+    display: flex;
+    gap: 0;
+    flex-basis: 117px;
+    padding: 1px 3px;
+  }
+  .table-view .table-hud .table-turn-summary strong,
+  .table-view .table-player-heading h2 {
+    font-size: 11px;
+  }
+  .table-view .table-hud .table-turn-summary .turn-countdown {
+    font-size: 14px;
+  }
+  .table-view .table-round,
+  .table-view .table-movement {
+    font-size: 8px;
+  }
+  .table-view .table-player-heading span,
+  .table-view .table-hud .resource-caption {
+    display: none;
+  }
+  .table-view .table-hud .party-vitals small {
+    font-size: 8px;
+  }
+  .table-view .table-chronicle .eyebrow {
+    display: none;
+  }
+}
+/* Controles. La ficha se ilumina con el color del recurso del héroe. */
+.app:has(> .controller) {
+  background:
+    radial-gradient(ellipse at 50% 12%, #233a30, transparent 65%), #081315;
+}
+.app:has(.controller) .topbar {
+  background: #091617db;
+  border-color: #3c574c;
+}
+.app
+  .controller
+  :is(
+    .controller-tabs,
+    .turn-banner,
+    .panel,
+    .character-card,
+    .controller-footer
+  ) {
+  border-radius: 3px;
+  border-color: var(--edge);
+  background: var(--plate);
+  box-shadow: var(--inlay);
+}
+.app .controller .controller-tabs {
+  background: var(--ink);
+}
+.controller .controller-tabs button {
+  color: #bbd1c4;
+  border-radius: 2px;
+}
+.controller .controller-tabs button[aria-selected="true"] {
+  color: var(--gold);
+  background: linear-gradient(#403a25, #312f22);
+  box-shadow:
+    inset 0 -2px #d4a454,
+    inset 0 1px #ffdd8a44;
+}
+.app .controller .turn-banner.my-turn {
+  border-color: #7bceb0;
+  background: linear-gradient(105deg, #254c3e, #102b28);
+  box-shadow:
+    var(--inlay),
+    inset 3px 0 #94e1b4;
+}
+.controller .turn-banner strong {
+  color: #fff2d1;
+}
+.controller .turn-banner small {
+  color: #c9e8d6;
+}
+.controller .turn-banner .live-dot {
+  background: #98abaf;
+}
+.controller .my-turn .live-dot {
+  background: #acffd3;
+  box-shadow: 0 0 7px #80ffad8a;
+}
+.controller .turn-banner :is(.status-toggle, .pill) {
+  border-radius: 2px;
+  background: #102222;
+  border-color: #517565;
+}
+.app .controller .character-card {
+  isolation: isolate;
+  background:
+    radial-gradient(
+      ellipse 38% 77% at 82% 64%,
+      color-mix(in srgb, var(--hero-light) 26%, transparent),
+      transparent
+    ),
+    linear-gradient(125deg, #192f2c, #0f2425);
+}
+.controller .character-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 27%;
+  aspect-ratio: 1;
+  right: 6%;
+  top: 44%;
+  transform: translateY(-50%) rotate(45deg);
+  border: 2px solid var(--hero-light);
+  outline: 1px solid var(--hero-light);
+  outline-offset: 5px;
+  opacity: 0.23;
+  background: linear-gradient(
+    45deg,
+    transparent 49.6%,
+    var(--hero-light) 50%,
+    transparent 50.4%
+  );
+}
+.controller .character-card > img {
+  filter: drop-shadow(0 4px 0 #0410128c);
+}
+.controller .character-card .eyebrow {
+  color: var(--hero-light);
+}
+.controller .character-card h1 {
+  color: #fff3de;
+}
+.controller .stat-entry span {
+  color: #d1e4d8;
+}
+.controller .stat-entry b {
+  color: var(--gold);
+}
+.controller .stat-entry .stat-meter {
+  background: linear-gradient(
+    to right,
+    var(--hero-light) var(--stat-fill),
+    #456254 var(--stat-fill)
+  );
+}
+.app .controller .control-columns > .panel {
+  background: linear-gradient(172deg, #172e2b, #0f2121);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.app .controller .control-columns > .panel[data-ready="true"] {
+  border-color: #739581;
+  box-shadow:
+    var(--inlay),
+    inset 0 2px #8bd7ad;
+}
+.controller .panel-heading h2 {
+  color: #fff0c9;
+}
+.controller .panel-heading > span {
+  color: #bbd6c5;
+}
+.controller .movement-panel .panel-heading > span {
+  color: #abeace;
+}
+.controller .movement-panel .dpad {
+  position: relative;
+  isolation: isolate;
+}
+.controller .dpad::before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  border: 1px dashed #577267;
+  outline: 1px solid #335149;
+  outline-offset: 7px;
+  background: radial-gradient(circle, #183c35, #0c201f);
+}
+.controller .dpad button {
+  background: linear-gradient(#315148, #1d3731);
+  color: #e6ffed;
+  border: 1px solid #7da18c;
+  box-shadow:
+    var(--inlay),
+    0 2px #081717;
+  border-radius: 4px;
+}
+.controller .dpad-center {
+  color: var(--gold);
+  text-shadow: 0 0 12px #fac67199;
+}
+.controller
+  :is(.dpad button, .ability-button, .quick-items button):enabled:is(
+    :hover,
+    :focus-visible
+  ) {
+  border-color: var(--gold);
+  background: #3f4a33;
+}
+.controller
+  :is(.dpad button, .ability-button, .quick-items button):enabled:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px #06131380;
+}
+.controller .target-list .muted {
+  color: #b0cbbb;
+}
+.controller .target-list button.selected,
+.controller .attack-panel .ability-button.selected {
+  color: #ffe69e;
+  background: #393924;
+  border-color: #cfac61;
+}
+.controller .attack-panel .ability-button {
+  border: 1px solid #49665b;
+  background: #192f2a;
+  color: #ffdb89;
+  box-shadow: var(--inlay);
+  border-radius: 3px;
+  line-height: 1.08;
+  min-width: 0;
+  white-space: normal;
+}
+.controller .attack-panel .ability-button:disabled {
+  opacity: 0.72;
+  color: #b6cabb;
+}
+.controller .attack-panel .ability-button small {
+  color: #bfd5c8;
+}
+.controller .quick-items button {
+  background: #18302c;
+  border-color: #507563;
+  border-radius: 3px;
+}
+.controller .quick-items button:enabled {
+  color: #ffde9a;
+  background: #3d3c25;
+  border-color: #c6a15a;
+}
+.controller .quick-items button:disabled {
+  opacity: 0.65;
+}
+.app .controller .controller-footer {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.controller .controller-footer .button.gold {
+  background: linear-gradient(#ffdf99, #e1b568);
+  color: #232216;
+  box-shadow:
+    inset 0 2px #ffecc2,
+    inset 0 -3px #a37a36;
+  border-radius: 3px;
+}
+.controller .controller-footer > span {
+  color: #c3d8cf;
+}
+.controller .inventory .bag-slot,
+.controller .inventory .equipment-slot {
+  border-radius: 3px;
+  background: #102422;
+}
+.controller .inventory .filled {
+  background: linear-gradient(150deg, #383b25, #222b21);
+  box-shadow: var(--inlay);
+}
+.controller :is(.movement-panel, .attack-panel) button:focus-visible {
+  outline-offset: 0;
+}
+@media (min-width: 701px) {
+  .app:has(.controller) .topbar {
+    height: 58px;
+    min-height: 58px;
+    padding: 0 clamp(18px, 4vw, 64px);
+  }
+  .app .controller {
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 12px clamp(12px, 2vw, 28px);
+    display: grid;
+    grid-template-rows: auto minmax(min-content, 1fr) auto;
+    gap: 10px;
+    min-height: min(calc(100dvh - 58px), 840px);
+  }
+  .controller .controller-tabs {
+    margin: 0;
+    padding: 3px;
+  }
+  .controller .controller-tabs button {
+    min-height: 36px;
+    font-size: 14px;
+  }
+  .controller .character-screen:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 39fr) minmax(0, 61fr);
+    grid-template-rows: auto 1fr auto;
+    gap: 10px;
+  }
+  .controller .turn-banner {
+    grid-column: 1/-1;
+    margin: 0;
+    padding: 8px 14px;
+  }
+  .controller .turn-banner strong {
+    font-size: 16px;
+  }
+  .controller .turn-banner small {
+    font-size: 10px;
+    margin-top: 2px;
+  }
+  .controller .turn-banner .status-toggle {
+    min-height: 38px;
+    font-size: 13px;
+  }
+  .controller .character-card {
+    padding: 14px;
+    min-height: 320px;
+  }
+  .controller .character-card .character-copy {
+    width: 100%;
+  }
+  .controller .character-card .hero-identity {
+    width: 100%;
+  }
+  .controller .character-card .health-wrap {
+    max-width: 58%;
+  }
+  .controller .character-card p {
+    margin: 3px 0 14px;
+    font-size: 13px;
+  }
+  .controller .character-card h1 {
+    font-size: 34px;
+    margin: 0;
+  }
+  .controller .character-card > img {
+    height: calc(100% - 132px);
+    width: 39%;
+    right: 4%;
+    bottom: 44px;
+  }
+  .controller .character-card::before {
+    top: 55%;
+  }
+  .controller .stat-grid {
+    width: 56%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .controller .stat-grid .stat-entry {
+    grid-template-columns: 16px 1fr auto;
+    gap: 1px 5px;
+  }
+  .controller .stat-grid .stat-entry span {
+    font-size: 11px;
+    margin: 0;
+  }
+  .controller .stat-grid .stat-entry b {
+    font-size: 12px;
+  }
+  .controller .control-columns {
+    grid-area: 2/2/4/3;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+    gap: 10px;
+  }
+  .controller .control-columns > .panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: clamp(8px, 1vw, 15px);
+  }
+  .controller .control-columns .panel-heading {
+    margin: 0 0 8px;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .controller .control-columns .panel-heading h2 {
+    font-size: 22px;
+  }
+  .controller .control-columns .panel-heading > span {
+    font-size: 10px;
+  }
+  .controller .movement-panel .dice-button {
+    margin: auto;
+    align-self: center;
+  }
+  .controller .movement-panel .dpad {
+    margin: auto;
+    grid-template: repeat(3, clamp(44px, 4.7vw, 60px)) / repeat(
+        3,
+        clamp(44px, 4.7vw, 60px)
+      );
+  }
+  .controller .attack-panel .attack-name {
+    margin-bottom: 8px;
+  }
+  .controller .attack-panel .attack-name h3 {
+    font-size: 15px;
+  }
+  .controller .attack-panel .attack-name small,
+  .controller .attack-panel .field-label {
+    font-size: 11px;
+  }
+  .controller .attack-panel .target-list {
+    flex: auto;
+    max-height: clamp(90px, 19dvh, 218px);
+    min-height: 48px;
+    overflow: auto;
+    align-content: start;
+    margin: 0 0 7px;
+  }
+  .controller .attack-panel .target-list button {
+    font-size: 12px;
+  }
+  .controller .attack-panel .target-list small {
+    font-size: 10px;
+  }
+  .controller .attack-panel .special-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: auto 0 6px;
+  }
+  .controller .attack-panel .special-actions .ability-button {
+    padding: 6px;
+    min-height: 58px;
+    font-size: 12px;
+  }
+  .controller .attack-panel .special-actions .ability-button small {
+    display: block;
+    font-size: 10px;
+  }
+  .controller .attack-panel .attack-dice-pair {
+    margin: auto 0 0;
+  }
+  .controller .character-screen .potion-panel {
+    margin: 0;
+    padding: 8px 12px;
+  }
+  .controller .potion-panel .panel-heading h2 {
+    font-size: 18px;
+  }
+  .controller .controller-footer {
+    position: static;
+    margin: 0;
+    padding: 0;
+  }
+  .controller .controller-footer > span {
+    font-size: 13px;
+  }
+  .controller .controller-footer > .button {
+    font-size: 14px;
+  }
+  .controller .inventory-screen .inventory {
+    margin: 0;
+    padding: 14px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .controller .inventory .panel-heading {
+    margin: 0 0 10px;
+  }
+  .controller .inventory .equipment-title {
+    margin-top: 14px;
+  }
+  .controller .inventory .bag-slot {
+    min-height: 94px;
+  }
+  .controller .inventory .bag-slot > span:not(.bag-index),
+  .controller .equipment-slot > b {
+    font-size: 12px;
+  }
+  .controller .inventory .bag-slot small,
+  .controller .equipment-slot > span,
+  .controller .equipment-slot > small {
+    font-size: 11px;
+  }
+  .controller .equipment-stage {
+    min-height: 295px;
+  }
+  .controller .equipment-stage .inventory-portrait {
+    justify-content: center;
+    background: radial-gradient(
+      ellipse 46% 62% at 50% 60%,
+      color-mix(in srgb, var(--hero-light) 21%, transparent),
+      transparent
+    );
+  }
+  .controller .inventory-portrait img {
+    height: clamp(200px, 35dvh, 320px);
+    image-rendering: pixelated;
+  }
+  .controller .equipment-stage .equipment-slot {
+    min-height: 90px;
+    padding: 4px;
+    gap: 3px;
+    justify-content: center;
+  }
+}
+@media (min-width: 701px) and (max-height: 765px) {
+  .app:has(.controller) .topbar {
+    min-height: 48px;
+    height: 48px;
+  }
+  .app .controller {
+    min-height: calc(100dvh - 48px);
+    padding-block: 6px;
+    gap: 6px;
+  }
+  .controller .turn-banner {
+    padding: 4px 10px;
+  }
+  .controller .character-card {
+    padding: 10px;
+  }
+  .controller .character-card h1 {
+    font-size: 26px;
+  }
+  .controller .character-card p {
+    margin: 0 0 8px;
+  }
+  .controller .character-card .stat-grid {
+    gap: 2px;
+    margin-top: 8px;
+  }
+  .controller .stat-grid .stat-entry {
+    padding: 0;
+  }
+  .controller .inventory-screen .inventory {
+    padding: 10px;
+  }
+  .controller .inventory .bag-slot {
+    min-height: 74px;
+    padding: 7px 3px;
+    gap: 3px;
+  }
+  .controller .inventory .equipment-title {
+    margin-top: 6px;
+  }
+}
+@media (min-width: 701px) and (max-width: 950px) {
+  .controller .character-screen:not([hidden]) {
+    grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+    gap: 6px;
+  }
+  .controller .character-card {
+    padding: 9px;
+  }
+  .controller .character-card .level-button {
+    width: 92px;
+  }
+  .controller .character-card .stat-grid {
+    width: 60%;
+  }
+  .controller .character-card .stat-grid .stat-entry span {
+    font-size: 9px;
+  }
+  .controller .control-columns {
+    gap: 6px;
+    grid-template-columns: minmax(164px, 4fr) minmax(0, 6fr);
+  }
+  .controller .attack-panel .special-actions {
+    grid-template-columns: 1fr;
+  }
+  .controller .attack-panel .special-actions .ability-button {
+    min-height: 38px;
+  }
+  .controller .quick-items button span {
+    font-size: 8px;
+    white-space: normal;
+  }
+}
+@media (max-width: 700px) {
+  .app .controller .turn-banner small {
+    font-size: 8px;
+    letter-spacing: 0.35px;
+  }
+  .controller .attack-panel .target-list .muted {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .controller .control-columns .attack-panel .ability-button {
+    padding: 3px;
+    gap: 3px;
+  }
+  .controller .control-columns .attack-panel > .muted {
+    overflow: auto;
+    max-height: 28%;
+    font-size: 11px;
+  }
+  .controller .controller-footer > span {
+    font-size: 10px;
+  }
+  .controller .turn-banner .pill {
+    padding: 3px 4px;
+    font-size: 8px;
+  }
+  .controller .character-screen .control-columns {
+    min-height: 216px;
+  }
+  .controller .character-screen .character-card {
+    min-height: 142px;
+  }
+  .app .controller .controller-screen {
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .controller .character-screen > .turn-banner {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 700px) and (min-height: 701px) and (max-height: 774px) {
+  .controller .character-screen .character-card {
+    min-height: 180px;
+  }
+  .controller .stat-grid .stat-entry {
+    padding: 0;
+  }
+  .controller .stat-grid {
+    margin-top: 3px;
+  }
+}
+@media (max-width: 700px) and (min-height: 740px) {
+  .controller .turn-banner strong {
+    font-size: 13px;
+  }
+  .controller .character-screen .turn-banner {
+    min-height: 42px;
+  }
+  .controller .character-screen .character-card {
+    min-height: 172px;
+  }
+  .controller .character-card h1 {
+    font-size: 22px;
+  }
+  .controller .stat-entry span {
+    font-size: 8px;
+  }
+  .controller .stat-entry b {
+    font-size: 11px;
+  }
+  .controller .control-columns .panel-heading > span {
+    font-size: 8px;
+  }
+  .controller .control-columns .panel-heading h2 {
+    font-size: 17px;
+  }
+  .controller .control-columns .attack-panel .ability-button {
+    font-size: 11px;
+  }
+  .controller .attack-panel .ability-button small {
+    font-size: 9px;
+  }
+  .controller .potion-panel .quick-items button span {
+    font-size: 9px;
+  }
+}
+@media (max-width: 350px) {
+  .controller .turn-banner .pill {
+    max-width: 55px;
+    white-space: normal;
+  }
+  .controller .character-screen .turn-banner > div:first-of-type {
+    margin-right: auto;
+  }
+  .controller .movement-panel .dpad {
+    grid-template: repeat(3, 42px) / repeat(3, 42px);
+  }
+  .controller .movement-panel .dpad button {
+    min-width: 42px;
+    min-height: 42px;
+  }
+  .app .controller .control-columns > .panel {
+    padding-inline: 4px;
+  }
+  .controller .character-screen .character-card .character-copy {
+    width: 65%;
+  }
+  .controller .character-card .hero-identity .level-button {
+    width: 75px;
+  }
+}

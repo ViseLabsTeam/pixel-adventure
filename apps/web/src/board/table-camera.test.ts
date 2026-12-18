@@ -91,6 +91,23 @@ function setup(
 }
 
 describe("ciclo de cámara de la mesa", () => {
+  it("se acerca al jefe sólo durante la entrada y vuelve al grupo", () => {
+    const { table, tick, frame, data } = setup();
+    table.introduce(5500);
+    tick(1600);
+    expect(data.cameraFocus).toBe("phase");
+    expect(frame().x).toBe(tileCenter(boss).x);
+    tick(3900);
+    expect(data.cameraFocus).toBe("party");
+    expect(frame().x).toBeLessThan(tileCenter(boss).x);
+  });
+  it("respeta el movimiento reducido durante la entrada", () => {
+    const { table, tick, frame } = setup("dynamic", true);
+    const start = frame();
+    table.introduce(5500);
+    tick(2100);
+    expect(frame()).toEqual(start);
+  });
   it("al terminar un ataque recupera al nuevo jugador activo sin adelantar el cambio de turno al plano", () => {
     const { table, tick, frame, game, preferences, data } = setup();
     table.attack(cast);
