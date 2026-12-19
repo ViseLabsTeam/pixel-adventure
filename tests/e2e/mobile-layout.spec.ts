@@ -46,6 +46,9 @@ test("control móvil sin desplazamiento en personaje e inventario", async ({
   }
   await host.getByRole("button", { name: "Comenzar la aventura" }).click();
   const phone = phones[0];
+  await expect(phones[1].locator(".watch-panel")).toContainText("¡Seguís vos!");
+  await expect(phones[1].locator(".control-columns")).toHaveCount(0);
+  await expect(phones[1].getByRole("timer")).toBeVisible();
   for (const [width, height] of [
     [390, 844],
     [375, 720],
@@ -60,7 +63,20 @@ test("control móvil sin desplazamiento en personaje e inventario", async ({
     await expect(
       phone.getByRole("progressbar", { name: "Vida" }),
     ).toHaveAttribute("aria-valuemax", "60");
-    await expect(phone.getByTitle("Daño físico: 4 de 10")).toBeVisible();
+    await expect(phone.getByRole("timer")).toHaveText(/^00:\d\d$/);
+    await expect(phone.locator(".turn-advice")).toContainText(
+      "Tirá para moverte",
+    );
+    await expect(phone.locator(".stat-grid")).toHaveCount(0);
+    await phone.getByRole("tab", { name: "Ficha" }).click();
+    await expect(
+      phone
+        .locator(".hero-sheet dl > div")
+        .filter({ hasText: "Daño físico" })
+        .locator("dd"),
+    ).toHaveText("6");
+    await expect(phone.getByRole("timer")).toBeVisible();
+    await phone.getByRole("tab", { name: "Personaje" }).click();
     await expect(phone.locator(".quick-items button")).toHaveCount(4);
     const potions = await phone
       .locator(".quick-items button")
@@ -105,21 +121,24 @@ test("control móvil sin desplazamiento en personaje e inventario", async ({
       .locator(".control-columns")
       .evaluate((element) => element.getBoundingClientRect().bottom);
     expect(potionTop).toBeGreaterThan(controlsBottom);
-    await expect(phone.locator(".target-list button")).toHaveCount(0);
-    await expect(phone.locator(".target-list")).toContainText(
-      "No percibís enemigos a 6 casillas",
-    );
+    // Los dos goblins de la primera sala están a la vista, fuera del
+    // alcance del paladín. No se puede iniciar la ruleta desde su salida.
+    await expect(phone.locator(".target-list button")).toHaveCount(2);
+    await expect(phone.locator(".target-list button b")).toHaveText([
+      "Lejos",
+      "Lejos",
+    ]);
     await fitsViewport(phone, ".controller-footer");
     await fitsViewport(phone, ".attack-panel .special-actions");
+    const attack = phone.getByRole("button", { name: /Tirar D20 y D6/ });
+    await expect(attack).toBeDisabled();
+    await expect(attack.locator(".die-button-icon")).toHaveCount(2);
     await expect(
-      phone.getByRole("button", { name: /Tirar D20/ }),
-    ).toBeDisabled();
-    await expect(
-      phone.getByRole("button", { name: /Tirar D6 para terminar/ }),
-    ).toBeDisabled();
-    await fitsViewport(phone, ".attack-dice-pair");
+      phone.getByRole("button", { name: /Tirar D6 para/ }),
+    ).toHaveCount(0);
+    await fitsViewport(phone, ".combined-attack");
     const diceLayout = await phone
-      .locator(".dice-button, .attack-die, .dpad")
+      .locator(".dice-button, .combined-attack .die-button-icon, .dpad")
       .evaluateAll((elements) =>
         elements.map((element) => {
           const rect = element.getBoundingClientRect();
@@ -138,27 +157,29 @@ test("control móvil sin desplazamiento en personaje e inventario", async ({
     const directionSize = await phone
       .getByRole("button", { name: "Mover arriba" })
       .evaluate((element) => element.getBoundingClientRect().height);
-    expect(directionSize).toBeGreaterThanOrEqual(42);
+    expect(directionSize).toBeGreaterThanOrEqual(44);
     if (width === 390)
       expect(
         await phone
           .locator(".character-card > img")
           .evaluate((element) => element.getBoundingClientRect().height),
-      ).toBeGreaterThan(120);
+      ).toBeGreaterThan(80);
     await phone.screenshot({
       path: `artifacts/controller-character-${width}.png`,
     });
     await phone.getByRole("tab", { name: /Inventario/ }).click();
     await expect(phone.locator(".bag-slot:visible")).toHaveCount(4);
-    await expect(phone.locator(".equipment-slot:visible")).toHaveCount(4);
+    await expect(phone.locator(".equipment-slot:visible")).toHaveCount(6);
     const slots = await phone.locator(".equipment-grid").evaluate((grid) =>
       Object.fromEntries(
-        ["helmet", "chest", "weapon", "boots"].map((slot) => {
-          const rect = grid
-            .querySelector(`.equipment-slot-${slot}`)!
-            .getBoundingClientRect();
-          return [slot, { x: rect.x, y: rect.y }];
-        }),
+        ["helmet", "chest", "weapon", "boots", "gloves", "pants"].map(
+          (slot) => {
+            const rect = grid
+              .querySelector(`.equipment-slot-${slot}`)!
+              .getBoundingClientRect();
+            return [slot, { x: rect.x, y: rect.y, right: rect.right }];
+          },
+        ),
       ),
     );
     expect(slots.helmet.y).toBeLessThan(slots.chest.y);
@@ -166,6 +187,18 @@ test("control móvil sin desplazamiento en personaje e inventario", async ({
     expect(slots.weapon.y).toBe(slots.chest.y);
     expect(slots.boots.y).toBeGreaterThan(slots.chest.y);
     expect(slots.boots.x).toBe(slots.chest.x);
+    expect(slots.gloves.y).toBe(slots.helmet.y);
+    expect(slots.gloves.x).toBe(slots.weapon.x);
+    expect(slots.pants.y).toBe(slots.boots.y);
+    expect(slots.pants.x).toBe(slots.weapon.x);
+    const portrait = await phone
+      .locator(".inventory-portrait")
+      .evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return { left: rect.left, right: rect.right };
+      });
+    expect(slots.chest.right).toBeLessThan(portrait.left);
+    expect(portrait.right).toBeLessThan(slots.weapon.x);
     const bagBottom = await phone
       .locator(".bag-grid")
       .evaluate((element) => element.getBoundingClientRect().bottom);

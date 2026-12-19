@@ -9,6 +9,7 @@ import {
   unlockTableSound,
 } from "../ui/table-sound";
 import { rarityName } from "./gear-info";
+import { Council } from "./council";
 import { MimicActor, mimicTiming, mimicFor, type Cue } from "./mimic";
 import { TreasureActor } from "./treasure-actor";
 import { routeLabels } from "./room-victory";
@@ -68,6 +69,8 @@ function Pedestal({
   const claimed = d.claimed.includes(player.id);
   const ready = d.ready.includes(player.id);
   const item = treasureFor(game, player);
+  const council = game.roadStop?.council;
+  const ballot = council?.votes.find((v) => v.playerId === player.id);
   const online = game.onlinePlayerIds.includes(player.id);
   const mimic = mimicFor(game, player);
   const [restored] = useState(!!mimic);
@@ -135,6 +138,11 @@ function Pedestal({
         )}
       </div>
       <div className="vault-plaque" aria-live="polite">
+        {council && visible && !active && !ready && !council.result && (
+          <b className="council-ballot" data-choice={ballot?.accept}>
+            {ballot ? (ballot.accept ? "Sí" : "No") : "Sin votar"}
+          </b>
+        )}
         <strong>{travelerName(player, game.players.length)}</strong>
         <span>{caption}</span>
         <small data-ready={ready}>
@@ -205,18 +213,24 @@ export function TreasureScene({ game, preferences }: SceneProps) {
           <Volume2 size={18} aria-hidden="true" /> Activar sonido
         </button>
       )}
-      <div className="vault-heading">
-        <p className="vault-kicker">
-          Nivel {game.stage} · Fase {d.room} de 3
-        </p>
-        <h1>{title}</h1>
+      {game.roadStop?.council &&
+      (game.roadStop.council.votes.length > 0 ||
+        d.claimed.length === group.length) ? (
+        <Council game={game} />
+      ) : (
+        <div className="vault-heading">
+          <p className="vault-kicker">
+            Nivel {game.stage} · Fase {d.room} de 3
+          </p>
+          <h1>{title}</h1>
 
-        <p>
-          {d.claimed.length === game.players.length
-            ? "El grupo se prepara para avanzar"
-            : "Cada viajero abre su cofre desde su celular"}
-        </p>
-      </div>
+          <p>
+            {d.claimed.length === game.players.length
+              ? "El grupo se prepara para avanzar"
+              : "Cada viajero abre su cofre desde su celular"}
+          </p>
+        </div>
+      )}
       {game.roadStop?.kind === "mimic" && (
         <div className="vault-heading mimic-heading" aria-hidden="true">
           <p className="vault-kicker">ENCUENTRO · ENTRE FASES</p>
@@ -241,6 +255,7 @@ export function TreasureScene({ game, preferences }: SceneProps) {
 
 export function TreasureProgress({ game }: { game: GameView }) {
   const d = game.dungeon!;
+  const council = game.roadStop?.council;
   const next =
     d.room === 3
       ? game.stage === 3
@@ -260,11 +275,14 @@ export function TreasureProgress({ game }: { game: GameView }) {
       <small>
         {game.stage === 3 && d.room === 3
           ? "Todos deben confirmar para ver el desenlace."
-          : game.roadStop?.kind === "mimic"
-            ? "Si te muerde, empezás la fase con el 75% de vida."
-            : game.players.some((p) => p.boon === "fury" || p.boon === "bite")
-              ? "El pacto y la mordida reducen la vida inicial al 75%."
-              : "Al avanzar, todo el grupo recupera la vida."}
+          : council?.result === "passed" &&
+              (council.kind === "curse" || council.kind === "altar")
+            ? "El pacto grupal deja al grupo con 75% de vida al entrar."
+            : game.roadStop?.kind === "mimic"
+              ? "Si te muerde, empezás la fase con el 75% de vida."
+              : game.players.some((p) => p.boon === "fury" || p.boon === "bite")
+                ? "El pacto y la mordida reducen la vida inicial al 75%."
+                : "Al avanzar, todo el grupo recupera la vida."}
       </small>
     </div>
   );

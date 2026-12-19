@@ -28,7 +28,14 @@ La mesa usa cambios de posición confirmados para los pasos y sincroniza las arm
 
 ## Música
 
-La [partitura](../../apps/web/src/ui/table-sound-music.ts) genera dieciséis bucles originales de ocho compases en memoria mediante Web Audio. Las nueve fases de combate tienen un tema cada una. Los jefes comparten un preludio. Al llegar a media vida, el Rey de los Goblins, Selene y Varkhul pasan a una segunda partitura propia. La sala del tesoro comparte una melodía entre niveles. La exploración del patio y la del Santuario tienen sus propios motivos.
+La [partitura](../../apps/web/src/ui/table-sound-music.ts) genera dieciocho bucles originales de ocho compases en memoria mediante Web Audio. Las nueve fases de combate tienen un tema cada una. Los jefes comparten un preludio y cambian de partitura al llegar a media vida. La sala del tesoro comparte una melodía entre niveles. La exploración del patio y la del Santuario tienen sus propios motivos.
+
+| Jefe | Instrumentación | Pulsos por minuto antes y después del cambio |
+| --- | --- | --- |
+| Rey de los Goblins | Marcha con llamadas de cuerno y redobles de caja | 132 → 150 |
+| Selene | Coros y arpegios de cristal en tresillos con eco | 136 → 148 |
+| Varkhul | Golpes de yunque y graves en grupos de 3 + 3 + 2 | 128 → 154 |
+| El Anfitrión | Clave y coro en la mesa del epílogo | 116 → 152 |
 
 La mezcla incluye viento, oleaje o rescoldos según el escenario. Al cambiar de tema, la música saliente se desvanece mientras entra la nueva. Al silenciar, salir de la mesa o terminar la partida se detiene el bucle.
 

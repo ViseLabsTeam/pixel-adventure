@@ -14,8 +14,35 @@ export function animationDuration(
   playerId: string | null,
 ) {
   // Un arquetipo compartido entre dos salas es otro enemigo, no un desplazamiento.
-  if (action.type === "READY_ROOM") return 0;
+  if (
+    action.type === "READY_ROOM" ||
+    action.type === "REMATCH" ||
+    action.type === "HOST_DUEL"
+  )
+    return 0;
+  if (action.type === "REVIVE") return 1200;
   const player = previous.players.find((p) => p.id === playerId);
+  if (next.wheel?.kind === "attack") return 0;
+  if (
+    player &&
+    action.type === "STOP_WHEEL" &&
+    previous.wheel?.kind === "attack"
+  ) {
+    const hit = next.events.some(
+      (event) =>
+        event.kind === "ATTACK_D6" &&
+        event.id.startsWith(`${next.id}:${next.revision}:`),
+    );
+    return (
+      diceTimings.d20 +
+      combatPresentation.rollResultMs +
+      (hit
+        ? animationTimings[player.classId][previous.wheel.ability] +
+          combatPresentation.totalMs
+        : 0) +
+      enemyPhaseDuration(previous, next)
+    );
+  }
   if (player && action.type === "ROLL_MOVEMENT") return diceTimings.d6;
   if (player && action.type === "MOVE_STEP") return movementStepMs;
   const surprise =

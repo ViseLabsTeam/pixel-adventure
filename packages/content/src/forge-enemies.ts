@@ -1,5 +1,16 @@
 // El motor coloca cada plantilla sobre las casillas de su sala.
 const foundry = {
+  host: {
+    name: "El Anfitrión",
+    maxHp: 260,
+    defense: 7,
+    resistance: 8,
+    accuracy: 11,
+    agility: 6,
+    dodge: 5,
+    range: 3,
+    movement: 2,
+  },
   "ash-miner": {
     name: "Minero de ceniza",
     maxHp: 48,

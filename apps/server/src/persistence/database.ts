@@ -5,6 +5,7 @@ import {
   assertInventory,
   assertPerception,
   validateStage,
+  validateCombat,
   validParty,
   validPendingAttack,
   validProgress,
@@ -17,7 +18,10 @@ export const pool = new Pool({
     process.env.DATABASE_URL ??
     "postgres://umbral:umbral_local@127.0.0.1:5434/umbral",
   max: 10,
-  connectionTimeoutMillis: 4000,
+  // Reutilizar las conexiones entre turnos, incluso tras una pausa de mesa.
+  idleTimeoutMillis: 120_000,
+  keepAlive: true,
+  connectionTimeoutMillis: 10_000,
   statement_timeout: 6000,
 });
 pool.on("error", (error) =>
@@ -39,6 +43,17 @@ export async function transaction<T>(
     throw error;
   } finally {
     client.release();
+  }
+}
+function normalizeLegacyRange(game: Game) {
+  for (const player of game.players) {
+    // Conservá el recorrido ya confirmado hasta resolver el último dado.
+    if (game.pendingAttack?.actorId === player.id) continue;
+    if (
+      (player.classId === "druid" || player.classId === "bard") &&
+      player.stats.range === 3
+    )
+      player.stats.range = prototype.classes[player.classId].range;
   }
 }
 export function validateSave(input: unknown): Game {
@@ -125,6 +140,7 @@ export function validateSave(input: unknown): Game {
       "Faltan las casillas de pociones del guardado.",
     );
   }
+  normalizeLegacyRange(value);
   if (value.players.some((player) => !validProgress(player, prototype)))
     throw new RuleError(
       "INCOMPATIBLE_SAVE",
@@ -138,6 +154,7 @@ export function validateSave(input: unknown): Game {
   assertInventory(value, prototype);
   assertPerception(value);
   validateStage(value, prototype);
+  validateCombat(value, prototype);
   return value;
 }
 export async function readGame(id: string) {
@@ -154,9 +171,11 @@ export async function writeGame(
   previous: Game,
   next: Game,
 ) {
+  normalizeLegacyRange(next);
   assertInventory(next, prototype);
   assertPerception(next);
   validateStage(next, prototype);
+  validateCombat(next, prototype);
   const previousIds = new Set(previous.events.map((event) => event.id));
   const added = next.events.filter((event) => !previousIds.has(event.id));
   // Keep a complete batch for presentation, even when a single enemy phase

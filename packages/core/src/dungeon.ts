@@ -2,14 +2,81 @@ import type { Game, Content, Player, Enemy, Point, Dice } from "./index";
 import { requireRule } from "./rule-error";
 import { addEvent } from "./combat";
 import { same } from "./targeting";
+import { partyLimit } from "./party";
 
 type Room = 1 | 2 | 3;
 type Stage = NonNullable<Game["stage"]>;
+const expert = { reinforcements: 1, hpPercent: 125, damage: 3 };
+const challenges = {
+  normal: { reinforcements: 0, hpPercent: 100, damage: 0 },
+  dificil: { reinforcements: 1, hpPercent: 100, damage: 0 },
+  descabellado: expert,
+  hardcore: expert,
+  tontin: { reinforcements: 2, hpPercent: 150, damage: 5 },
+};
+export type Challenge = keyof typeof challenges;
+
 export interface Dungeon {
+  finale?: true;
+  bloodPact?: true;
+  cursedRooms?: number[];
   room: Room;
   treasure: boolean;
   claimed: string[];
   ready: string[];
+  challenge?: Challenge;
+  difficulty?: Difficulty;
+}
+
+export function suddenDeath(game: Game) {
+  const challenge = game.dungeon?.challenge;
+  return challenge === "hardcore" || challenge === "tontin";
+}
+
+// La formación de la antesala no adelanta los refuerzos ni la vida de Tontín.
+function encounterChallenge(game: Game): Challenge {
+  return game.status === "LOBBY"
+    ? "normal"
+    : (game.dungeon?.challenge ?? "normal");
+}
+
+interface Difficulty {
+  players: number;
+  enemyHpPercent: number;
+  bossHpPercent: number;
+  enemyAttack: number;
+  bossAttack: number;
+}
+
+// Balance provisional por encima de la pareja base. Contamos a todos los
+// viajeros inscritos, incluidos los que hayan caído o estén desconectados.
+function difficultyFor(players: number): Difficulty | undefined {
+  if (players <= 2) return;
+  const extra = players - 2;
+  return {
+    players,
+    enemyHpPercent: 100 + extra * 30,
+    bossHpPercent: 100 + extra * 40,
+    enemyAttack: Math.floor(extra / 2),
+    bossAttack: Math.ceil(extra / 2),
+  };
+}
+
+function isBoss(kind: string) {
+  return (
+    kind === "final-boss" ||
+    kind === "selene" ||
+    kind === "varkhul" ||
+    kind === "host"
+  );
+}
+
+export function dungeonAttackBonus(game: Game, enemy: Enemy) {
+  const difficulty = game.dungeon?.difficulty;
+  const bonus = isBoss(enemy.archetypeId ?? enemy.id)
+    ? difficulty?.bossAttack
+    : difficulty?.enemyAttack;
+  return (bonus ?? 0) + challenges[encounterChallenge(game)].damage;
 }
 
 const layouts = {
@@ -97,7 +164,45 @@ const royalGuard = [
   },
 ];
 
-function roster(stage: Stage, room: Room, content: Content): Enemy[] {
+// El primer refuerzo presiona de cerca y el segundo cubre desde atrás.
+const reinforcements = {
+  1: [
+    { kind: "goblin", name: "Goblin veterano" },
+    { kind: "goblin-archer", name: "Tirador goblin" },
+  ],
+  2: [
+    { kind: "moon-specter", name: "Vigía lunar" },
+    { kind: "abyss-siren", name: "Voz del abismo" },
+  ],
+  3: [
+    { kind: "ash-miner", name: "Minero veterano" },
+    { kind: "lava-imp", name: "Diablillo ígneo" },
+  ],
+};
+const reinforcementPositions = {
+  1: [
+    [5, 4],
+    [7, 1],
+  ],
+  2: [
+    [5, 1],
+    [8, 3],
+  ],
+  3: [
+    [6, 4],
+    [7, 2],
+  ],
+};
+
+function roster(
+  stage: Stage,
+  room: Room,
+  content: Content,
+  challenge: Challenge,
+  difficulty?: Difficulty,
+  finale = false,
+): Enemy[] {
+  const rules = challenges[challenge];
   const templates =
     stage === 3
       ? content.forgeEnemies
@@ -123,16 +228,23 @@ function roster(stage: Stage, room: Room, content: Content): Enemy[] {
         ? content.finalBoss
         : templates.find((e) => (e.archetypeId ?? e.id) === kind);
     requireRule(template, "MISSING_ENEMY", "Falta un enemigo de esta sala.");
+    const percent = isBoss(kind)
+      ? difficulty?.bossHpPercent
+      : difficulty?.enemyHpPercent;
+    const partyHp = Math.round((template.maxHp * (percent ?? 100)) / 100);
+    const maxHp = Math.round((partyHp * rules.hpPercent) / 100);
     return {
       ...structuredClone(template),
       id: kind,
       archetypeId: kind,
       x,
       y,
-      hp: template.maxHp,
+      maxHp,
+      hp: maxHp,
     };
   }
-  const enemies = layouts[stage][room - 1].map((kind, index) => {
+  const formation = finale ? ["host"] : layouts[stage][room - 1];
+  const enemies = formation.map((kind, index) => {
     const [x, y] = positions[index];
     return spawn(kind, x, y);
   });
@@ -141,14 +253,54 @@ function roster(stage: Stage, room: Room, content: Content): Enemy[] {
     for (const { id, kind, name, x, y } of royalGuard)
       enemies.push({ ...spawn(kind, x, y), id, name });
   }
+  for (let i = 0; i < rules.reinforcements; i++) {
+    const { kind, name } = reinforcements[stage][i];
+    const [x, y] = reinforcementPositions[room][i];
+    enemies.push({
+      ...spawn(kind, x, y),
+      id: `reinforcement-${stage}-${room}-${i + 1}`,
+      name,
+    });
+  }
   return enemies;
 }
 
-function prepareRoom(game: Game, content: Content, stage: Stage, room: Room) {
+// La primera sala se crea antes de que se unan los jugadores. Al iniciar
+// y al cambiar de fase siempre se parte de las plantillas originales.
+export function prepareDungeonEnemies(game: Game, content: Content) {
+  const d = game.dungeon!;
+  const difficulty = difficultyFor(game.players.length);
+  if (difficulty) d.difficulty = difficulty;
+  game.enemies = roster(
+    game.stage!,
+    d.room,
+    content,
+    encounterChallenge(game),
+    difficulty,
+    d.finale,
+  );
+}
+
+function prepareRoom(
+  game: Game,
+  content: Content,
+  stage: Stage,
+  room: Room,
+  challenge = game.dungeon?.challenge,
+  finale = false,
+) {
   game.stage = stage;
-  game.dungeon = { room, treasure: false, claimed: [], ready: [] };
+  game.dungeon = {
+    ...(game.dungeon?.cursedRooms && { cursedRooms: game.dungeon.cursedRooms }),
+    room,
+    treasure: false,
+    claimed: [],
+    ready: [],
+    ...(finale && { finale: true as const }),
+    ...(challenge && { challenge }),
+  };
   game.map = roomMap(room, stage);
-  game.enemies = roster(stage, room, content);
+  prepareDungeonEnemies(game, content);
   game.chests = [];
   game.interactables = [];
   game.zones = [];
@@ -169,21 +321,55 @@ function prepareRoom(game: Game, content: Content, stage: Stage, room: Room) {
     delete p.effects;
     delete p.tonic;
     delete p.guardRound;
+    delete p.comboShield;
     delete p.consecratedBuff;
   }
 }
 
-export function enableDungeon(game: Game, content: Content, stage: 1 | 2) {
+export function enableDungeon(
+  game: Game,
+  content: Content,
+  stage: 1 | 2,
+  challenge?: Challenge,
+) {
   requireRule(
     game.status === "LOBBY" && !game.dungeon && !game.players.length,
     "WRONG_PHASE",
     "La expedición ya empezó.",
   );
-  prepareRoom(game, content, stage, 1);
+  requireRule(
+    challenge === undefined || Object.hasOwn(challenges, challenge),
+    "INVALID_CHALLENGE",
+    "La dificultad no está disponible.",
+  );
+  prepareRoom(game, content, stage, 1, challenge);
 }
 
 export function dungeonSpawn(slot: number) {
   return { ...spawns[slot] };
+}
+
+export function beginFinale(game: Game, content: Content) {
+  const d = game.dungeon;
+  requireRule(
+    game.status === "WON" &&
+      game.stage === 3 &&
+      d?.room === 3 &&
+      d.treasure &&
+      !d.finale &&
+      d.ready.length === game.players.length,
+    "WRONG_PHASE",
+    "La última apuesta solo se abre al salir de las Forjas.",
+  );
+  game.status = "ACTIVE";
+  prepareRoom(game, content, 3, 3, d.challenge, true);
+  game.round = 1;
+  game.activePlayerId = game.players[0].id;
+  addEvent(
+    game,
+    "ROOM_START",
+    "La última apuesta · El Anfitrión reclama sus almas.",
+  );
 }
 
 export function clearRoom(game: Game) {
@@ -195,7 +381,14 @@ export function clearRoom(game: Game) {
     game.enemies.some((e) => e.hp > 0)
   )
     return;
-  d.treasure = true;
+  if (d.finale) {
+    game.status = "WON";
+    addEvent(
+      game,
+      "WON",
+      "El último naipe arde. Las almas cautivas cruzan el umbral.",
+    );
+  } else d.treasure = true;
   game.activePlayerId = null;
   game.turnDeadlineAt = null;
   game.turnRemainingMs = 0;
@@ -203,6 +396,7 @@ export function clearRoom(game: Game) {
   game.movementLeft = 0;
   game.actionUsed = false;
   delete game.fissure;
+  if (d.finale) return;
   addEvent(
     game,
     "TREASURE",
@@ -307,9 +501,19 @@ export function validateDungeon(game: Game, content: Content) {
   function checkSave(ok: boolean): asserts ok {
     requireRule(ok, "INCOMPATIBLE_SAVE", "La sala guardada es incompatible.");
   }
+  if (d.finale !== undefined)
+    checkSave(
+      d.finale === true &&
+        game.stage === 3 &&
+        d.room === 3 &&
+        !d.treasure &&
+        game.status !== "LOBBY" &&
+        !game.roadStop,
+    );
   checkSave(
     !!game.stage &&
       [1, 2, 3].includes(d.room) &&
+      (d.challenge === undefined || Object.hasOwn(challenges, d.challenge)) &&
       !game.sanctuaryVersion &&
       !game.perceptionVersion &&
       !game.chests.length &&
@@ -317,6 +521,18 @@ export function validateDungeon(game: Game, content: Content) {
       !game.zones.length &&
       !game.fountainUsed.length,
   );
+  if (suddenDeath(game)) {
+    const fallen = game.players.some((p) => p.hp === 0);
+    checkSave(fallen === (game.status === "LOST"));
+    if (fallen)
+      checkSave(
+        !d.treasure &&
+          game.activePlayerId === null &&
+          !game.pendingAttack &&
+          !game.wheel &&
+          !game.enemySequence,
+      );
+  }
   const map = roomMap(d.room, game.stage);
   const inside = (p: Point) =>
     p.x >= 0 &&
@@ -332,18 +548,50 @@ export function validateDungeon(game: Game, content: Content) {
       game.map.walls.length === map.walls.length &&
       game.map.walls.every((w, i) => same(w, map.walls[i])),
   );
-  const formation = roster(game.stage!, d.room, content);
+  // Sin ajuste persistido, las campañas anteriores terminan la fase con
+  // su formación original y adoptan la dificultad al pasar de sala.
+  if (d.difficulty !== undefined) {
+    const expected = difficultyFor(game.players.length);
+    const saved = d.difficulty;
+    checkSave(
+      game.status !== "LOBBY" &&
+        game.players.length <= partyLimit &&
+        !!expected &&
+        !!saved &&
+        Object.keys(saved).length === Object.keys(expected).length &&
+        saved.players === expected.players &&
+        saved.enemyHpPercent === expected.enemyHpPercent &&
+        saved.bossHpPercent === expected.bossHpPercent &&
+        saved.enemyAttack === expected.enemyAttack &&
+        saved.bossAttack === expected.bossAttack,
+    );
+  }
+  if (d.challenge && game.status !== "LOBBY" && game.players.length > 2)
+    checkSave(!!d.difficulty);
+  const formation = roster(
+    game.stage!,
+    d.room,
+    content,
+    encounterChallenge(game),
+    d.difficulty,
+    d.finale,
+  );
   // Las partidas que ya estaban ante el rey solitario mantienen su formación.
   const throne = game.stage === 1 && d.room === 3;
   const enemies =
-    throne && game.enemies.length === 1 ? formation.slice(0, 1) : formation;
+    throne && !d.challenge && !d.difficulty && game.enemies.length === 1
+      ? formation.slice(0, 1)
+      : formation;
   checkSave(
     game.enemies.length === enemies.length &&
       (!throne || game.enemies[0].id === "final-boss") &&
-      enemies.every((t) => {
-        const e = game.enemies.find((e) => e.id === t.id);
+      enemies.every((t, i) => {
+        const e = d.challenge
+          ? game.enemies[i]
+          : game.enemies.find((e) => e.id === t.id);
         return (
           !!e &&
+          e.id === t.id &&
           e.archetypeId === t.archetypeId &&
           e.maxHp === t.maxHp &&
           e.hp <= e.maxHp &&
@@ -378,10 +626,16 @@ export function validateDungeon(game: Game, content: Content) {
     checkSave(!!owner && !!match && id.startsWith(prefix) && item.id === id);
     const stage = Number(match[1]) as Stage;
     const room = Number(match[2]) as Room;
+    if (!match[3])
+      checkSave(
+        !!item.gear?.cursed ===
+          !!d.cursedRooms?.includes((stage - 1) * 3 + room),
+      );
     checkSave(
       stage < game.stage! ||
         (stage === game.stage &&
           (room < d.room ||
+            (room === d.room && d.finale === true) ||
             (room === d.room &&
               d.treasure &&
               d.claimed.includes(item.ownerId)))),
@@ -410,7 +664,13 @@ export function validateDungeon(game: Game, content: Content) {
     checkSave(
       !d.claimed.length &&
         !d.ready.length &&
-        game.status !== "WON" &&
+        (game.status !== "WON" ||
+          (d.finale === true &&
+            game.enemies.every((e) => e.hp === 0) &&
+            game.players.some((p) => p.hp > 0) &&
+            game.activePlayerId === null &&
+            !game.pendingAttack &&
+            game.turnDeadlineAt == null)) &&
         (game.status !== "ACTIVE" ||
           (game.enemies.some((e) => e.hp > 0) &&
             game.players.some(

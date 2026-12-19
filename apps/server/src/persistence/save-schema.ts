@@ -3,11 +3,14 @@ import {
   classSchema,
   consecratedPercentSchema,
   dungeonSchema,
+  wheelSchema,
   maxPlayers,
   turnDurationMs,
   roadStopSchema,
   travelSchema,
   enemyEffectsSchema,
+  eliteSchema,
+  comboShieldSchema,
   playerEffectsSchema,
   fissureSchema,
   attackPathSchema,
@@ -39,7 +42,17 @@ export const saveSchema = z.object({
   potionSlotsVersion: z.literal(1).optional(),
   paladinShieldVersion: z.literal(1).optional(),
   dungeon: dungeonSchema.optional(),
+  wheel: wheelSchema.optional(),
+  enemySequence: z
+    .strictObject({
+      counters: z.array(z.string().min(1)).max(6),
+      opportunities: z.array(z.string().min(1)).max(6),
+      hex: z.boolean(),
+    })
+    .optional(),
   bossIntroUntil: integer.optional(),
+  trickUntil: integer.optional(),
+  pausedAt: integer.optional(),
   roadStop: roadStopSchema.optional(),
   id: z.string(),
   code: z.string(),
@@ -91,6 +104,7 @@ export const saveSchema = z.object({
         hp: integer,
         resource: integer.max(300),
         effects: playerEffectsSchema.optional(),
+        comboShield: comboShieldSchema.optional(),
         guardRound: integer.positive().optional(),
         stats,
         battleStats: z
@@ -100,6 +114,7 @@ export const saveSchema = z.object({
             kills: integer,
             healing: integer.optional(),
             criticals: integer.optional(),
+            dodges: integer.optional(),
             equipmentFound: integer.optional(),
           })
           .optional(),
@@ -129,6 +144,8 @@ export const saveSchema = z.object({
       id: z.string(),
       archetypeId: z.string().optional(),
       effects: enemyEffectsSchema.optional(),
+      elite: eliteSchema.optional(),
+      revived: z.literal(true).optional(),
       awareness: z
         .strictObject({
           facing: facingSchema,

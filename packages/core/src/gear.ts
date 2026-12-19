@@ -7,6 +7,7 @@ type Bonus = {
   value: number;
 };
 export interface Gear {
+  cursed?: true;
   rarity: "rare" | "epic" | "legendary";
   affix: { stat: Affix; value: number };
   set: { id: ClassId; name: string; two: Bonus; four: Bonus };
@@ -47,6 +48,11 @@ export function equipmentBonuses(game: Game, player: Player) {
     agility: 0,
   };
   let pieces = 0;
+  let curses = 0;
+  if (game.dungeon?.bloodPact) {
+    total.physicalDamage += 3;
+    total.magicDamage += 3;
+  }
   if (player.boon === "ward") {
     total.defense += 2;
     total.resistance += 2;
@@ -75,6 +81,7 @@ export function equipmentBonuses(game: Game, player: Player) {
     total.physicalDamage += item.physicalDamage ?? 0;
     total.magicDamage += item.magicDamage ?? 0;
     if (!item.gear) continue;
+    if (item.gear.cursed) curses++;
     const { affix, set } = item.gear;
     total[affix.stat] += affix.value;
     if (set.id !== player.classId) continue;
@@ -82,7 +89,28 @@ export function equipmentBonuses(game: Game, player: Player) {
     const bonus = pieces === 2 ? set.two : pieces === 4 ? set.four : null;
     if (bonus) total[bonus.stat] += bonus.value;
   }
+  total.physicalDamage += 3 * curses;
+  total.magicDamage += 3 * curses;
+  total.defense = Math.max(-player.stats.defense, total.defense - 2 * curses);
+  total.resistance = Math.max(
+    -player.stats.resistance,
+    total.resistance - 2 * curses,
+  );
   return total;
+}
+
+export function legendaryPower(game: Game, player: Player) {
+  const id = player.equipment.weapon;
+  const gear = id && game.items[id].gear;
+  return gear && gear.rarity === "legendary" ? gear.affix.stat : undefined;
+}
+
+export function completeSet(game: Game, player: Player) {
+  const ids = Object.values(player.equipment);
+  return (
+    ids.length === 6 &&
+    ids.every((id) => id && game.items[id].gear?.set.id === player.classId)
+  );
 }
 
 export function equipmentDamage(game: Game, player: Player) {
@@ -113,7 +141,10 @@ export function matchesDefinition(
     item.magicDamage === definition.magicDamage &&
     item.heal === definition.heal &&
     item.restoreResource === definition.restoreResource &&
-    a.rarity === b.rarity &&
+    (a.cursed
+      ? item.id.startsWith(item.ownerId + ":treasure:") &&
+        a.rarity === "legendary"
+      : a.rarity === b.rarity) &&
     sameBonus(a.affix, b.affix) &&
     a.set.id === b.set.id &&
     a.set.name === b.set.name &&

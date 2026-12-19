@@ -31,6 +31,19 @@ export function isCritical(d6: number, amount: number) {
   return d6 === 6 && amount > 0;
 }
 
+export function canCounterattack(
+  game: Game,
+  hero: Player,
+  enemy: Enemy,
+  counters: ReadonlySet<string>,
+) {
+  return (
+    !counters.has(hero.id) &&
+    distance(hero, enemy) <= hero.stats.range &&
+    clearPath(game, hero, enemy)
+  );
+}
+
 export function counterattack(
   game: Game,
   hero: Player,
@@ -38,12 +51,7 @@ export function counterattack(
   counters: Set<string>,
   bonus: number,
 ) {
-  if (
-    counters.has(hero.id) ||
-    distance(hero, enemy) > hero.stats.range ||
-    !clearPath(game, hero, enemy)
-  )
-    return;
+  if (!canCounterattack(game, hero, enemy, counters)) return;
   counters.add(hero.id);
   const defense =
     hero.stats.damageType === "magic" ? enemy.resistance : armor(enemy);
@@ -109,6 +117,12 @@ export function addEvent(
   });
 }
 export function damagePlayer(player: Player, amount: number) {
+  if (player.comboShield) {
+    const absorbed = Math.min(player.comboShield, amount);
+    amount -= absorbed;
+    player.comboShield -= absorbed;
+    if (!player.comboShield) delete player.comboShield;
+  }
   const lostHp = Math.min(player.hp, amount);
   player.hp -= lostHp;
   if (player.battleStats) player.battleStats.damageTaken += lostHp;
@@ -148,7 +162,8 @@ export function damageEnemy(
   if (!enemy.hp) delete enemy.effects;
   if (player?.battleStats) {
     player.battleStats.damageDealt += lostHp;
-    if (lostHp > 0 && enemy.hp === 0) player.battleStats.kills++;
+    if (lostHp > 0 && enemy.hp === 0 && !enemy.revived)
+      player.battleStats.kills++;
   }
   return lostHp;
 }

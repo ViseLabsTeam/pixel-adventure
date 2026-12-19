@@ -1,4 +1,7 @@
 import { BossIntro } from "./features/boss-intro";
+import { TrickIntro } from "./features/challenge";
+import { ExpeditionPresence } from "./features/expedition-presence";
+import { ExpeditionPause } from "./features/expedition-pause";
 import { TreasureRoom } from "./features/treasure-room";
 import { RoomVictory, useRoomVictory } from "./features/room-victory";
 import { Recovery } from "./features/recovery";
@@ -24,6 +27,7 @@ import {
   useCampaign,
 } from "./connection/use-campaign";
 import "./styles.css";
+import "./features/umbral-theme.css";
 function App() {
   const [session, setSession] = useState<Session | null>(() =>
     location.hash.startsWith("#/session") ? loadSession() : null,
@@ -135,7 +139,11 @@ function App() {
       ) : !showFinalStrike &&
         (connection.game.status === "LOST" ||
           connection.game.status === "WON") ? (
-        <GameOver game={connection.game} onHome={home} />
+        <GameOver
+          game={connection.game}
+          onHome={home}
+          host={session.role === "COORDINATOR" ? activeConnection : undefined}
+        />
       ) : victory && session.role === "PLAYER" ? (
         <main className="vault-waiting" role="status">
           ¡Victoria! Mirá la pantalla principal.
@@ -171,6 +179,22 @@ function App() {
       )}
       {victory && current && session?.role !== "PLAYER" && (
         <RoomVictory game={current} />
+      )}
+      {current?.status === "ACTIVE" && current.trickUntil && (
+        <TrickIntro game={current} />
+      )}
+      {session && current && (
+        <ExpeditionPresence
+          key={current.id}
+          connection={connection}
+          host={session.role === "COORDINATOR"}
+        />
+      )}
+      {current?.paused && (
+        <ExpeditionPause
+          connection={activeConnection}
+          host={session?.role === "COORDINATOR"}
+        />
       )}
       {current?.status === "ACTIVE" &&
         current.dungeon?.room === 3 &&

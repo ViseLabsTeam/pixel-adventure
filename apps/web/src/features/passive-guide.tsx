@@ -34,7 +34,7 @@ export const passives = {
     color: "#b6ed89",
     trigger: "Atacá antes de dar el primer paso de tu turno.",
     effect:
-      "Ganás 15 puntos porcentuales de acierto, hasta un máximo del 95%, y hacés un 20% más de daño.",
+      "Ganás 6 puntos de zona verde en la ruleta (máximo 38%) y hacés un 20% más de daño.",
   },
   druid: {
     name: "Brote vital",
@@ -119,7 +119,7 @@ export function LivePassive({ player, players, enemies }: GuideProps) {
       return (
         <p>
           {passive.focused
-            ? "Activa · +15 puntos de acierto y +20% de daño."
+            ? "Activa · +6 puntos de zona verde y +20% de daño."
             : "Inactiva · Sin bonificación de acierto ni daño."}
         </p>
       );

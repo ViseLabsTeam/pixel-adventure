@@ -8,6 +8,6 @@ Revisión: 16 de octubre de 2026. Tres originales recibidos y conservados.
 | [maestro2.PNG](maestro2.PNG) | 1920 × 1080; 81.569 bytes | Inicio: ilustración principal en reposo. |
 | [maestro_de_seremonias.png](maestro_de_seremonias.png) | 75 × 111; 8.914 bytes | Sprite estático en lobby y tablero. |
 
-Nombre provisional público: **El Anfitrión**. La revelación narrativa queda en el reglamento; la interfaz actual solo lo presenta como guía. No se recibieron animaciones dedicadas de este personaje. El personaje del maestro no es una opción jugable.
+**El Anfitrión** guía al grupo hasta el epílogo. El desenlace usa el retrato original y un [actor dibujado por código](../../apps/web/src/board/host-art.ts) con levita, sombrero de copa y naipes. El personaje del maestro no es una opción jugable. Los originales se conservan intactos.
 
 Ver [inventario general](../../docs/assets.md) y [reglas](../../rpg-cooperativo-reglas-v01.md).

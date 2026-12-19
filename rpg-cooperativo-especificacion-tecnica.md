@@ -82,7 +82,7 @@ Ambas clases usan `ATTACK` con un enemigo como objetivo. El [motor de apoyo](pac
 | Componente | Responsabilidades |
 | --- | --- |
 | Tablero | Representar el mapa, entidades, salud, turnos, selección de objetivos, dados, narración y animaciones. |
-| Control móvil | Mostrar ficha e inventario, acciones permitidas, movimiento restante, probabilidad de impacto y errores comprensibles. |
+| Control móvil | Mostrar ficha e inventario, acciones permitidas, movimiento restante, ruleta de ataque y esquiva en la expedición o probabilidad de impacto en el mapa abierto y errores comprensibles. |
 | Motor de reglas | Resolver movimiento, percepción, ataques, recursos, muerte, botín, alarmas, progresión y condiciones de transición. |
 | Sala de ejecución | Asociar conexiones con jugadores, serializar comandos y coordinar reglas, guardado y publicación. |
 | Persistencia | Confirmar instantáneas, recibos de comandos y eventos; recuperar la partida. |
@@ -132,7 +132,7 @@ Separar el estado persistente, las vistas de red y la presentación local.
 | Grupo de datos | Campos necesarios |
 | --- | --- |
 | Partida | Identificador, estado, versiones de reglas/contenido/guardado, revisión y progreso. |
-| Turno | Ronda, fase, actor activo, orden del lobby, movimiento sorteado/restante, acción consumida y presupuesto de 45 segundos útiles con su pausa de animación. |
+| Turno | Ronda, fase, actor activo, orden del lobby, movimiento sorteado/restante, acción consumida y presupuesto de 45 segundos útiles con su pausa por animación o ruleta. |
 | Jugadores | Identidad estable, posición del lobby y asociación con personaje. |
 | Personajes | Clase, salud, nivel, experiencia, estadísticas, efectos, recursos, inventario, equipo y posición. |
 | Disponibilidad | Vivo/muerto; dentro de stage/esperando salida. La conexión online/offline es un dato separado. |
@@ -151,30 +151,60 @@ Fases de combate mínimas:
 | --- | --- |
 | `PLAYER_MOVEMENT` | Tirada de movimiento una vez y pasos cardinales válidos; pasar a acción según la regla de omisión. |
 | `PLAYER_ACTION` | Una acción válida; se aplican costos aunque falle una habilidad. |
-| `ENEMY_PHASE` | Operaciones internas de los enemigos; los controles no ejecutan acciones de personaje. |
+| `ENEMY_PHASE` | El motor resuelve los enemigos. En expedición, el blanco de cada ataque directo puede enviar `STOP_WHEEL` durante su ventana de esquiva. |
 | `STAGE_TRANSITION` | Aplicar recuperación de vivos, conservar muertos y cargar el siguiente escenario. |
-| `PAUSED` | Reconectar y consultar; suspender nuevas operaciones de juego. |
-| `WON` / `LOST` | Estado terminal, con política de historial/continuación pendiente. |
+| `PAUSED` | Reconectar, consultar o reanudar desde la coordinación. La demo conserva el estado `ACTIVE` y expone `paused: true`. |
+| `WON` / `LOST` | Fin de combate. En expedición, el coordinador puede iniciar una revancha o, tras ganar las Forjas, aceptar el desafío final. |
 
-`WAITING_EXIT` es un estado del personaje, no una pausa global. Quien cruzó deja de participar en los turnos de la stage mientras los demás continúan.
+`WAITING_EXIT` es un estado del personaje. Quien cruzó deja de participar en los turnos de la etapa mientras los demás continúan.
 
-El servidor gobierna el límite de 45 segundos útiles de cada turno de jugador. La cuenta se pausa durante las animaciones y no se pausa por desconexión del control. Al vencer, se serializa el avance con las demás operaciones de la campaña y se persiste antes de difundir el nuevo actor; desde el último jugador se resuelve la fase enemiga. Un ataque con D20 acertado y D6 pendiente se completa con una única tirada automática antes del avance. La cuenta visible pertenece exclusivamente al tablero compartido; los controles móviles reciben solo la disponibilidad normal de sus acciones.
+El servidor asigna 45 segundos útiles por turno de jugador. La cuenta se pausa durante animaciones y ruletas. La desconexión del control mantiene los plazos. La mesa muestra el reloj del turno. En la expedición, gastar la acción avanza el turno tras completar su resolución y la presentación. Un ataque pendiente de dos pasos espera su D6, que el servidor resuelve una única vez si vence el turno.
+
+### Ruleta de ataque y esquiva
+
+La [ruleta](packages/core/src/combat-wheel.ts) se aplica a expediciones con reloj del servidor. El [contrato](packages/protocol/src/index.ts) publica `wheel` con el tipo de intento, los identificadores del jugador y del enemigo, la habilidad, el porcentaje total de acierto `chance`, el período de giro, el desplazamiento inicial en milésimas de vuelta y los instantes de inicio y vencimiento. Los [clientes](apps/web/src/features/combat-wheel.tsx) usan `serverNow` para representar la aguja. Solo el control afectado puede pedir que se detenga.
+
+En cada esquiva nueva, `counterChance` indica qué porcentaje de la vuelta ocupa el azul. Es cero si el héroe no puede responder. El servidor compara la posición en puntos porcentuales con el intervalo `[(chance − counterChance) / 2, (chance + counterChance) / 2)`. Dentro del intervalo hay esquiva y contraataque. El resto de `[0, chance)` permite esquivar y conserva la respuesta. El cliente solo envía la intención de detener la aguja y, opcionalmente, el tiempo del fotograma. Las ruletas guardadas de versiones anteriores conservan el giro y el sector originales. Si falta `counterChance` en una esquiva antigua, ese intento permite esquivar sin contraatacar.
+
+Cada intento dispone de 5500 ms desde `startsAt`. El servidor evalúa `STOP_WHEEL` con su propio reloj, rechaza las pulsaciones prematuras y considera fallido el intento al alcanzar `endsAt`. El sector válido empieza al comienzo de la vuelta y excluye el extremo final. El porcentaje [depende de los atributos](rpg-cooperativo-reglas-v01.md#ruleta-en-la-expedición-por-fases). No se vuelve a sortear un D100. Al resolver el ataque se confirman D20 y D6 en la misma operación.
+
+Durante la fase enemiga se resuelven primero las zonas de peligro. Cada ataque directo abre una ruleta de esquiva. El estado interno `enemySequence` conserva contraataques, oportunidades y brujería para continuar desde el enemigo pendiente. La reconexión recupera la misma ruleta con su plazo original.
 
 Al comprobar la salida: primero se verifica si quedan personajes vivos. Si no queda ninguno, se aplica derrota; no se permite que una condición vacía de «todos los vivos cruzaron» avance una partida perdida. Si hay vivos y todos están esperando la salida, se realiza una única transición. Los muertos conservan su estado.
 
+### Pausa de combate
+
+El [servidor](apps/server/src/application/campaigns.ts) autoriza `PAUSE` y `RESUME` solo para la sesión `COORDINATOR`. El [motor](packages/core/src/pause.ts) exige una expedición activa en combate, fuera de animaciones y presentaciones. Al pausar, toma el saldo hasta `wheel.endsAt` si hay ruleta o hasta `turnDeadlineAt` en caso contrario. Un reloj vencido no se puede pausar.
+
+Se guardan `pausedAt`, `turnRemainingMs` y `turnDeadlineAt: null`. La vista indica `paused: true`. La [sala](apps/server/src/rooms/campaign-room.ts) suspende los vencimientos y el motor rechaza acciones de los viajeros hasta reanudar. Recuperar un guardado conserva el saldo y la pausa. Al reanudar se restablece el vencimiento desde el saldo guardado. Si había una ruleta, el motor desplaza tanto `startsAt` como `endsAt` por el tiempo en pausa, conservando el intento y su estado de preparación o giro.
+
 ### Expedición por fases
 
-La web envía `dungeon: true` a `POST /api/campaigns` en modo local y online. El acceso directo al Santuario añade `stage: 2`. El servidor llama a [enableDungeon](packages/core/src/dungeon.ts) en el lobby, antes de incorporar jugadores. La ausencia de `dungeon` mantiene los contratos de mapa abierto indicados a continuación. No se convierte ningún guardado existente.
+La web envía `dungeon: true` y `challenge` a `POST /api/campaigns` en modo local y online. El acceso directo al Santuario añade `stage: 2`. El [contrato](packages/protocol/src/index.ts) admite `tontin`, `normal`, `dificil`, `descabellado` o `hardcore` solo para expediciones. El servidor llama a [enableDungeon](packages/core/src/dungeon.ts) en el lobby, antes de incorporar jugadores. El nivel elegido persiste en `dungeon.challenge` durante toda la partida. Omitirlo conserva las reglas de Normal y permite leer guardados anteriores. La ausencia de `dungeon` mantiene los contratos de mapa abierto.
 
 El estado opcional `game.dungeon` guarda `room` (1–3), `treasure` y las listas de identificadores `claimed` y `ready`. La [validación de sala](packages/core/src/dungeon.ts) comprueba mapa, apariciones, ocupación y pertenencia de los jugadores. Solo puede figurar listo quien ya abrió su cofre. En tesoro, `activePlayerId` y `turnDeadlineAt` son nulos y los comandos se autorizan por sesión. Se mantiene la espera de la animación de la última baja.
 
+El motor fija el [ajuste por tamaño de grupo](docs/combate-dungeon.md#dificultad-según-el-grupo) al resolver `START` y cada vez que la última confirmación de `READY_ROOM` prepara otra sala. Cuenta los héroes registrados en `game.players`, incluidos los caídos y los desconectados. Para grupos de tres a seis, el [contrato de sala](packages/protocol/src/index.ts) conserva y publica `dungeon.difficulty` con la cantidad de héroes, los porcentajes de vida y los bonos de ataque de enemigos comunes y jefes. Las parejas y los combates anteriores al ajuste carecen de ese bono. El [nivel de dificultad elegido](rpg-cooperativo-reglas-v01.md#nivel-de-dificultad-de-la-expedición) se aplica después. Cada refuerzo tiene un identificador propio y conserva el arquetipo de su plantilla. La recuperación valida la formación y los PV máximos respetando los PV restantes guardados.
+
+En muerte permanente, la primera baja produce `LOST` sin actor activo, ruleta, ataque pendiente ni secuencia enemiga. La derrota prevalece sobre el paso al tesoro. El motor rechaza un guardado en combate que ya contenga una baja bajo esa regla.
+
+<details>
+<summary>Inicio de Tontín · contiene la sorpresa de entrada</summary>
+
+La antesala usa la formación básica. Al resolver `START`, el servidor instala los refuerzos y fija `trickUntil` durante 6500 ms para mostrar la [presentación del Anfitrión](apps/web/src/features/challenge.tsx) sin consumir tiempo del primer turno. El cliente usa `serverNow` para mostrar solo la parte restante si se reconecta.
+
+</details>
+
+- `REVIVE` recibe solo el `targetId` del [compañero caído](docs/combate-dungeon.md#auxiliar-a-un-compañero). La sesión identifica al rescatista. El [motor](packages/core/src/index.ts) exige combate activo, turno y acción disponibles, sin ataque pendiente. Valida el alcance y el destino antes de consumir la acción. Si la casilla original está ocupada, prueba las vecinas del rescatista en orden de derecha, izquierda, abajo y arriba. El evento `REVIVE` registra `actorId`, `targetId` y los PV restaurados en `amount`. La [presentación de la mesa](apps/web/src/board/revive.ts) dura [1200 ms](apps/server/src/application/animation-duration.ts). Un reintento confirmado devuelve el mismo recibo y conserva una sola curación.
 - `OPEN_TREASURE` acepta `potion` con valor `"potion"`, `"tonic"`, `"cleanse"` o `null`. Antes de tirar, el motor valida que el cofre esté pendiente y haya espacio para la pieza anterior y la poción solicitada. La clase, la etapa y la sala determinan las [tres variantes](packages/content/src/items.ts). Un D3 inyectado elige una. El motor equipa la pieza y emite `CHEST_OPEN` con el actor y el ID de instancia `<playerId>:treasure:<stage>:<room>`. El catálogo conserva las definiciones previas para cargar premios antiguos.
 - `ROAD_DEAL` envía una elección tras abrir el cofre. El [motor de encuentros](packages/core/src/road.ts) valida pertenencia, oportunidad, coste y espacio. El D6 del encuentro se resuelve al despejar la sala, salvo en la última. El D2 del cofre mimético se resuelve al aceptar el riesgo. El estado `roadStop` registra las decisiones confirmadas. Monedas, runa y efecto de la próxima fase se conservan por personaje.
 - `READY_ROOM` bloquea nuevas acciones de ese viajero en tesoro. La última confirmación instala la siguiente sala o produce `WON` en la tercera sala del tercer nivel. Las partidas antiguas terminadas en el segundo nivel siguen siendo válidas. La revisión, el recibo y los eventos se confirman juntos. Reintentar un comando confirmado conserva su resultado aunque ya haya cambiado la sala.
+- [Eventos y botín](docs/eventos-botin.md) detalla `ROAD_VOTE`, los empates y la compatibilidad con controles anteriores. [Élites y combos](docs/elite-combos.md) describe las marcas persistentes de resurrección y los desencadenantes de cada pareja.
+- `HOST_DUEL` acepta solo la victoria del tesoro 3-3, con todos los controles presentes. Inicia una formación nueva con `dungeon.finale`, una presentación de 5500 ms y sin otra recompensa. `REMATCH` solo se acepta desde el resultado de la expedición. Conserva sesiones, identificadores y dificultad, regenera los héroes iniciales en el lobby del patio y mantiene la revisión creciente. Ambas órdenes son exclusivas del coordinador. Los recibos de vencimientos distinguen revisiones aunque se repita el turno en la misma sala.
 
 El acceso a `stage: 3` se habilita tras el tesoro de Selene en una expedición. El [catálogo de las Forjas](packages/content/src/forge-enemies.ts) define cinco arquetipos. Las posiciones, los muros y el equipo de cada sala se definen en [dungeon.ts](packages/core/src/dungeon.ts). En cada entrada a una sala de jefe, el servidor establece `bossIntroUntil` para que los 5 500 ms de presentación no consuman tiempo del turno. La mesa y los celulares calculan el tiempo restante con `serverNow`.
 
-La vista incluye `dangerTiles`, calculado con el mismo [motor de combate](packages/core/src/dungeon-tactics.ts) que resuelve las zonas antes del movimiento enemigo. El [balance final](apps/web/src/features/expedition-results.ts) usa los contadores `battleStats` de cada jugador.
+La vista incluye `dangerTiles`, calculado con el mismo [motor de combate](packages/core/src/dungeon-tactics.ts) que resuelve las zonas antes del movimiento enemigo. El [balance final](apps/web/src/features/expedition-results.ts) usa los contadores `battleStats` de cada jugador. El [registro del motor](packages/core/src/road.ts) suma a `dodges` los eventos nuevos `MISS` dirigidos al jugador con `outcome: "dodge"`. Si el campo falta en un guardado anterior, se computa desde cero. Cada esquive suma dos puntos para la [figura de la expedición](docs/combate-dungeon.md#figura-de-la-expedición).
 
 La vista del viajero con cofre pendiente indica únicamente la ranura en `treasureSlot`. Una vez confirmado el comando, la mesa y el control muestran el objeto guardado en `items`. La [transición de victoria](apps/web/src/features/room-victory.tsx) se activa localmente si el cliente vio el combate y terminó la animación de la última baja. Recuperar una sala de tesoro entra directamente en ella.
 
@@ -228,8 +258,11 @@ Ejemplo conceptual de un movimiento:
 | Comando propuesto | Validación principal |
 | --- | --- |
 | `ROLL_MOVEMENT` | Turno, fase y ausencia de una tirada previa. |
-| `ATTACK` (demo actual) | Objetivo, habilidad, alcance, trayectoria, recurso y acción. Confirma impacto y D20; si acierta, deja `pendingAttack`. |
-| `ROLL_ATTACK_D6` (demo actual) | Solo el actor del ataque pendiente, tras confirmación de la tirada anterior. Calcula daño y lo confirma una vez. |
+| `ATTACK` (demo actual) | Valida objetivo, habilidad, alcance, trayectoria, recurso y acción. Abre la ruleta ofensiva en la expedición. En mapa abierto resuelve impacto y D20, con D6 pendiente si corresponde. |
+| `CAST_PALADIN` | La protección se resuelve directamente. La ulti en expedición abre una sola ruleta para todos los blancos adyacentes. |
+| `STOP_WHEEL` | Solo el jugador de la ruleta activa, con revisión vigente. Puede indicar `frameMs`, el tiempo del último fotograma visible desde el inicio, entre 0 y 5499 ms. El servidor limita la corrección a un quinto de vuelta respecto de la recepción y decide el resultado dentro del plazo original. |
+| `ROLL_ATTACK_D6` | Solo el actor de un `pendingAttack` de dos pasos. Completa el daño una vez. |
+| `PAUSE` / `RESUME` | Sin parámetros adicionales. Solo el coordinador durante el combate de una expedición y fuera de animaciones. Conservan el saldo del [reloj activo](#pausa-de-combate). |
 | `MOVE_STEP` | Dirección cardinal, casilla libre, obstáculos y movimiento restante. |
 | `FINISH_MOVEMENT` | Cierre irreversible de movimiento para ese turno. |
 | `BASIC_ATTACK` | Acción disponible, objetivo, alcance y trayectoria. |
@@ -258,7 +291,7 @@ Flujo recomendado por operación:
 
 La publicación que confirma una operación ocurre después del guardado. Si falla la escritura, la operación no se presenta como confirmada y el juego informa que no puede continuar hasta recuperar persistencia.
 
-El vencimiento del turno y el D6 automático siguen la misma coordinación, control de revisión y confirmación durable que los comandos de juego. Un reintento autorizado recupera su recibo original aunque el vencimiento haya avanzado la revisión; la conciliación de un guardado incierto no autoriza otra tirada. Al recuperar una campaña se respeta el vencimiento `turnDeadlineAt` o el saldo pausado `turnRemainingMs`, incluso si el turno comenzó con el límite anterior. Cada nuevo turno de jugador recibe 45 000 ms.
+El vencimiento del turno, la resolución automática de la ruleta y el D6 pendiente siguen la misma coordinación, control de revisión y confirmación durable que los comandos de juego. Un reintento autorizado recupera su recibo original aunque el vencimiento haya avanzado la revisión; la conciliación de un guardado incierto no autoriza otra tirada. Al recuperar una campaña se respeta el vencimiento `turnDeadlineAt` o el saldo pausado `turnRemainingMs`, incluso si el turno comenzó con el límite anterior. Cada nuevo turno de jugador recibe 45 000 ms.
 
 Colyseus sincroniza las propiedades del estado modificadas desde el servidor. [T05] Añadir eventos explícitos para representar cada tirada, impacto, fallo o botín: varias operaciones pueden terminar en un mismo valor de estado y no deben perder su explicación visual.
 
@@ -393,7 +426,7 @@ Rutas orientativas para el servicio de sesión; no constituyen una API ya implem
 | `GET /health/live` | Comprobar proceso vivo. |
 | `GET /health/ready` | Comprobar que puede aceptar trabajo y acceder a persistencia. |
 
-Los comandos de juego circulan por la sala WSS. Pausa y cierre pueden ser mensajes de coordinador usando el mismo control de permisos. No exponer una ruta que permita subir un snapshot arbitrario desde el celular.
+Los comandos de juego circulan por la sala WSS. El servidor verifica los permisos del coordinador al pausar y reanudar. Un eventual comando de cierre requeriría el mismo control de permisos. No exponer una ruta que permita subir un snapshot arbitrario desde el celular.
 
 ## 18. Alojamiento y despliegue
 
@@ -448,7 +481,7 @@ Logs estructurados: identificador de campaña, revisión, tipo de comando, durac
 | --- | --- |
 | Turnos | Orden del lobby, una acción, movimiento cerrado después de actuar, habilidad fallida consumida. |
 | Movimiento | Cuatro direcciones, d6 sorteado una vez, ocupación por aliados y cada tipo de obstáculo. |
-| Impacto y daño | Heridas, distancia, evasión, multiplicadores del d6, defensa plana y ausencia de efecto especial por sacar 20. |
+| Impacto y daño | Autorización de la ruleta, límites de los sectores verde y azul, disponibilidad y consumo del contraataque, vencimiento y recuperación, heridas, distancia, evasión, multiplicadores del d6, defensa plana y ausencia de efecto especial por sacar 20. |
 | Percepción | Bordes, espalda, muros, alarma de un salto, dos fases de búsqueda sin ataques a ciegas y recuperación de memoria tras recargar. |
 | Sigilo | Acierto inicial ×1,50 sin D6, fallo que revela, área sin D100 del paladín, reintentos sin repetir tiradas y partidas antiguas por proximidad. |
 | Botín | Cofre resuelto una vez, resultado malo antes de limpiar y botín seguro al limpiar; transferencia sin duplicación. |

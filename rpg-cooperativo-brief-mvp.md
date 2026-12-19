@@ -96,7 +96,7 @@ La aleatoriedad controlada se usa en pruebas automatizadas. En la partida normal
 
 Inspeccionar los recursos disponibles en el proyecto antes de integrarlos. Actualización de arte al 16 de octubre de 2026: se recibieron GIFs de paladín, guerrero y mago, una imagen de escenario y tres imágenes del maestro. El [inventario de assets y faltantes](docs/assets.md) usa al paladín como conjunto completo de referencia, por indicación del responsable. Los originales están en assets por categoría; la demo usa retratos derivados y fondo WebP. La segunda iteración incorpora spritesheets muestreados de acciones; faltantes y asignaciones temporales en el inventario.
 
-El sprite del maestro se recibió y se usa en inicio, lobby y tablero; ver [inventario](assets/maestro/README.md). Su identidad de villano final es una sorpresa narrativa y no se revela en las pantallas actuales.
+El [maestro](assets/maestro/README.md) acompaña al grupo desde el inicio. La sorpresa narrativa queda reservada para el epílogo opcional de la expedición.
 
 Si faltan recursos, usar placeholders claramente identificados para que la primera entrega siga siendo comprobable. Su reemplazo se realiza mediante un manifiesto de assets, manteniendo coordenadas lógicas y contratos del motor.
 

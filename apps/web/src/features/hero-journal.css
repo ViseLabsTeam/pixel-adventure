@@ -1,21 +1,23 @@
 .hero-pack.inventory,
 .hero-sheet {
   --glow: color-mix(in srgb, var(--hero-light) 18%, transparent);
-  --leaf: #a8c7b6;
-  --vellum: #ffe29d;
+  --leaf: #c7c6bb;
+  --vellum: #f1c76b;
   width: min(100%, 620px);
   margin: auto;
   font-family: var(--serif);
-  color: #f3f2dc;
+  color: #f4e6bf;
 }
 .hero-pack.inventory {
   display: flex;
   flex-direction: column;
-  gap: clamp(5px, 1dvh, 10px);
+  gap: clamp(4px, 0.75dvh, 9px);
   padding: clamp(6px, 1.15dvh, 14px);
-  border: 1px solid #576555;
-  background: linear-gradient(#1c322c, #101f20 43%, #142827);
-  box-shadow: var(--inlay);
+  border: 2px solid #996b44;
+  background: linear-gradient(#222934, #101820 43%, #181f2a);
+  box-shadow:
+    inset 0 0 0 2px #100e14,
+    inset 0 0 0 3px #60422e;
   height: 100%;
   min-height: 425px;
 }
@@ -57,8 +59,10 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
 }
-.hero-pack .bag-grid {
-  height: clamp(82px, 13.7dvh, 124px);
+.hero-pack.inventory .bag-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 1fr);
+  min-height: clamp(102px, 16dvh, 140px);
   flex: none;
 }
 .hero-pack .belt {
@@ -76,24 +80,24 @@
   justify-content: center;
   text-align: center;
   gap: 1px;
-  color: #a6bfb0;
-  border: 1px dashed #3e5b4d;
-  background: #0b1919;
+  color: #aebcc7;
+  border: 1px dashed #49535e;
+  background: #0d141c;
   box-shadow: inset 0 2px #051111;
   border-radius: 2px;
   opacity: 1;
   line-height: 1;
 }
 .controller .hero-pack.inventory .relic-slot.filled {
-  color: ivory;
-  border: 1px solid color-mix(in srgb, var(--gear-color) 54%, #172421);
+  color: #f4e6bf;
+  border: 1px solid color-mix(in srgb, var(--gear-color) 65%, #101820);
   background:
     radial-gradient(
       ellipse at 50% 38%,
       color-mix(in srgb, var(--gear-color) 17%, transparent),
       transparent 70%
     ),
-    linear-gradient(145deg, #243832, #111e20);
+    linear-gradient(145deg, #242d37, #111620);
   box-shadow:
     inset 0 1px #ffffff30,
     inset 0 -3px #030d10a8;
@@ -101,6 +105,36 @@
 .controller .hero-pack.inventory .relic-slot:is(:active, :focus-visible) {
   outline: 2px solid var(--vellum);
   outline-offset: -2px;
+}
+.controller .hero-pack.inventory .bag-slot.filled {
+  display: grid;
+  grid-template-columns: clamp(28px, 9vw, 44px) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 1px 4px;
+  text-align: left;
+  align-content: center;
+}
+.hero-pack.inventory .bag-slot .relic {
+  grid-row: 1/3;
+  width: 100%;
+  height: auto;
+}
+.hero-pack.inventory .bag-slot strong {
+  display: block;
+  overflow: visible;
+  font-size: clamp(14px, 4vw, 17px);
+}
+.hero-pack.inventory .bag-slot[data-cursed] {
+  --gear-color: #c4a0ff;
+}
+.controller .hero-pack.inventory .relic-slot .curse-seal {
+  display: block;
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  filter: drop-shadow(1px 1px #101820);
 }
 .hero-pack .relic {
   width: auto;
@@ -159,10 +193,22 @@
 .controller .hero-pack .equipment-slot-weapon {
   grid-column: 3;
 }
+.controller .hero-pack .equipment-slot-gloves {
+  grid-area: 1/3;
+}
+.controller .hero-pack .equipment-slot-pants {
+  grid-area: 3/3;
+}
+.hero-pack .kit-stats {
+  display: grid;
+  grid-template-columns: 4fr 5fr;
+  border-block: 1px solid #614a3c;
+  background: #0e151d;
+  padding: 3px 0;
+}
 .hero-pack .kit-score {
-  grid-column: 3;
   display: flex;
-  flex-direction: column;
+  gap: 4px;
   justify-content: center;
   align-items: center;
   text-align: center;
@@ -171,8 +217,9 @@
   line-height: 1;
 }
 .hero-pack .kit-score b {
+  white-space: nowrap;
   font-weight: 400;
-  font-size: 22px;
+  font-size: 18px;
   color: var(--vellum);
 }
 .controller .hero-pack .inventory-portrait {
@@ -262,13 +309,6 @@
     margin-top: 4px;
   }
 }
-.hero-pack .old-kit {
-  display: flex;
-  gap: 6px;
-}
-.hero-pack .old-kit button {
-  flex: 1;
-}
 .hero-pack .belt .relic-slot strong {
   font-size: 14px;
   white-space: nowrap;
@@ -287,9 +327,11 @@
 }
 .hero-sheet > header,
 .hero-sheet > section {
-  border: 1px solid var(--edge);
-  background: var(--plate);
-  box-shadow: var(--inlay);
+  border: 1px solid #946d46;
+  background: linear-gradient(110deg, #212b34, #101820);
+  box-shadow:
+    inset 0 0 0 2px #0b1116,
+    inset 0 0 0 3px #514033;
   padding: 10px 12px;
 }
 .hero-sheet > header {
@@ -354,7 +396,7 @@
   margin: 0 0 5px;
 }
 .hero-sheet h3 {
-  border-bottom: 1px solid #465e50;
+  border-bottom: 1px solid #695138;
   padding-bottom: 5px;
 }
 .hero-sheet small {
@@ -371,7 +413,7 @@
   justify-content: space-between;
   gap: 3px;
   padding: 5px 7px;
-  background: #091a1b;
+  background: #0e151e;
 }
 .hero-sheet dd {
   margin: 0;
@@ -379,7 +421,7 @@
   font-weight: bold;
 }
 .hero-sheet p {
-  color: #d1e5da;
+  color: #f4e6bf;
 }
 .hero-sheet p + p,
 .hero-skill + .hero-skill {
@@ -393,6 +435,15 @@
   margin-bottom: 5px;
 }
 @media (max-height: 715px) {
+  .grimoire .hero-pack .equipment-stage {
+    min-height: 190px;
+  }
+  .grimoire .hero-pack.inventory .bag-grid {
+    min-height: 96px;
+  }
+  .grimoire .hero-pack .equipment-slot .relic {
+    height: 23px;
+  }
   .hero-pack.inventory {
     gap: 4px;
     padding: 6px;
@@ -408,6 +459,15 @@
   }
 }
 @media (max-width: 385px) {
+  .hero-pack .kit-score svg {
+    display: none;
+  }
+  .hero-pack .kit-score {
+    font-size: 13px;
+  }
+  .hero-pack .kit-score b {
+    font-size: 16px;
+  }
   .hero-pack header > span:not(.hero-purse) {
     font-size: 12px;
   }

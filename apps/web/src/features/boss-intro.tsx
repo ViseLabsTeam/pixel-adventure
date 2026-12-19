@@ -6,6 +6,16 @@ import { BossPortrait } from "./boss-portrait";
 import "./boss-intro.css";
 
 const legends = {
+  host: {
+    bust: "host",
+    name: "El Anfitrión",
+    title: "Coleccionista de almas",
+    odd: "Casillas del mismo color que la del Anfitrión",
+    even: "Casillas del color opuesto al del Anfitrión",
+    line: "Siempre hay lugar en mi mesa. Y en mi colección, para sus almas.",
+    wrath: "Deuda de sangre",
+    danger: "Cada marca que acierta roba 5 PV y cura al Anfitrión.",
+  },
   1: {
     bust: "king",
     name: "Rey de los Goblins",
@@ -45,13 +55,16 @@ export function getBoss(game: GameView) {
   )
     return;
   const stage = game.stage ?? 1;
+  const finale = stage === 3 && game.dungeon.finale;
   const boss = game.enemies.find((e) =>
-    ["final-boss", "selene", "varkhul"].includes(e.archetypeId),
+    finale
+      ? e.archetypeId === "host"
+      : ["final-boss", "selene", "varkhul"].includes(e.archetypeId),
   );
   if (!boss || !boss.hp) return;
   const escort = stage === 1 && game.enemies.length > 1;
   return {
-    ...legends[stage],
+    ...legends[finale ? "host" : stage],
     escort,
     stunned: boss.effects?.some((effect) => effect.kind === "stun"),
     guards: game.enemies.filter((e) => e.hp > 0 && e.archetypeId === "goblin")
@@ -64,7 +77,13 @@ export function getBoss(game: GameView) {
   };
 }
 
-export function BossHealth({ game }: { game: GameView }) {
+export function BossHealth({
+  game,
+  announce = false,
+}: {
+  game: GameView;
+  announce?: boolean;
+}) {
   const boss = getBoss(game);
   if (!boss) return null;
   return (
@@ -88,6 +107,17 @@ export function BossHealth({ game }: { game: GameView }) {
         >
           <div style={{ width: (boss.hp * 100) / boss.maxHp + "%" }} />
         </div>
+        {announce && (
+          <small className="boss-pattern">
+            {boss.stunned
+              ? "Aturdido · Ataque de área interrumpido"
+              : "⚠ " +
+                (game.round % 2 ? boss.odd : boss.even) +
+                " · " +
+                (boss.second ? 5 : 4) +
+                " de daño"}
+          </small>
+        )}
         {boss.escort && (
           <small className="royal-ward">
             {boss.guards
@@ -158,8 +188,16 @@ export function BossIntro({
       >
         <BossStage lord={boss.bust} still={preferences.reducedMotion} />
         <div className="boss-level">
-          Nivel {boss.stage} <span>◆</span>{" "}
-          {boss.stage === 3 ? "El trono de obsidiana" : "Sala del jefe"}
+          {boss.bust === "host" ? (
+            <>
+              Epílogo <span>◆</span> La última mano
+            </>
+          ) : (
+            <>
+              Nivel {boss.stage} <span>◆</span>{" "}
+              {boss.stage === 3 ? "El trono de obsidiana" : "Sala del jefe"}
+            </>
+          )}
         </div>
         <div className="boss-script">
           <div className="boss-portrait">
@@ -193,6 +231,52 @@ export function inDanger(game: GameView, player: PlayerView) {
   return (
     player.hp > 0 &&
     !!game.dangerTiles?.some((t) => t.x === player.x && t.y === player.y)
+  );
+}
+
+function PartyDifficulty({ game }: { game: GameView }) {
+  const difficulty = game.dungeon?.difficulty;
+  if (!difficulty) {
+    return (
+      <p>
+        <b>Dificultad base</b>{" "}
+        {game.players.length > 2
+          ? "Esta sala conserva su dificultad original."
+          : "Con dos viajeros, los enemigos conservan su vida y ataque normales."}
+      </p>
+    );
+  }
+  return (
+    <section className="party-difficulty">
+      <table>
+        <caption>Dificultad para {difficulty.players} viajeros</caption>
+        <thead>
+          <tr>
+            <th scope="col">Rival</th>
+            <th scope="col">Vida</th>
+            <th scope="col">Ataque</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Enemigos</th>
+            <td>+{difficulty.enemyHpPercent - 100}%</td>
+            <td>
+              {difficulty.enemyAttack ? "+" + difficulty.enemyAttack : "Base"}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Jefes</th>
+            <td>+{difficulty.bossHpPercent - 100}%</td>
+            <td>+{difficulty.bossAttack}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        El daño extra solo se aplica a golpes directos. El ajuste se mantiene si
+        alguien cae o se desconecta.
+      </p>
+    </section>
   );
 }
 
@@ -235,6 +319,12 @@ export function Tactics({
         {boss && (
           <>
             <BossHealth game={game} />
+            <p>
+              <b>Golpe directo</b> Frená en verde para esquivar. Si aparece el
+              centro azul, acertá ahí para esquivar y contraatacar. Al llegar a
+              media vida, el jefe usa un golpe devastador, con menos margen para
+              esquivarlo y un mínimo de 6 de daño antes de la protección.
+            </p>
             {boss.escort && boss.minions > 0 && (
               <p>
                 <b>Brujería real</b> Cada guardia en pie reduce en 2 el daño de
@@ -243,10 +333,21 @@ export function Tactics({
               </p>
             )}
             <p>
-              <b>Marcas de esta ronda</b>{" "}
+              <b>Ataque de área · Marcas de esta ronda</b>{" "}
               {game.round % 2 ? boss.odd : boss.even}.{" "}
               {boss.second ? "5 de daño." : "4 de daño."}
             </p>
+            {boss.bust === "host" && (
+              <p>
+                <b>Tablero de apuestas</b> En rondas impares marca su color y en
+                pares el opuesto. Contá hasta cuatro pasos en horizontal y
+                vertical. Los muros frenan las marcas y su propia casilla queda
+                libre.
+                {["hardcore", "tontin"].includes(
+                  game.dungeon?.challenge ?? "",
+                ) && " Si cae un viajero, toda la compañía pierde."}
+              </p>
+            )}
             <p>
               <b>
                 {boss.second
@@ -262,6 +363,7 @@ export function Tactics({
           daño al inicio de la fase enemiga. Aturdí o eliminá al atacante para
           cancelar su golpe.
         </p>
+        <PartyDifficulty game={game} />
         <p>
           <b>Flanqueo</b> Atacá desde una casilla contigua con un aliado vivo al
           otro lado del enemigo para sumar 3 de daño. Solo en línea recta.

@@ -107,7 +107,7 @@ export function DiceRoll({
       </div>
       <strong>
         {resolved
-          ? rollResult(event, dice, kind === "d6")
+          ? rollResult(event, dice, kind === "d6" || kind === "attack")
           : playing
             ? "Dados girando…"
             : kind === "movement"

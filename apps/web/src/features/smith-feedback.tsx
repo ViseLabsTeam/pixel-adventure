@@ -179,8 +179,14 @@ export function SmithFeedback({
       <div>
         <b>{travelerName(player, game.players.length)}</b>
         <span>
-          {active.choice === "weapon" ? "Arma" : "Pecho"} · Runa grabada
+          {active.choice === "weapon" ? "Arma" : "Pecho"} ·{" "}
+          {hit === smithStrikes.length ? "Runa grabada" : "Grabando runa"}
         </span>
+        <div className="smith-notches" aria-hidden>
+          {smithStrikes.map((ms, i) => (
+            <i key={ms} data-lit={hit > i} />
+          ))}
+        </div>
       </div>
     </div>
   );

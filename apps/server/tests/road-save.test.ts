@@ -12,7 +12,7 @@ import { commandSchema, gameViewSchema } from "@umbral/protocol";
 import { projectView } from "../src/application/campaigns";
 import { validateSave } from "../src/persistence/database";
 
-function openChest() {
+function openChest(stop = 3, inscription = 1) {
   let g = createGame(randomUUID(), "ABC234", prototype);
   enableDungeon(g, prototype, 1);
   const id = randomUUID();
@@ -32,13 +32,18 @@ function openChest() {
     prototype,
     (s) => (s === 20 ? 20 : 1),
   );
-  g = resolve(g, id, { type: "ROLL_ATTACK_D6" }, prototype, () => 3);
+  let first = true;
+  g = resolve(g, id, { type: "ROLL_ATTACK_D6" }, prototype, () => {
+    if (!first) return stop;
+    first = false;
+    return 3;
+  });
   g = resolve(
     g,
     id,
     { type: "OPEN_TREASURE", potion: null },
     prototype,
-    () => 1,
+    () => inscription,
   );
   return g;
 }
@@ -78,6 +83,78 @@ it.each(["merchant", "mimic"] as const)(
 );
 
 const reload = (g: Game) => validateSave(JSON.parse(JSON.stringify(g)));
+
+it("un identificador de tesoro no habilita maldiciones en el mapa abierto", () => {
+  const ownerId = randomUUID();
+  const g = addPlayer(
+    createGame(randomUUID(), "ABC234", prototype),
+    ownerId,
+    "Sol",
+    "warrior",
+    prototype,
+  );
+  const id = ownerId + ":treasure:1:1";
+  const definitionId = "warrior-set-helm";
+  const item = structuredClone(prototype.items[definitionId]);
+  g.items[id] = { ...item, id, ownerId, definitionId };
+  g.players[0].equipment.helmet = id;
+  expect(() => reload(g)).not.toThrow();
+  g.items[id].gear!.rarity = "legendary";
+  g.items[id].gear!.cursed = true;
+  expect(() => reload(g)).toThrow(
+    expect.objectContaining({ code: "INVENTORY_CORRUPT" }),
+  );
+});
+
+it("la votación se recupera sin repetir premios y rechaza votos y maldiciones inventadas", () => {
+  const g = openChest(2, 2);
+  const [one, two] = g.players;
+  const action = { type: "ROAD_VOTE", accept: true } as const;
+  const request = { commandId: randomUUID(), expectedRevision: 5, action };
+  expect(commandSchema.safeParse(request).success).toBe(true);
+  for (const extra of [{ accept: 1 }, { playerId: two.id }, { result: "won" }])
+    expect(
+      commandSchema.safeParse({ ...request, action: { ...action, ...extra } })
+        .success,
+    ).toBe(false);
+  const voted = reload(resolve(g, one.id, action, prototype, () => 1));
+  const duplicate = structuredClone(voted);
+  duplicate.roadStop!.council!.votes.push({ playerId: one.id, accept: false });
+  expect(() => reload(duplicate)).toThrow();
+  const premature = structuredClone(voted);
+  premature.roadStop!.council!.result = "passed";
+  expect(() => reload(premature)).toThrow();
+  const both = resolve(
+    voted,
+    two.id,
+    { type: "OPEN_TREASURE", potion: null },
+    prototype,
+    () => 1,
+  );
+  const won = reload(resolve(both, two.id, action, prototype, () => 1));
+  const view = gameViewSchema.parse(
+    projectView(
+      won,
+      {
+        campaignId: g.id,
+        playerId: null,
+        role: "DISPLAY",
+        tokenHash: "fixture",
+      },
+      [],
+      null,
+    ),
+  );
+  expect(view.roadStop?.council).toMatchObject({
+    kind: "curse",
+    result: "passed",
+  });
+  expect(view.items[one.equipment.helmet!].gear?.cursed).toBe(true);
+  expect(() => resolve(won, two.id, action, prototype, () => 1)).toThrow();
+  const forgery = structuredClone(won);
+  delete forgery.items[one.equipment.helmet!].gear!.cursed;
+  expect(() => reload(forgery)).toThrow();
+});
 
 it("conserva runa, monedas y trato, reservando las estadísticas para el desenlace", () => {
   const g = visit();

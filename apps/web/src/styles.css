@@ -619,7 +619,7 @@ input[type="range"] {
   background: linear-gradient(120deg, #1b2d24, #18251d);
   border-color: #4c6845;
 }
-footer {
+.home > footer {
   display: flex;
   justify-content: space-between;
   border-top: 1px solid #303e2d;
@@ -2253,7 +2253,7 @@ footer {
   .modal {
     padding: 28px 21px;
   }
-  footer {
+  .home > footer {
     font-size: 6px;
     letter-spacing: 1px;
   }
@@ -2798,13 +2798,38 @@ footer {
   display: block;
 }
 
+.journey-links {
+  display: flex;
+  gap: 0 24px;
+  flex-wrap: wrap;
+}
+.journey-links .text-link {
+  min-height: 44px;
+  font-size: 15px;
+  color: #d1d8bc;
+}
+.hero-art:has(.master-illustration) {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  gap: 0;
+}
+.hero-art:has(.master-illustration) .guide-quote {
+  position: static;
+  width: 100%;
+  padding: 12px 12px 0;
+}
+.hero-art:has(.master-illustration) .art-caption {
+  position: static;
+  margin: 14px 0;
+}
 .master-illustration {
   width: 100%;
   height: auto;
   object-fit: contain;
   image-rendering: pixelated;
   align-self: flex-start;
-  margin-top: 45px;
+  margin-top: 0;
   border: 1px solid #756743;
   border-radius: 8px;
 }

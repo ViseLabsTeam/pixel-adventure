@@ -238,6 +238,7 @@ function Offer({
       <span>
         {block || (smith ? "Grabar" : "Comprar")}
         <small>{coins(price)}</small>
+        {!block && <small>Saldo · {-missing}</small>}
       </span>
     </button>
   );
@@ -260,20 +261,26 @@ export function RoadStop({
   const result = stop.deals.find(
     (d) => d.playerId === player?.id || stop.kind === "shrine",
   );
-  const trading = stop.kind === "smith" || stop.kind === "merchant";
   const rune =
     stop.kind === "smith" && player?.rune ? game.items[player.rune] : undefined;
-  return (
-    <section className="road-stop" data-table={!player} data-kind={stop.kind}>
-      {(!player || trading) && <Sigil art={entry.art} />}
-      <div className="road-title">
+  const heading = (
+    <>
+      <Sigil art={entry.art} />
+      <span className="road-title">
         <small>{player ? "ENCUENTRO OPCIONAL" : "ENTRE FASES"}</small>
-        <h2>{entry.name}</h2>
-      </div>
-      {player && (
-        <span className="road-balance">{coins(player.coins ?? 0)}</span>
-      )}
-      {player ? (
+        <strong>{entry.name}</strong>
+      </span>
+    </>
+  );
+  if (player) {
+    return (
+      <details
+        className="road-stop road-visit"
+        data-table="false"
+        data-kind={stop.kind}
+        open={result ? true : undefined}
+      >
+        <summary>{heading}</summary>
         <div className="road-offer" aria-live="polite">
           {result ? (
             <strong data-bite={player.boon === "bite"}>
@@ -291,6 +298,9 @@ export function RoadStop({
             </strong>
           ) : (
             <>
+              {(stop.kind === "smith" || stop.kind === "merchant") && (
+                <span className="road-balance">{coins(player.coins ?? 0)}</span>
+              )}
               <p>{entry.hint}</p>
               {rune && (
                 <p className="road-warning">
@@ -311,21 +321,25 @@ export function RoadStop({
             </>
           )}
         </div>
-      ) : (
-        <span>
-          {stop.kind === "mimic"
-            ? stop.deals.length === game.players.length
-              ? "Todo el grupo desafió al mimético."
-              : "Tocá «Arriesgarme» en tu control para desafiarlo."
-            : stop.kind === "smith"
-              ? "Runas grabadas · " +
-                stop.deals.length +
-                " de " +
-                game.players.length
-              : (result?.result ??
-                "Decidí desde tu celular después de abrir el cofre.")}
-        </span>
-      )}
+      </details>
+    );
+  }
+  return (
+    <section className="road-stop" data-table="true" data-kind={stop.kind}>
+      {heading}
+      <span className="road-status">
+        {stop.kind === "mimic"
+          ? stop.deals.length === game.players.length
+            ? "Todo el grupo desafió al mimético."
+            : "Tocá «Arriesgarme» en tu control para desafiarlo."
+          : stop.kind === "smith"
+            ? "Runas grabadas · " +
+              stop.deals.length +
+              " de " +
+              game.players.length
+            : (result?.result ??
+              "Decidí desde tu celular después de abrir el cofre.")}
+      </span>
     </section>
   );
 }

@@ -12,12 +12,14 @@ import { commandSchema, gameViewSchema } from "@umbral/protocol";
 import { projectView } from "../src/application/campaigns";
 import { validateSave } from "../src/persistence/database";
 
-function session() {
+function lobby() {
   let game = createGame(randomUUID(), "ABC234", prototype);
   enableDungeon(game, prototype, 1);
   game = addPlayer(game, randomUUID(), "Ada", "warrior", prototype);
-  game = addPlayer(game, randomUUID(), "Bea", "mage", prototype);
-  game = resolve(game, null, { type: "START" }, prototype, () => 1);
+  return addPlayer(game, randomUUID(), "Bea", "mage", prototype);
+}
+function session() {
+  const game = resolve(lobby(), null, { type: "START" }, prototype, () => 1);
   const actor = game.players[0];
   Object.assign(game.enemies[0], { x: actor.x + 1, y: actor.y, hp: 1 });
   game.enemies[1].hp = 0;
@@ -59,6 +61,37 @@ function draw(game: Game, roll: number) {
 }
 
 describe("seguridad y recuperación del tesoro", () => {
+  it("mantiene la dificultad y la vida al recargar, sin admitir ajustes del cliente", () => {
+    const party = addPlayer(lobby(), randomUUID(), "Cora", "archer", prototype);
+    const active = resolve(party, null, { type: "START" }, prototype, () => 1);
+    active.enemies[0].hp = 7;
+    const saved = reload(active);
+    expect(saved.enemies).toEqual(active.enemies);
+    for (const id of [null, saved.players[0].id]) {
+      expect(view(saved, id).dungeon?.difficulty).toMatchObject({
+        players: 3,
+        enemyHpPercent: 130,
+        bossHpPercent: 140,
+      });
+    }
+    expect(
+      commandSchema.safeParse({
+        commandId: randomUUID(),
+        expectedRevision: party.revision,
+        action: { type: "START", difficulty: active.dungeon!.difficulty },
+      }).success,
+    ).toBe(false);
+    const tampered = structuredClone(saved);
+    tampered.dungeon!.difficulty!.enemyAttack = 1;
+    expect(() => reload(tampered)).toThrow(
+      expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
+    );
+    const old = structuredClone(saved);
+    delete old.dungeon!.difficulty;
+    old.enemies = structuredClone(party.enemies);
+    old.enemies[0].hp = 7;
+    expect(reload(old).enemies).toEqual(old.enemies);
+  });
   it("antes de abrir solo comunica la ranura al dueño, incluso al reconectar", () => {
     const game = reload(session());
     expect(game.dungeon?.treasure).toBe(true);

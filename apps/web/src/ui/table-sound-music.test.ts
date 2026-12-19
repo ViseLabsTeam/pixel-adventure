@@ -40,11 +40,12 @@ describe("partitura de la mesa", () => {
       [1, "final-boss", "boss", "siege"],
       [2, "selene", "eclipse", "undertow"],
       [3, "varkhul", "obsidian", "inferno"],
+      [3, "host", "wager", "debt"],
     ] as const) {
       const game = {
         status: "ACTIVE",
         stage,
-        dungeon: { room: 3 },
+        dungeon: { room: 3, finale: archetypeId === "host" },
         enemies: [{ archetypeId, hp: 51, maxHp: 100 }],
         bossIntroUntil: 5500,
         serverNow: 100,
@@ -58,7 +59,7 @@ describe("partitura de la mesa", () => {
       expect(tableTheme(game)).toBe("treasure");
     }
   });
-  it("mezcla dieciséis bucles diferentes sin saturación ni saltos en la unión", () => {
+  it("mezcla dieciocho bucles diferentes sin saturación ni saltos en la unión", () => {
     const hashes = new Set<string>();
     for (const theme of [
       "courtyard",
@@ -77,6 +78,8 @@ describe("partitura de la mesa", () => {
       "foundry",
       "obsidian",
       "inferno",
+      "wager",
+      "debt",
     ] as const) {
       const pcm = renderScore(theme);
       expect(pcm.length).toBeGreaterThan(scoreRate * 12);
@@ -86,6 +89,6 @@ describe("partitura de la mesa", () => {
       expect(Math.abs(pcm[0] - pcm[pcm.length - 1])).toBeLessThan(0.04);
       hashes.add(createHash("sha256").update(pcm).digest("hex"));
     }
-    expect(hashes.size).toBe(16);
+    expect(hashes.size).toBe(18);
   });
 });

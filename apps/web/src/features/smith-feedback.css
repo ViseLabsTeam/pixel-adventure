@@ -28,6 +28,21 @@
   font-size: 1.15em;
   color: #fff0d4;
 }
+.smith-notches {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0 3px;
+}
+.smith-notches i {
+  flex: 1;
+  height: 7px;
+  box-shadow: inset 0 0 0 1px #785142;
+  background: #170f19;
+}
+.smith-notches i[data-lit="true"] {
+  background: linear-gradient(#fff4bd 30%, #ffbd61 30% 70%, #ec6420 70%);
+  box-shadow: 0 0 7px #ff81256b;
+}
 .smith-icon {
   position: relative;
   width: 4em;

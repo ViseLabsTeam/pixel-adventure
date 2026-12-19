@@ -291,13 +291,6 @@
   color: var(--vault-gold);
   margin-top: 4px;
 }
-.treasure-offer summary {
-  cursor: pointer;
-  color: var(--vault-gold);
-  text-align: center;
-  font-size: 16px;
-  padding: 5px;
-}
 .vault-revealing {
   border-block: 1px solid var(--vault-rim);
   margin-block: 28px;
@@ -406,27 +399,173 @@
   margin: auto;
   padding: 12px 14px 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .vault-control > section,
+.vault-control .treasure-offer,
 .treasure-bag {
-  background: linear-gradient(145deg, #172431, #101825);
-  border: 1px solid #445369;
-  box-shadow: inset 0 0 0 3px #101624;
-  padding: 12px 14px;
+  background: linear-gradient(120deg, #1d2d38, #101820);
+  border: 2px solid #655139;
+  box-shadow:
+    inset 0 0 0 2px #101624,
+    inset 0 0 0 3px #aa864335;
+  padding: 7px 12px;
   min-width: 0;
+}
+.vault-control .treasure-offer,
+.vault-control .treasure-bag {
+  padding-block: 3px;
+}
+.vault-control summary {
+  cursor: pointer;
+  min-height: 44px;
+  list-style: none;
+}
+.vault-control summary::-webkit-details-marker {
+  display: none;
+}
+.vault-control summary::after {
+  content: "";
+  width: 12px;
+  height: 8px;
+  flex-shrink: 0;
+  background: var(--vault-gold);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 33%,
+    75% 33%,
+    75% 66%,
+    60% 66%,
+    60% 100%,
+    40% 100%,
+    40% 66%,
+    25% 66%,
+    25% 33%,
+    0 33%
+  );
+}
+.vault-control details[open] > summary::after {
+  transform: rotate(180deg);
+}
+.vault-control .treasure-offer summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 9px;
+  align-items: center;
+  padding-block: 4px;
+  color: var(--vault-gold);
+  overflow-wrap: anywhere;
+}
+.treasure-offer summary svg {
+  grid-area: 1/1/3;
+}
+.treasure-offer summary::after {
+  grid-area: 1/3/3;
+}
+.treasure-offer summary small {
+  margin-top: 0;
+}
+.vault-steps {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  color: #b6c5ce;
+  font-size: 16px;
+}
+.vault-steps li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.vault-steps li + li::before {
+  content: "";
+  width: clamp(5px, 3vw, 28px);
+  height: 2px;
+  margin-inline-start: 5px;
+  background: var(--vault-rim);
+}
+.vault-steps b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  background: #233141;
+  border: 2px solid var(--vault-rim);
+}
+.vault-steps [aria-current] {
+  color: var(--vault-gold);
+  font-weight: bold;
+}
+.vault-steps [aria-current] b {
+  background: var(--vault-gold);
+  color: var(--vault-ink);
+}
+.vault-steps [data-complete="true"] {
+  color: #77e0ad;
+}
+.vault-decision {
+  position: sticky;
+  display: grid;
+  z-index: 2;
+  margin-top: auto;
+  bottom: 0;
+  padding: 6px 0 max(8px, env(safe-area-inset-bottom));
+  background: var(--vault-ink);
+  border-top: 2px solid var(--vault-rim);
+  text-align: center;
+}
+.vault-control .vault-decision small {
+  margin: 0 0 6px;
+}
+.vault-control :is(button, summary) {
+  scroll-margin-bottom: 110px;
+}
+.vault-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2vw;
+  padding: 8px 2vw 3px;
+}
+.vault-table-footer .vault-progress {
+  padding: 0;
+}
+.vault-table-footer .road-stop {
+  max-width: 50%;
+}
+@media (min-width: 951px) {
+  .vault-scene {
+    height: clamp(425px, calc(100svh - 207px), 62vw);
+  }
+  .vault-actor {
+    max-width: max(168px, calc((100svh - 494px) * 0.9));
+  }
+  .vault-table-footer .road-status {
+    font-size: clamp(16px, 1.3vw, 21px);
+    text-wrap: balance;
+  }
+}
+@media (max-width: 950px) {
+  .vault-table-footer {
+    flex-direction: column;
+  }
+  .vault-table-footer .road-stop {
+    max-width: 100%;
+  }
 }
 .vault-control .treasure-potions {
   text-align: center;
 }
-.treasure-potions h2,
-.treasure-offer h2 {
+.treasure-potions h2 {
   font-size: 22px;
   color: var(--vault-gold);
   line-height: 1.03;
 }
-.treasure-potions p,
-.treasure-offer p {
+.treasure-potions p {
   font-size: 16px;
   margin: 6px auto;
   color: var(--vault-sky);
@@ -542,9 +681,6 @@
 .treasure-ready:hover {
   filter: brightness(1.11);
 }
-.vault-control .button.gold:active {
-  transform: translateY(2px);
-}
 .treasure-hero,
 .treasure-bag > div {
   display: flex;
@@ -567,16 +703,25 @@
   border-radius: 0;
 }
 .treasure-bag summary {
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   color: var(--vault-gold);
   font-size: 16px;
 }
 .treasure-bag > div {
-  margin-top: 8px;
+  flex-wrap: wrap;
+  padding-block: 6px;
+  border-top: 1px solid var(--vault-rim);
+}
+.vault-compare {
+  order: 1;
+  width: 100%;
 }
 .treasure-bag .button {
   padding: 6px;
-  min-height: 38px;
+  min-width: 44px;
+  min-height: 44px;
   flex-shrink: 0;
 }
 .treasure-offer .gear-details {

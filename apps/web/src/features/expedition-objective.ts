@@ -6,7 +6,9 @@ export function expeditionObjective(game: GameView) {
     const room = game.dungeon.room;
     const remaining = foes.length;
     return {
-      short: `Nivel ${game.stage} · Fase ${room}/3`,
+      short: game.dungeon.finale
+        ? "La última apuesta"
+        : `Nivel ${game.stage} · Fase ${room}/3`,
       detail: !remaining
         ? "Sala superada"
         : room === 3

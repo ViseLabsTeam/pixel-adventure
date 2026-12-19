@@ -1,6 +1,6 @@
 import type { Content, Game, Enemy, Player } from "./index";
 import { validateRoad } from "./road";
-import { validateDungeon } from "./dungeon";
+import { validateDungeon, suddenDeath } from "./dungeon";
 import { addEvent, damagePlayer, statusDamage } from "./combat";
 import { applyEffect } from "./status-effects";
 import { clearPath, distance, same } from "./targeting";
@@ -248,6 +248,7 @@ export function moonImpact(
   if (!amount) return;
   const species = enemy.archetypeId;
   if (species === "selene") {
+    if (suddenDeath(game) && game.players.some((p) => !p.hp)) return;
     const radius = selenePhase(enemy) - 1;
     const splash = Math.floor(amount / 2);
     if (!radius || !splash) return;
@@ -257,7 +258,7 @@ export function moonImpact(
         onBoard(p) &&
         distance(p, target) <= radius &&
         clearPath(game, target, p)
-      )
+      ) {
         statusDamage(
           game,
           p,
@@ -265,6 +266,8 @@ export function moonImpact(
           damagePlayer(p, splash),
           enemy.id,
         );
+        if (!p.hp && suddenDeath(game)) return;
+      }
     return;
   }
   if (!target.hp) return;

@@ -23,6 +23,7 @@ it("da reconocimiento al apoyo y respeta empates", () => {
     kills: 1,
     damageTaken: 5,
     criticals: 1,
+    dodges: 0,
     healing: 10,
     equipmentFound: 2,
   });
@@ -33,4 +34,12 @@ it("no inventa líderes en un guardado sin datos", () => {
   const result = expeditionResults([{ id: "old", name: "Ruy" }]);
   expect(result.leaders).toEqual([]);
   expect(result.honors.old).toEqual([]);
+});
+it("reconoce los esquives al elegir la figura", () => {
+  const result = expeditionResults([
+    ada,
+    { ...luz, battleStats: { ...luz.battleStats, dodges: 1 } },
+  ]);
+  expect(result.leaders.map((p) => p.id)).toEqual(["b"]);
+  expect(result.honors.b).toContain("Intocable");
 });

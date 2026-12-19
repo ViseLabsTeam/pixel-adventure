@@ -1,22 +1,15 @@
 import { travelerName } from "../ui/party";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUp,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   Swords,
-  Shield,
-  Sparkles,
   Backpack,
   BookOpen,
   Gift,
   FlaskConical,
-  Crosshair,
-  Wind,
-  WandSparkles,
-  MoveHorizontal,
-  Eye,
   EyeOff,
 } from "lucide-react";
 import { classes, abilities, combatPresentation } from "@umbral/content";
@@ -30,6 +23,10 @@ import { DiceRoll } from "../ui/dice-roll";
 import { InventoryDialog, type InventorySelection } from "./inventory-dialog";
 import { HeroInventory, HeroSheet } from "./hero-journal";
 import { SkillBar } from "./skill-bar";
+import { Rescue } from "./rescue";
+import { CombatWheel } from "./combat-wheel";
+import { ComboHint } from "./elite-combos";
+import { useControlHaptics } from "./use-control-haptics";
 import { siteActions } from "./site-actions";
 import { StatusGuide, StatusBadges } from "./status-guide";
 import { PassiveGuide } from "./passive-guide";
@@ -38,6 +35,8 @@ import { UltimatePreview } from "./ultimate-preview";
 import { combatNotice } from "./combat-notice";
 import { Tactics, inDanger } from "./boss-intro";
 import "./stealth.css";
+import { TurnClock, WatchPanel, outOfRange, turnAdvice } from "./turn-guidance";
+import "./control-grimoire.css";
 import { perceivedEnemies, perceptionRange } from "./perceived-enemies";
 import { expeditionObjective } from "./expedition-objective";
 import type { Preferences } from "../ui/shared";
@@ -58,6 +57,13 @@ export function Controller({
   preferences: Preferences;
 }) {
   const { game, connected, pending, command, select } = connection;
+  // El ancla pertenece al estado recibido y sobrevive al cambio de pestaña.
+  const receivedAt = useMemo(() => performance.now(), [game?.serverNow]);
+  useControlHaptics(
+    connection,
+    session.playerId,
+    preferences.vibration !== false,
+  );
   const [target, setTarget] = useState("");
   const [selectedAbility, setSelectedAbility] = useState<Ability>("basic");
   const [view, setView] = useState<"character" | "inventory" | "sheet">(
@@ -122,8 +128,11 @@ export function Controller({
   const enemiesInRange =
     actor && game ? perceivedEnemies(actor, game.enemies) : [];
   const enemyIdsInRange = enemiesInRange.map((enemy) => enemy.id);
+  const exhausted = !!game?.dungeon && game.actionUsed && !game.pendingAttack;
+  const locked = !!game?.wheel || exhausted || !!game?.paused;
   useEffect(() => {
-    if (!game || !actor || attackInFlight || game.pendingAttack) return;
+    if (!game || !actor || attackInFlight || game.pendingAttack || locked)
+      return;
     const next =
       actor.classId === "paladin" && selectedAbility !== "basic"
         ? ""
@@ -145,6 +154,7 @@ export function Controller({
     enemyIdsInRange.join("|"),
     selectedAbility,
     attackInFlight,
+    locked,
     game?.pendingAttack?.targetId,
   ]);
   if (!game) return null;
@@ -156,6 +166,7 @@ export function Controller({
     active &&
     connected &&
     !pending &&
+    !locked &&
     !connection.animating &&
     !game.storageError;
   const canMove = enabled && game.phase === "MOVEMENT" && game.movementLeft > 0,
@@ -193,6 +204,11 @@ export function Controller({
     (selectedAbility === "special" || nearbyEnemies.length > 0);
   const canRollDamage =
     enabled && !!game.pendingAttack && game.pendingAttack.actorId === player.id;
+  const combinedAttack =
+    !!game.dungeon &&
+    !game.pendingAttack &&
+    (!paladinAbility || selectedAbility === "ultimate");
+  const canRollBoth = paladinAbility ? canCastPaladin : canRollAttack;
   const selectedItem = inventorySelection
     ? game.items[inventorySelection.itemId]
     : undefined;
@@ -230,30 +246,38 @@ export function Controller({
   const nearby = siteActions(game, player);
   const classInfo = classes[player.classId];
   const objective = expeditionObjective(attackInFlight && prior ? prior : game);
-  const stats = [
-    { label: "Precisión", value: shownPlayer.stats.accuracy, Icon: Crosshair },
-    { label: "Esquive", value: shownPlayer.stats.dodge, Icon: Eye },
-    { label: "Agilidad", value: shownPlayer.stats.agility, Icon: Wind },
-    { label: "Defensa física", value: shownPlayer.stats.defense, Icon: Shield },
-    {
-      label: "Resistencia mágica",
-      value: shownPlayer.stats.resistance,
-      Icon: Sparkles,
-    },
-    { label: "Alcance", value: shownPlayer.stats.range, Icon: MoveHorizontal },
-    {
-      label: "Daño físico",
-      value: shownPlayer.stats.physicalDamage ?? classInfo.demoDamage.physical,
-      Icon: Swords,
-    },
-    {
-      label: "Daño mágico",
-      value: shownPlayer.stats.magicDamage ?? classInfo.demoDamage.magic,
-      Icon: WandSparkles,
-    },
-  ];
+  const danger = inDanger(visibleGame, shownPlayer);
+  const waiting = !active && game.status === "ACTIVE";
+  const selectedEnemy = shownEnemies.find((enemy) => enemy.id === target);
+  const advice = turnAdvice(game, shownPlayer, selectedAbility, selectedEnemy, {
+    roll: canRollMovement,
+    move: canMove,
+    attack: canRollBoth,
+    damage: canRollDamage,
+    danger,
+    waiting,
+    busy:
+      !connected || !!pending || connection.animating || !!game.storageError,
+  });
   return (
-    <main className="controller" data-hero={player.classId}>
+    <main className="controller grimoire" data-hero={player.classId}>
+      {game.wheel?.playerId === player.id &&
+        !game.paused &&
+        connected &&
+        !game.storageError &&
+        !(pending && connection.error) && (
+          <CombatWheel
+            key={game.revision}
+            game={game}
+            wheel={game.wheel}
+            wheelOrigin={connection.wheelOrigin}
+            disabled={!!pending}
+            rejected={!!connection.error && !pending}
+            onStop={(frameMs) =>
+              command({ type: "STOP_WHEEL", frameMs }, game.revision)
+            }
+          />
+        )}
       <nav
         className="controller-tabs"
         role="tablist"
@@ -306,7 +330,7 @@ export function Controller({
       >
         <div
           className={`turn-banner ${active ? "my-turn" : ""}`}
-          data-danger={inDanger(visibleGame, shownPlayer)}
+          data-danger={danger}
         >
           <span className="live-dot" aria-hidden="true" />
           <div>
@@ -321,7 +345,11 @@ export function Controller({
                       ? "La expedición ha caído"
                       : active
                         ? "Es tu turno"
-                        : `Turno de ${current ? travelerName(current, game.players.length) : "la mesa"}`}
+                        : current
+                          ? game.players.length > 4
+                            ? `Juega J${current.slot + 1}`
+                            : `Juega ${current.name}`
+                          : "Turno de la mesa"}
             </strong>
             <small>
               RONDA {game.round} ·{" "}
@@ -329,11 +357,15 @@ export function Controller({
                 ? "ESPERANDO AL GRUPO"
                 : connection.animating
                   ? "ESPERANDO A QUE TERMINE"
-                  : game.actionUsed
-                    ? "ACCIÓN REALIZADA"
-                    : game.phase === "MOVEMENT"
-                      ? "MOVIMIENTO"
-                      : "ACCIÓN"}
+                  : game.wheel
+                    ? game.wheel.kind === "attack"
+                      ? "IMPACTO"
+                      : "ESQUIVE"
+                    : game.actionUsed
+                      ? "ACCIÓN REALIZADA"
+                      : game.phase === "MOVEMENT"
+                        ? "MOVIMIENTO"
+                        : "ACCIÓN"}
             </small>
           </div>
           {visibleGame.dungeon ? (
@@ -367,9 +399,11 @@ export function Controller({
               kind={
                 shownRoll.kind === "DICE"
                   ? "movement"
-                  : shownRoll.kind === "ATTACK_D6"
-                    ? "d6"
-                    : "d20"
+                  : shownRoll.dice?.length === 2
+                    ? "attack"
+                    : shownRoll.kind === "ATTACK_D6"
+                      ? "d6"
+                      : "d20"
               }
               reveal
               reducedMotion={preferences.reducedMotion}
@@ -407,27 +441,6 @@ export function Controller({
             </div>
             <p>{classes[player.classId].title}</p>
             <Health hp={shownPlayer.hp} max={shownPlayer.stats.maxHp} label />
-            <div className="stat-grid" aria-label="Estadísticas del personaje">
-              {stats.map(({ label, value, Icon }) => (
-                <div
-                  className="stat-entry"
-                  key={label}
-                  title={`${label}: ${value}`}
-                >
-                  <Icon size={13} aria-hidden="true" />
-                  <span>{label}</span>
-                  <b>{value}</b>
-                  <i
-                    className="stat-meter"
-                    style={
-                      {
-                        "--stat-fill": `${Math.min(value, 10) * 10}%`,
-                      } as CSSProperties
-                    }
-                  />
-                </div>
-              ))}
-            </div>
           </div>
           <img
             src={classInfo.idlePortrait}
@@ -435,300 +448,377 @@ export function Controller({
           />
           <ResourceBar classId={player.classId} value={shownPlayer.resource} />
         </section>
-        <div className="control-columns">
-          <section
-            className="panel movement-panel"
-            data-ready={active && game.phase === "MOVEMENT"}
-          >
-            <div className="panel-heading">
-              <h2
-                data-sight={
-                  stealth === undefined
-                    ? undefined
-                    : stealth
-                      ? "hidden"
-                      : watching
-                        ? "alert"
-                        : "searching"
-                }
+
+        <div className="turn-advice" data-danger={danger} data-active={active}>
+          <span role="status">
+            {danger ? "! " : "✦ "}
+            {advice}
+          </span>
+          {view === "character" && (
+            <TurnClock game={game} receivedAt={receivedAt} />
+          )}
+        </div>
+        {waiting ? (
+          <WatchPanel game={visibleGame} player={shownPlayer} />
+        ) : (
+          <>
+            <div className="control-columns">
+              <section
+                className="panel movement-panel"
+                data-ready={canRollMovement || canMove}
               >
-                {player.effects?.some((e) => e.kind === "root")
-                  ? "Raíces"
-                  : stealth !== undefined
-                    ? stealth
-                      ? "Sigilo"
-                      : watching
-                        ? "¡Alerta!"
-                        : "Buscando"
-                    : game.encounterMode === "EXPLORATION"
-                      ? "Exploración"
-                      : "Movimiento"}
-              </h2>
-              <span>{game.movementLeft} CASILLAS</span>
-            </div>
-            <button
-              className="dice-button"
-              aria-label="Tirar movimiento D6"
-              disabled={!canRollMovement}
-              onClick={() => command({ type: "ROLL_MOVEMENT" })}
-            >
-              <DieButtonArt
-                sides={6}
-                enabled={canRollMovement}
-                reducedMotion={preferences.reducedMotion}
-              />
-              <span className="die-button-label">
-                {game.movementMode === "EXPLORATION"
-                  ? "Sin tirada"
-                  : game.movementRoll === null || movementRolling
-                    ? "Tirar D6"
-                    : `D6: ${game.movementRoll}`}
-              </span>
-            </button>
-            <div className="dpad">
-              <button
-                className="up"
-                aria-label="Mover arriba"
-                disabled={!canMove}
-                onClick={() => command({ type: "MOVE_STEP", direction: "UP" })}
+                <div className="panel-heading">
+                  <h2
+                    data-sight={
+                      stealth === undefined
+                        ? undefined
+                        : stealth
+                          ? "hidden"
+                          : watching
+                            ? "alert"
+                            : "searching"
+                    }
+                  >
+                    {player.effects?.some((e) => e.kind === "root")
+                      ? "Raíces"
+                      : stealth !== undefined
+                        ? stealth
+                          ? "Sigilo"
+                          : watching
+                            ? "¡Alerta!"
+                            : "Buscando"
+                        : game.encounterMode === "EXPLORATION"
+                          ? "Exploración"
+                          : "Movimiento"}
+                  </h2>
+                  <span>{game.movementLeft} CASILLAS</span>
+                </div>
+                <button
+                  className="dice-button"
+                  data-recommended={canRollMovement && (!canRollBoth || danger)}
+                  aria-label="Tirar movimiento D6"
+                  disabled={!canRollMovement}
+                  onClick={() => command({ type: "ROLL_MOVEMENT" })}
+                >
+                  <DieButtonArt
+                    sides={6}
+                    enabled={canRollMovement}
+                    reducedMotion={preferences.reducedMotion}
+                  />
+                  <span className="die-button-label">
+                    {game.movementMode === "EXPLORATION"
+                      ? "Sin tirada"
+                      : game.movementRoll === null || movementRolling
+                        ? "Tirar D6"
+                        : `D6: ${game.movementRoll}`}
+                  </span>
+                </button>
+                <div
+                  className="dpad"
+                  data-recommended={canMove && (!canRollBoth || danger)}
+                >
+                  <button
+                    className="up"
+                    aria-label="Mover arriba"
+                    disabled={!canMove}
+                    onClick={() =>
+                      command({ type: "MOVE_STEP", direction: "UP" })
+                    }
+                  >
+                    <ArrowUp />
+                  </button>
+                  <button
+                    className="left"
+                    aria-label="Mover izquierda"
+                    disabled={!canMove}
+                    onClick={() =>
+                      command({ type: "MOVE_STEP", direction: "LEFT" })
+                    }
+                  >
+                    <ArrowLeft />
+                  </button>
+                  <span className="dpad-center">✦</span>
+                  <button
+                    className="right"
+                    aria-label="Mover derecha"
+                    disabled={!canMove}
+                    onClick={() =>
+                      command({ type: "MOVE_STEP", direction: "RIGHT" })
+                    }
+                  >
+                    <ArrowRight />
+                  </button>
+                  <button
+                    className="down"
+                    aria-label="Mover abajo"
+                    disabled={!canMove}
+                    onClick={() =>
+                      command({ type: "MOVE_STEP", direction: "DOWN" })
+                    }
+                  >
+                    <ArrowDown />
+                  </button>
+                </div>
+              </section>
+              <section
+                className="panel attack-panel"
+                data-ready={canRollBoth || canRollDamage}
               >
-                <ArrowUp />
-              </button>
-              <button
-                className="left"
-                aria-label="Mover izquierda"
-                disabled={!canMove}
-                onClick={() =>
-                  command({ type: "MOVE_STEP", direction: "LEFT" })
-                }
-              >
-                <ArrowLeft />
-              </button>
-              <span className="dpad-center">✦</span>
-              <button
-                className="right"
-                aria-label="Mover derecha"
-                disabled={!canMove}
-                onClick={() =>
-                  command({ type: "MOVE_STEP", direction: "RIGHT" })
-                }
-              >
-                <ArrowRight />
-              </button>
-              <button
-                className="down"
-                aria-label="Mover abajo"
-                disabled={!canMove}
-                onClick={() =>
-                  command({ type: "MOVE_STEP", direction: "DOWN" })
-                }
-              >
-                <ArrowDown />
-              </button>
-            </div>
-          </section>
-          <section className="panel attack-panel" data-ready={canAct}>
-            <div className="panel-heading">
-              <h2>Tu acción</h2>
-              {preview?.valid ? (
-                <UltimatePreview
-                  name={abilities[player.classId].ultimate}
-                  preview={preview}
-                  enemies={shownEnemies}
-                />
-              ) : (
-                <span>UNA POR TURNO</span>
-              )}
-            </div>
-            <label className="field-label">
-              {paladinAbility ? "Efecto de la habilidad" : "Elegí un objetivo"}
-            </label>
-            {paladinAbility && (
-              <p className="muted">
-                {selectedAbility === "special"
-                  ? "Aumenta tu armadura y resistencia mágica un 75%. Los aliados vivos a una casilla al activar reciben un 25%, sin diagonales. No causa daño."
-                  : "Daña a los enemigos en las ocho casillas alrededor de tu personaje." +
-                    (stealth ? " Sigilo ×1,50 sin D6." : "")}
-              </p>
-            )}
-            {!paladinAbility && (
-              <div className="target-list">
-                {shownEnemies.map((enemy) => {
-                  const shot = aim(shownTargets[enemy.id], selectedAbility);
-                  return (
-                    <button
-                      key={enemy.id}
-                      disabled={!!game.pendingAttack}
-                      aria-pressed={target === enemy.id}
-                      className={target === enemy.id ? "selected" : ""}
-                      onClick={() => {
-                        if (game.pendingAttack) return;
-                        setTarget(enemy.id);
-                        select(enemy.id);
-                      }}
-                    >
-                      <span>
-                        {enemy.vision?.state === "alert"
-                          ? "! "
-                          : enemy.vision?.state === "searching"
-                            ? "? "
-                            : ""}
-                        {enemy.name}
-                        <small>
-                          {enemy.hp}/{enemy.maxHp} vida
-                          <StatusBadges entity={enemy} />
-                        </small>
-                      </span>
-                      <b>
-                        {shot?.valid
-                          ? `${shot.chance}%`
-                          : selectedAbility === "ultimate"
-                            ? "Sin tiro"
-                            : "Lejos"}
-                      </b>
-                    </button>
-                  );
-                })}
-                {shownEnemies.length === 0 && (
+                <div className="panel-heading">
+                  <h2>Tu acción</h2>
+                  {preview?.valid ? (
+                    <UltimatePreview
+                      name={abilities[player.classId].ultimate}
+                      preview={preview}
+                      enemies={shownEnemies}
+                    />
+                  ) : (
+                    <span>UNA POR TURNO</span>
+                  )}
+                </div>
+                <label className="field-label">
+                  {paladinAbility
+                    ? "Efecto de la habilidad"
+                    : "Elegí un objetivo"}
+                </label>
+                {paladinAbility && (
                   <p className="muted">
-                    {game.enemies.some((enemy) => enemy.hp > 0)
-                      ? `No percibís enemigos a ${perceptionRange} casillas.`
-                      : "El patio está despejado."}
+                    {selectedAbility === "special"
+                      ? "Aumenta tu armadura y resistencia mágica un 75%. Los aliados vivos a una casilla al activar reciben un 25%, sin diagonales. No causa daño."
+                      : "Daña a los enemigos en las ocho casillas alrededor de tu personaje." +
+                        (stealth ? " Sigilo ×1,50 sin D6." : "")}
                   </p>
                 )}
-              </div>
-            )}
-            <SkillBar
-              player={shownPlayer}
-              selected={selectedAbility}
-              select={setSelectedAbility}
-              disabled={!canAct || !!game.pendingAttack}
-            />
-            {paladinAbility && (
-              <button
-                className="button primary"
-                disabled={!canCastPaladin}
-                onClick={() =>
-                  command({
-                    type: "CAST_PALADIN",
-                    ability:
-                      selectedAbility === "ultimate" ? "ultimate" : "special",
-                  })
-                }
-              >
-                Activar {abilities.paladin[selectedAbility]}
-              </button>
-            )}
-            {(!paladinAbility || canRollDamage) && (
-              <div className="attack-dice-pair" aria-label="Dados de ataque">
                 {!paladinAbility && (
+                  <div className="target-list">
+                    {shownEnemies.map((enemy) => {
+                      const shot = aim(shownTargets[enemy.id], selectedAbility);
+                      return (
+                        <button
+                          key={enemy.id}
+                          disabled={locked || !!game.pendingAttack}
+                          aria-pressed={target === enemy.id}
+                          className={target === enemy.id ? "selected" : ""}
+                          onClick={() => {
+                            if (game.pendingAttack) return;
+                            setTarget(enemy.id);
+                            select(enemy.id);
+                          }}
+                        >
+                          <span>
+                            {enemy.vision?.state === "alert"
+                              ? "! "
+                              : enemy.vision?.state === "searching"
+                                ? "? "
+                                : ""}
+                            {enemy.name}
+                            <small>
+                              {enemy.hp}/{enemy.maxHp} vida
+                              <StatusBadges entity={enemy} />
+                            </small>
+                          </span>
+                          <b>
+                            {shot?.valid
+                              ? `${shot.chance}%`
+                              : selectedAbility === "ultimate" ||
+                                  !outOfRange(shownPlayer, enemy)
+                                ? "Sin tiro"
+                                : "Lejos"}
+                          </b>
+                        </button>
+                      );
+                    })}
+                    {shownEnemies.length === 0 && (
+                      <p className="muted">
+                        {game.enemies.some((enemy) => enemy.hp > 0)
+                          ? `No percibís enemigos a ${perceptionRange} casillas.`
+                          : "El patio está despejado."}
+                      </p>
+                    )}
+                  </div>
+                )}
+                <ComboHint
+                  player={shownPlayer}
+                  game={game}
+                  enemy={selectedEnemy}
+                />
+                <SkillBar
+                  player={shownPlayer}
+                  selected={selectedAbility}
+                  select={setSelectedAbility}
+                  disabled={!canAct || !!game.pendingAttack}
+                />
+                {paladinAbility && !combinedAttack && (
                   <button
-                    className="die-button attack-die"
-                    aria-label={`Tirar D20 para ${selectedAbility === "basic" ? "ataque básico" : selectedAbility === "special" ? "especial" : "ulti"}`}
-                    disabled={!canRollAttack}
+                    className="button primary"
+                    disabled={!canCastPaladin}
                     onClick={() =>
                       command({
-                        type: "ATTACK",
-                        targetId: target,
-                        ability: selectedAbility,
+                        type: "CAST_PALADIN",
+                        ability:
+                          selectedAbility === "ultimate"
+                            ? "ultimate"
+                            : "special",
                       })
+                    }
+                  >
+                    Activar {abilities.paladin[selectedAbility]}
+                  </button>
+                )}
+                {combinedAttack && (
+                  <button
+                    type="button"
+                    className="attack-die combined-attack"
+                    data-recommended={
+                      canRollBoth && !(danger && (canMove || canRollMovement))
+                    }
+                    aria-label={`Tirar D20 y D6 para ${selectedAbility === "basic" ? classInfo.attack : abilities[player.classId][selectedAbility]}`}
+                    disabled={!canRollBoth}
+                    onClick={() =>
+                      command(
+                        paladinAbility
+                          ? { type: "CAST_PALADIN", ability: "ultimate" }
+                          : {
+                              type: "ATTACK",
+                              targetId: target,
+                              ability: selectedAbility,
+                            },
+                        game.revision,
+                      )
                     }
                   >
                     <DieButtonArt
                       sides={20}
-                      enabled={canRollAttack}
+                      enabled={canRollBoth}
                       reducedMotion={preferences.reducedMotion}
                     />
-                    <span>D20 · ataque</span>
-                  </button>
-                )}
-                {stealth && !canRollDamage ? (
-                  <div
-                    className="surprise-bonus"
-                    aria-label="Ataque sorpresa. Si impactás, daño por 1,50 sin tirar el D6."
-                  >
-                    <EyeOff size={18} aria-hidden />
-                    <strong>×1,50</strong>
-                    <span>Sin D6</span>
-                  </div>
-                ) : (
-                  <button
-                    className="die-button attack-die"
-                    aria-label="Tirar D6 para calcular el daño"
-                    disabled={!canRollDamage}
-                    onClick={() => command({ type: "ROLL_ATTACK_D6" })}
-                  >
                     <DieButtonArt
                       sides={6}
-                      enabled={canRollDamage}
+                      enabled={canRollBoth}
                       reducedMotion={preferences.reducedMotion}
                     />
-                    <span>D6 · daño</span>
+                    <span>Tirar D20 + D6</span>
                   </button>
                 )}
-              </div>
-            )}
-            {nearby.length > 0 && active && !game.actionUsed && (
-              <div
-                className={
-                  game.stage === 2
-                    ? "nearby-actions lunar-actions"
-                    : "nearby-actions"
-                }
-                aria-label="Interacciones disponibles"
-              >
-                {nearby.map((object) => (
-                  <button
-                    key={object.id}
-                    className="button small"
-                    title={object.description}
-                    disabled={!canAct || object.disabled}
-                    onClick={() =>
-                      command({ type: "INTERACT", targetId: object.id })
-                    }
+                {!combinedAttack && (!paladinAbility || canRollDamage) && (
+                  <div
+                    className="attack-dice-pair"
+                    aria-label="Dados de ataque"
                   >
-                    {object.label}
-                  </button>
-                ))}
+                    {!paladinAbility && (
+                      <button
+                        className="die-button attack-die"
+                        aria-label={`Tirar D20 para ${selectedAbility === "basic" ? "ataque básico" : selectedAbility === "special" ? "especial" : "ulti"}`}
+                        disabled={!canRollAttack}
+                        onClick={() =>
+                          command({
+                            type: "ATTACK",
+                            targetId: target,
+                            ability: selectedAbility,
+                          })
+                        }
+                      >
+                        <DieButtonArt
+                          sides={20}
+                          enabled={canRollAttack}
+                          reducedMotion={preferences.reducedMotion}
+                        />
+                        <span>D20 · ataque</span>
+                      </button>
+                    )}
+                    {stealth && !canRollDamage ? (
+                      <div
+                        className="surprise-bonus"
+                        aria-label="Ataque sorpresa. Si impactás, daño por 1,50 sin tirar el D6."
+                      >
+                        <EyeOff size={18} aria-hidden />
+                        <strong>×1,50</strong>
+                        <span>Sin D6</span>
+                      </div>
+                    ) : (
+                      <button
+                        className="die-button attack-die"
+                        aria-label="Tirar D6 para calcular el daño"
+                        disabled={!canRollDamage}
+                        onClick={() => command({ type: "ROLL_ATTACK_D6" })}
+                      >
+                        <DieButtonArt
+                          sides={6}
+                          enabled={canRollDamage}
+                          reducedMotion={preferences.reducedMotion}
+                        />
+                        <span>D6 · daño</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+                {nearby.length > 0 && active && !game.actionUsed && (
+                  <div
+                    className={
+                      game.stage === 2
+                        ? "nearby-actions lunar-actions"
+                        : "nearby-actions"
+                    }
+                    aria-label="Interacciones disponibles"
+                  >
+                    {nearby.map((object) => (
+                      <button
+                        key={object.id}
+                        className="button small"
+                        title={object.description}
+                        disabled={!canAct || object.disabled}
+                        onClick={() =>
+                          command({ type: "INTERACT", targetId: object.id })
+                        }
+                      >
+                        {object.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+            <section
+              className="panel potion-panel"
+              data-tonic={!!player.tonic}
+              aria-label="Pociones"
+            >
+              <div className="panel-heading">
+                <h2>Pociones{player.tonic ? " · Furia +3" : ""}</h2>
+                <span>{player.potions.filter(Boolean).length} / 4</span>
               </div>
-            )}
-          </section>
-        </div>
-        <section className="panel potion-panel" aria-label="Pociones">
-          <div className="panel-heading">
-            <h2>Pociones{player.tonic ? " · Furia +3" : ""}</h2>
-            <span>{player.potions.filter(Boolean).length} / 4</span>
-          </div>
-          <div className="quick-items" aria-label="Consumibles rápidos">
-            {player.potions.map((id, index) => {
-              const item = id ? game.items[id] : undefined;
-              const usable =
-                !!item && (item.heal > 0 || item.restoreResource > 0);
-              return (
-                <button
-                  key={index}
-                  disabled={!canAct || !usable}
-                  onClick={() =>
-                    item &&
-                    setInventorySelection({
-                      origin: "potion",
-                      itemId: item.id,
-                      revision: game.revision,
-                    })
-                  }
-                  title={
-                    usable
-                      ? `Usar ${item.name}`
-                      : `Espacio ${index + 1} sin consumible`
-                  }
-                >
-                  <FlaskConical size={15} aria-hidden="true" />
-                  <span>{usable ? item.name : `Poción ${index + 1}`}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+              <div className="quick-items" aria-label="Consumibles rápidos">
+                {player.potions.map((id, index) => {
+                  const item = id ? game.items[id] : undefined;
+                  const usable =
+                    !!item && (item.heal > 0 || item.restoreResource > 0);
+                  return (
+                    <button
+                      key={index}
+                      disabled={!canAct || !usable}
+                      onClick={() =>
+                        item &&
+                        setInventorySelection({
+                          origin: "potion",
+                          itemId: item.id,
+                          revision: game.revision,
+                        })
+                      }
+                      title={
+                        usable
+                          ? `Usar ${item.name}`
+                          : `Espacio ${index + 1} sin consumible`
+                      }
+                    >
+                      <FlaskConical size={15} aria-hidden="true" />
+                      <span>{usable ? item.name : `Poción ${index + 1}`}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </>
+        )}
       </div>
       <div
         id="panel-inventory"
@@ -761,18 +851,43 @@ export function Controller({
         )}
       </div>
       <div className="controller-footer">
-        <span role="status" className={notice ? "combat-notice" : undefined}>
-          {notice ||
-            (lastDice
-              ? `Últimos dados: ${lastDice.join(" · ")}`
-              : "Los dados esperan su momento.")}
-        </span>
+        {view !== "character" && (
+          <TurnClock game={game} receivedAt={receivedAt} />
+        )}
+        {visibleGame.dungeon &&
+        visibleGame.status === "ACTIVE" &&
+        (!notice || (active && !game.actionUsed && !game.pendingAttack)) &&
+        visibleGame.players.some((p) => p.hp === 0 && !p.crossed) ? (
+          <Rescue
+            key={visibleGame.revision}
+            game={visibleGame}
+            player={shownPlayer}
+            enabled={canAct && !attackInFlight && !game.pendingAttack}
+            revive={(targetId, revision) =>
+              command({ type: "REVIVE", targetId }, revision)
+            }
+          />
+        ) : (
+          <span role="status" className={notice ? "combat-notice" : undefined}>
+            {notice ||
+              (lastDice
+                ? `Últimos dados: ${lastDice.join(" · ")}`
+                : active
+                  ? "Tu turno"
+                  : "En espera")}
+          </span>
+        )}
         <button
-          className="button gold"
+          className="button end-turn"
           disabled={!enabled}
           onClick={() => command({ type: "END_TURN" })}
         >
-          Finalizar turno <ArrowRight size={16} />
+          {game.wheel?.kind === "dodge"
+            ? "Fase enemiga"
+            : active && exhausted
+              ? "Pasando turno"
+              : "Finalizar turno"}{" "}
+          <ArrowRight size={16} />
         </button>
       </div>
       {inventorySelection && selectedItem && (

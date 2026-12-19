@@ -69,10 +69,11 @@ export function expireEffects(target: Carrier) {
     applyEffect(target, "frost", frozen.sourceId);
 }
 
-export function armor(target: Carrier & { defense: number }) {
+export function armor(target: Carrier & { defense: number; elite?: string }) {
+  const defense = target.defense + (target.elite === "armored" ? 4 : 0);
   return findEffect(target, "sunder")
-    ? Math.max(0, Math.floor(target.defense * 0.6))
-    : target.defense;
+    ? Math.max(0, Math.floor(defense * 0.6))
+    : defense;
 }
 
 export function markedDamage(target: Carrier, amount: number) {

@@ -60,7 +60,7 @@ export const classes = {
     idlePortrait: "/assets/druida/generated/idle-portrait.webp",
     demoDamage: { physical: 1, magic: 7 },
     attack: "Espina silvestre",
-    range: 3,
+    range: 2,
   },
   bard: {
     name: "Bardo",
@@ -72,7 +72,7 @@ export const classes = {
     idlePortrait: "/assets/bardo/generated/idle-portrait.webp",
     demoDamage: { physical: 2, magic: 6 },
     attack: "Nota punzante",
-    range: 3,
+    range: 2,
   },
 } as const;
 export type ClassId = keyof typeof classes;

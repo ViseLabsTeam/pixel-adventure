@@ -6,6 +6,7 @@ export const columns = [
   ["healing", "PV curados", "Manos de luz"],
   ["kills", "Bajas", "Cazador"],
   ["criticals", "Críticos", "Golpe certero"],
+  ["dodges", "Esquives", "Intocable"],
   ["equipmentFound", "Piezas", "Coleccionista"],
 ] as const;
 export function expeditionResults(
@@ -17,6 +18,7 @@ export function expeditionResults(
     healing: 0,
     kills: 0,
     criticals: 0,
+    dodges: 0,
     equipmentFound: 0,
   };
   const honors: Record<string, string[]> = {};
@@ -27,6 +29,7 @@ export function expeditionResults(
     return (
       s.damageDealt +
       (s.healing ?? 0) * 2 +
+      (s.dodges ?? 0) * 2 +
       s.kills * 5 +
       (s.criticals ?? 0) * 3
     );

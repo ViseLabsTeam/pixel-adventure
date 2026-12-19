@@ -11,6 +11,7 @@ import {
   enablePerception,
   enableSanctuary,
   enableDungeon,
+  dungeonTurnComplete,
   dangerTiles,
   treasureSlot,
   selenePhase,
@@ -55,13 +56,38 @@ export const updates = new EventEmitter();
 updates.setMaxListeners(1000);
 
 function settleTurnClock(game: Game, now: number): Game {
-  if (game.status !== "ACTIVE") return game;
+  if (game.pausedAt !== undefined) return game;
+  // Los finales anteriores podían guardar una animación sin acuse.
+  // Se respeta animationUntil, pero la mesa final ya no emite ese acuse.
+  if (game.status !== "ACTIVE")
+    return game.animationPending ? { ...game, animationPending: false } : game;
+  if (game.wheel) {
+    const animationPending =
+      !!game.animationPending && (game.animationUntil ?? 0) > now;
+    return game.turnDeadlineAt === game.wheel.endsAt &&
+      !!game.animationPending === animationPending
+      ? game
+      : { ...game, animationPending, turnDeadlineAt: game.wheel.endsAt };
+  }
   if (game.dungeon?.treasure) {
     return game.animationPending && (game.animationUntil ?? 0) <= now
       ? { ...game, animationPending: false }
       : game;
   }
   let next = game;
+  if (
+    game.dungeon &&
+    game.actionUsed &&
+    !game.pendingAttack &&
+    (game.animationUntil ?? 0) <= now
+  ) {
+    return {
+      ...game,
+      animationPending: false,
+      turnDeadlineAt: now,
+      turnRemainingMs: 0,
+    };
+  }
   if (next.turnRemainingMs === undefined || next.turnDeadlineAt === undefined) {
     next = {
       ...next,
@@ -93,6 +119,19 @@ function clockAfterAction(
     next.turnDeadlineAt = null;
     return;
   }
+  if (next.wheel) {
+    const wait = duration ? duration + animationGraceMs : 0;
+    next.wheel.startsAt += wait;
+    next.wheel.endsAt += wait;
+    next.turnRemainingMs = next.wheel.endsAt - next.wheel.startsAt;
+    next.turnDeadlineAt = next.wheel.endsAt;
+    return;
+  }
+  if (dungeonTurnComplete(next, prototype)) {
+    next.turnRemainingMs = 0;
+    next.turnDeadlineAt = duration ? null : now;
+    return;
+  }
   const newTurn =
     next.activePlayerId !== previous.activePlayerId ||
     next.round !== previous.round;
@@ -115,22 +154,34 @@ async function expireTurnLocked(
 ) {
   const actorId = current.activePlayerId;
   if (!actorId) return current;
-  const action = current.pendingAttack
-    ? ({ type: "ROLL_ATTACK_D6" } as const)
-    : ({ type: "END_TURN" } as const);
-  const next = resolve(current, actorId, action, prototype, (sides) =>
-    randomInt(1, sides + 1),
+  const action = current.wheel
+    ? ({ type: "STOP_WHEEL" } as const)
+    : current.pendingAttack
+      ? ({ type: "ROLL_ATTACK_D6" } as const)
+      : ({ type: "END_TURN" } as const);
+  const next = resolve(
+    current,
+    actorId,
+    action,
+    prototype,
+    (sides) => randomInt(1, sides + 1),
+    now,
   );
   const duration = animationDuration(current, next, action, actorId);
   next.animationUntil = duration ? now + duration + animationGraceMs : 0;
-  next.animationPending = duration > 0;
+  next.animationPending = duration > 0 && next.status === "ACTIVE";
   clockAfterAction(current, next, now, duration);
-  const suffix = current.pendingAttack ? "damage" : "turn";
+  const suffix = current.wheel
+    ? "wheel"
+    : current.pendingAttack
+      ? "damage"
+      : "turn";
   const roomKey = current.dungeon
     ? `:${current.stage}:${current.dungeon.room}`
     : "";
+  // Una revancha o el duelo final pueden repetir sala, ronda y actor.
   const digest = hash(
-    `${current.id}${roomKey}:${current.round}:${actorId}:timeout:${suffix}`,
+    `${current.id}${roomKey}:${current.round}:${actorId}:timeout:${suffix}:${current.revision}`,
   );
   const variant = "89ab"[parseInt(digest[16], 16) % 4];
   const commandId = `${digest.slice(0, 8)}-${digest.slice(8, 12)}-8${digest.slice(13, 16)}-${variant}${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
@@ -211,13 +262,13 @@ export async function authenticate(credential: string): Promise<Auth> {
   };
 }
 export async function createCampaign(input: unknown = {}) {
-  const { mode, stage, dungeon } = createCampaignSchema.parse(input);
+  const { mode, stage, dungeon, challenge } = createCampaignSchema.parse(input);
   const id = randomUUID(),
     credential = token(),
     recoveryCode = token(),
     joinCode = code(),
     game = createGame(id, joinCode, prototype);
-  if (dungeon) enableDungeon(game, prototype, stage ?? 1);
+  if (dungeon) enableDungeon(game, prototype, stage ?? 1, challenge);
   else if (stage === 2) enableSanctuary(game, prototype);
   else {
     game.stage = 1;
@@ -504,24 +555,37 @@ function concurrentTreasure(game: Game, auth: Auth, command: Command) {
   const stop = game.roadStop;
   const personalDeal =
     type === "ROAD_DEAL" && (stop?.kind === "smith" || stop?.kind === "mimic");
+  const council = stop?.council;
+  const voting = type === "ROAD_VOTE" && !!council && !council.result;
   const gap = game.revision - command.expectedRevision;
   if (
     !room?.treasure ||
     game.status !== "ACTIVE" ||
     auth.role !== "PLAYER" ||
     !auth.playerId ||
-    (type !== "OPEN_TREASURE" && type !== "READY_ROOM" && !personalDeal) ||
+    (type !== "OPEN_TREASURE" &&
+      type !== "READY_ROOM" &&
+      !personalDeal &&
+      !voting) ||
     gap < 1 ||
     gap >= game.players.length
   )
     return false;
   const opening = type === "OPEN_TREASURE";
-  const kind = opening ? "CHEST_OPEN" : personalDeal ? "ROAD_DEAL" : "READY";
-  const actors = opening
-    ? room.claimed
-    : personalDeal
-      ? stop.deals.map((deal) => deal.playerId)
-      : room.ready;
+  const kind = voting
+    ? "ROAD_VOTE"
+    : opening
+      ? "CHEST_OPEN"
+      : personalDeal
+        ? "ROAD_DEAL"
+        : "READY";
+  const actors = voting
+    ? council.votes.map((v) => v.playerId)
+    : opening
+      ? room.claimed
+      : personalDeal
+        ? stop.deals.map((deal) => deal.playerId)
+        : room.ready;
   const recent = game.events.slice(-gap);
   if (
     recent.length !== gap ||
@@ -550,6 +614,8 @@ export async function execute(
   input: unknown,
   onlineIds: string[],
 ): Promise<Receipt> {
+  // El instante del toque se registra antes del trabajo de autenticación y SQL.
+  const receivedAt = Date.now();
   const auth = await authenticate(credential),
     command = commandSchema.parse(input),
     actor = auth.playerId ?? auth.role,
@@ -584,7 +650,10 @@ export async function execute(
         );
       return { kind: "receipt" as const, receipt: saved.result as Receipt };
     }
-    const now = Date.now();
+    const now =
+      command.action.type === "STOP_WHEEL" || command.action.type === "PAUSE"
+        ? receivedAt
+        : Date.now();
     const current = settleTurnClock(previous, now);
     if (
       current.status === "ACTIVE" &&
@@ -603,7 +672,21 @@ export async function execute(
         "STALE_REVISION",
         "La mesa se actualizó. Volvé a intentar con el estado actual.",
       );
-    if (command.action.type === "START") {
+    const pauseCommand =
+      command.action.type === "PAUSE" || command.action.type === "RESUME";
+    if (pauseCommand) {
+      if (auth.role !== "COORDINATOR")
+        throw new RuleError(
+          "FORBIDDEN",
+          "Solo quien coordina puede pausar o reanudar la partida.",
+        );
+    } else if (command.action.type === "REMATCH") {
+      if (auth.role !== "COORDINATOR")
+        throw new RuleError("FORBIDDEN", "Solo la mesa puede pedir revancha.");
+    } else if (
+      command.action.type === "START" ||
+      command.action.type === "HOST_DUEL"
+    ) {
       if (auth.role !== "COORDINATOR")
         throw new RuleError(
           "FORBIDDEN",
@@ -632,6 +715,7 @@ export async function execute(
       command.action,
       prototype,
       (sides) => randomInt(1, sides + 1),
+      now,
     );
     const duration = animationDuration(
       current,
@@ -640,7 +724,7 @@ export async function execute(
       auth.playerId,
     );
     next.animationUntil = duration ? now + duration + animationGraceMs : 0;
-    next.animationPending = duration > 0;
+    next.animationPending = duration > 0 && next.status === "ACTIVE";
     const intro =
       current.dungeon?.treasure &&
       !next.dungeon?.treasure &&
@@ -650,7 +734,20 @@ export async function execute(
       next.bossIntroUntil = now + 5500;
       next.animationUntil = next.bossIntroUntil;
     }
-    clockAfterAction(current, next, now, intro ? 5500 : duration);
+    const trick =
+      command.action.type === "START" && next.dungeon?.challenge === "tontin";
+    if (trick) {
+      next.trickUntil = now + 6500;
+      next.animationUntil = next.trickUntil;
+      next.animationPending = false;
+    }
+    if (!pauseCommand)
+      clockAfterAction(
+        current,
+        next,
+        now,
+        trick ? 6500 : intro ? 5500 : duration,
+      );
     const ids = new Set(previous.events.map((e) => e.id)),
       result: Receipt = {
         commandId: command.commandId,
@@ -701,9 +798,10 @@ export function projectView(
     }),
     ...(game.roadStop && { roadStop: game.roadStop }),
     ...(game.bossIntroUntil && { bossIntroUntil: game.bossIntroUntil }),
+    ...(game.trickUntil && { trickUntil: game.trickUntil }),
     ...(slot && { treasureSlot: slot }),
     ...(game.stage && { stage: game.stage }),
-    animationPending: game.animationPending ?? false,
+    animationPending: game.status === "ACTIVE" && !!game.animationPending,
     animationUntil: game.animationUntil ?? 0,
     serverNow: Date.now(),
     turnRemainingMs: game.turnRemainingMs ?? 0,
@@ -722,6 +820,7 @@ export function projectView(
     movementLeft: game.movementLeft,
     actionUsed: game.actionUsed,
     pendingAttack: game.pendingAttack ?? null,
+    ...(game.wheel && { wheel: game.wheel }),
     ...(game.fissure && { fissure: game.fissure }),
     players: game.players.map(
       ({ battleStats, guardRound, claimedGearLevel, ...player }) => ({
@@ -747,6 +846,8 @@ export function projectView(
         ...(archetypeId === "selene" && { lunarPhase: selenePhase(enemy) }),
         id,
         archetypeId: archetypeId ?? id,
+        ...(enemy.elite && { elite: enemy.elite }),
+        ...(enemy.revived && { revived: enemy.revived }),
         ...(effects && { effects }),
         name,
         x,
@@ -806,7 +907,7 @@ export function projectView(
     ),
     events: game.events,
     onlinePlayerIds: onlineIds,
-    paused: false,
+    paused: game.pausedAt !== undefined,
     targets: player
       ? Object.fromEntries(
           game.enemies.map((e) => [

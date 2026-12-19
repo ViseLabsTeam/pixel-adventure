@@ -41,6 +41,32 @@ export function passiveImpacts(events: Event[]) {
         });
       }
     }
+    if (cue.kind === "COMBO_ICE" || cue.kind === "COMBO_PIERCE") {
+      const attack = events
+        .slice(0, index)
+        .reverse()
+        .find(
+          (e) =>
+            e.kind === "ATTACK" &&
+            e.actorId === cue.actorId &&
+            e.targetId === cue.targetId,
+        );
+      if (!attack) continue;
+      const group = byAttack.get(attack.id) ?? { extra: [] };
+      for (let i = index + 1; events[i]?.kind === "STATUS_DAMAGE"; i++) {
+        const damage = events[i];
+        if (
+          !damage.targetId ||
+          !damage.amount ||
+          damage.actorId !== cue.actorId
+        )
+          continue;
+        group.extra.push(damage);
+        splash.add(damage.id);
+      }
+      byAttack.set(attack.id, group);
+      continue;
+    }
     if (cue.kind !== "REACTION") continue;
     const attack = events[index + 1];
     if (

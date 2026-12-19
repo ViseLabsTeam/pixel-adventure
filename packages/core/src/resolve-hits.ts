@@ -16,8 +16,9 @@ import {
 } from "./status-effects";
 import { clearPath } from "./targeting";
 import { talentBonus } from "./progression";
-import { equipmentDamage } from "./gear";
+import { completeSet, equipmentDamage, legendaryPower } from "./gear";
 import { supportOnHit } from "./support";
+import { preparedCombo, sacredMelody, strikeCombo } from "./combos";
 import { tacticalDamage } from "./dungeon-tactics";
 
 type Pending = NonNullable<Game["pendingAttack"]>;
@@ -62,6 +63,9 @@ function strike(
         ? Math.floor(armor(enemy) / 2)
         : armor(enemy);
   const flat =
+    (legendaryPower(game, player) === "accuracy" && enemy.hp * 2 > enemy.maxHp
+      ? 4
+      : 0) +
     tacticalDamage(game, player, enemy, ability) +
     equipmentDamage(game, player) +
     talentBonus(player, content, ability) +
@@ -121,9 +125,11 @@ export function resolveHits(
   targets: Enemy[],
   pending: Pending,
   d6: number | null,
+  paired = false,
 ) {
   const { ability, path, d20, targetId } = pending;
   const actorId = player.id;
+  const combos = targets.map((enemy) => preparedCombo(game, player, enemy));
   const results = targets.map((enemy, index) =>
     strike(game, content, player, enemy, pending, d6, index),
   );
@@ -138,8 +144,8 @@ export function resolveHits(
     surprise ? "ATTACK_D20" : "ATTACK_D6",
     surprise
       ? `¡Sorpresa! ${player.name} tira D20: ${d20}. Daño ×1,50 sin D6. Total: ${total}.`
-      : `${critical ? "¡Crítico! " : ""}${player.name} tira D6: ${d6}. Daño final: ${total}.`,
-    [d6 ?? d20],
+      : `${critical ? "¡Crítico! " : ""}${player.name} tira ${paired ? "D20: " + d20 + " y " : ""}D6: ${d6}. Daño final: ${total}.`,
+    paired && d6 !== null ? [d20, d6] : [d6 ?? d20],
     {
       actorId,
       targetId,
@@ -172,5 +178,61 @@ export function resolveHits(
         statusDamage(game, other, reaction, damageEnemy(player, other, 4));
     }
   }
-  if (total > 0) supportOnHit(game, content, player, ability);
+  for (const [i, combo] of combos.entries()) {
+    if (combo && results[i].amount > 0) {
+      strikeCombo(game, player, targets[i], combo, results[i].amount, targets);
+      break;
+    }
+  }
+  if (total > 0) {
+    supportOnHit(game, content, player, ability);
+    sacredMelody(game, player, ability);
+    if (player.hp > 0) triggerRelics(game, content, player, ability);
+  }
+}
+
+// Una vez por acción, incluso con varias flechas o blancos.
+function triggerRelics(
+  game: Game,
+  content: Content,
+  player: Player,
+  ability: Ability,
+) {
+  const power = legendaryPower(game, player);
+  const actorId = player.id;
+  if (power === "dodge" && player.hp < player.stats.maxHp) {
+    const amount = Math.min(4, player.stats.maxHp - player.hp);
+    player.hp += amount;
+    addEvent(
+      game,
+      "HEAL",
+      player.name + " recupera " + amount + " PV con Sed de luna.",
+      undefined,
+      {
+        actorId,
+        targetId: actorId,
+        amount,
+      },
+    );
+  }
+  const fullSet = ability === "ultimate" && completeSet(game, player);
+  if (!fullSet && !(ability === "special" && power === "agility")) return;
+  const amount = Math.min(50, content.resource.max - player.resource);
+  if (amount <= 0) return;
+  player.resource += amount;
+  addEvent(
+    game,
+    "RESOURCE",
+    player.name +
+      " recupera " +
+      amount +
+      " de recurso con " +
+      (fullSet ? "el conjunto completo." : "Eco veloz."),
+    undefined,
+    {
+      actorId,
+      targetId: actorId,
+      amount,
+    },
+  );
 }

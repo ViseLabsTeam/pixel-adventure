@@ -5,13 +5,23 @@ export const maxPlayers = 6;
 export const turnDurationMs = 45_000;
 export const campaignModeSchema = z.enum(["LOCAL", "ONLINE"]);
 export type CampaignMode = z.infer<typeof campaignModeSchema>;
+export const challengeSchema = z.enum([
+  "tontin",
+  "normal",
+  "dificil",
+  "descabellado",
+  "hardcore",
+]);
+export type Challenge = z.infer<typeof challengeSchema>;
 export const createCampaignSchema = z
   .object({
+    challenge: challengeSchema.optional(),
     mode: campaignModeSchema.default("LOCAL"),
     dungeon: z.literal(true).optional(),
     stage: z.literal(2).optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => !v.challenge || v.dungeon === true);
 export const classSchema = z.enum([
   "paladin",
   "warrior",
@@ -32,6 +42,20 @@ export const roadChoiceSchema = z.enum([
   "risk",
 ]);
 export const roadStopSchema = z.strictObject({
+  council: z
+    .strictObject({
+      kind: z.enum(["merchant", "altar", "secret", "wager", "curse"]),
+      votes: z
+        .array(
+          z.strictObject({
+            playerId: z.string().min(1),
+            accept: z.boolean(),
+          }),
+        )
+        .max(maxPlayers),
+      result: z.enum(["passed", "declined", "won", "lost"]).optional(),
+    })
+    .optional(),
   kind: z.enum(["merchant", "altar", "smith", "camp", "shrine", "mimic"]),
   deals: z
     .array(
@@ -48,8 +72,33 @@ export const travelSchema = {
   rune: z.string().min(1).optional(),
   boon: z.enum(["fury", "ward", "might", "grace", "bite"]).optional(),
 };
+export const wheelSchema = z.strictObject({
+  kind: z.enum(["attack", "dodge"]),
+  playerId: z.string().min(1).max(80),
+  enemyId: z.string().min(1).max(80),
+  ability: z.enum(["basic", "special", "ultimate"]),
+  chance: z.number().int().min(1).max(49),
+  counterChance: z.number().int().min(0).max(8).optional(),
+  periodMs: z.number().int().min(800).max(3000),
+  offset: z.number().int().min(0).max(999),
+  startsAt: z.number().int().nonnegative(),
+  endsAt: z.number().int().positive(),
+});
 export const dungeonSchema = z.strictObject({
+  finale: z.literal(true).optional(),
+  bloodPact: z.literal(true).optional(),
+  cursedRooms: z.array(z.number().int().min(1).max(8)).min(1).max(8).optional(),
+  challenge: challengeSchema.optional(),
   room: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  difficulty: z
+    .strictObject({
+      players: z.number().int().min(3).max(maxPlayers),
+      enemyHpPercent: z.number().int().min(100).max(220),
+      bossHpPercent: z.number().int().min(100).max(260),
+      enemyAttack: z.number().int().min(0).max(2),
+      bossAttack: z.number().int().min(1).max(2),
+    })
+    .optional(),
   treasure: z.boolean(),
   claimed: z.array(z.string().min(1)).max(maxPlayers),
   ready: z.array(z.string().min(1)).max(maxPlayers),
@@ -69,6 +118,7 @@ const setBonusSchema = z.strictObject({
   value: gearValue,
 });
 export const gearSchema = z.strictObject({
+  cursed: z.literal(true).optional(),
   rarity: z.enum(["rare", "epic", "legendary"]),
   affix: z.strictObject({
     stat: z.enum(["accuracy", "dodge", "agility"]),
@@ -216,6 +266,10 @@ export const commandSchema = z.strictObject({
   expectedRevision: z.number().int().nonnegative(),
   action: z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("START") }),
+    z.strictObject({ type: z.literal("REMATCH") }),
+    z.strictObject({ type: z.literal("HOST_DUEL") }),
+    z.strictObject({ type: z.literal("PAUSE") }),
+    z.strictObject({ type: z.literal("RESUME") }),
     z.strictObject({ type: z.literal("ROLL_MOVEMENT") }),
     z.strictObject({
       type: z.literal("MOVE_STEP"),
@@ -230,6 +284,7 @@ export const commandSchema = z.strictObject({
     }),
     z.strictObject({ type: z.literal("READY_ROOM") }),
     z.strictObject({ type: z.literal("ROAD_DEAL"), choice: roadChoiceSchema }),
+    z.strictObject({ type: z.literal("ROAD_VOTE"), accept: z.boolean() }),
     z.strictObject({
       type: z.literal("LEARN_TALENT"),
       talentId: talentIdSchema,
@@ -244,6 +299,14 @@ export const commandSchema = z.strictObject({
       ability: z.enum(["special", "ultimate"]),
     }),
     z.strictObject({ type: z.literal("ROLL_ATTACK_D6") }),
+    z.strictObject({
+      type: z.literal("STOP_WHEEL"),
+      frameMs: z.number().int().min(0).max(5499).optional(),
+    }),
+    z.strictObject({
+      type: z.literal("REVIVE"),
+      targetId: z.string().min(1).max(80),
+    }),
     z.strictObject({
       type: z.literal("INTERACT"),
       targetId: z.string().min(1).max(80),
@@ -288,7 +351,18 @@ export interface Stats {
   damageType: "physical" | "magic";
   damageMultiplier?: number;
 }
+export const eliteSchema = z.enum([
+  "vampiric",
+  "explosive",
+  "berserker",
+  "necromancer",
+  "armored",
+]);
+export type EliteView = z.infer<typeof eliteSchema>;
+export const comboShieldSchema = z.number().int().min(1).max(8);
+
 export interface PlayerView {
+  comboShield?: number;
   coins?: number;
   rune?: string;
   boon?: "fury" | "ward" | "might" | "grace" | "bite";
@@ -311,6 +385,7 @@ export interface PlayerView {
     kills: number;
     healing?: number;
     criticals?: number;
+    dodges?: number;
     equipmentFound?: number;
   };
   consecratedBuff?: {
@@ -343,6 +418,8 @@ export interface ItemView {
   magicDamage?: number;
 }
 export interface EnemyView {
+  elite?: EliteView;
+  revived?: true;
   lunarPhase?: 1 | 2 | 3;
   vision?: z.infer<typeof visionSchema>;
   effects?: StatusEffectView[];
@@ -355,8 +432,10 @@ export interface EnemyView {
   maxHp: number;
 }
 export interface GameView {
+  wheel?: z.infer<typeof wheelSchema>;
   dangerTiles?: { x: number; y: number }[];
   bossIntroUntil?: number;
+  trickUntil?: number;
   roadStop?: z.infer<typeof roadStopSchema>;
   dungeon?: z.infer<typeof dungeonSchema>;
   treasureSlot?: ItemView["slot"];
@@ -506,6 +585,27 @@ export const eventSchema = z
   })
   .refine((event) => {
     const { kind, dice, amount } = event;
+    if (
+      (kind === "ATTACK_D6" || kind === "ATTACK_MISS_ROLL") &&
+      dice &&
+      dice.length > 1
+    ) {
+      if (
+        dice.length !== 2 ||
+        dice[0] > 20 ||
+        dice[1] > 6 ||
+        !event.actorId ||
+        !event.targetId ||
+        !event.ability ||
+        amount === undefined
+      )
+        return false;
+      if (
+        kind === "ATTACK_MISS_ROLL" &&
+        (amount !== 0 || event.outcome !== undefined)
+      )
+        return false;
+    }
     if (event.surprise)
       return (
         (kind === "ATTACK_D20" || kind === "ATTACK") &&
@@ -521,7 +621,8 @@ export const eventSchema = z
       );
     if (event.outcome === "critical") {
       if (!amount || dice?.at(-1) !== 6) return false;
-      if (kind === "ATTACK_D6") return dice.length === 1;
+      if (kind === "ATTACK_D6")
+        return dice.length === 1 || (dice.length === 2 && dice[0] <= 20);
       return (
         (kind === "ATTACK" || kind === "ENEMY") &&
         dice.length === 2 &&
@@ -579,9 +680,11 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
     .enum(["helmet", "boots", "weapon", "chest", "gloves", "pants"])
     .optional(),
   bossIntroUntil: nonnegative.optional(),
+  trickUntil: nonnegative.optional(),
   dangerTiles: z.array(pointSchema).max(100).optional(),
   roadStop: roadStopSchema.optional(),
   dungeon: dungeonSchema.optional(),
+  wheel: wheelSchema.optional(),
   mode: campaignModeSchema,
   animationUntil: nonnegative,
   animationPending: z.boolean(),
@@ -619,6 +722,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
       pointSchema.extend({
         ...travelSchema,
         effects: playerEffectsSchema.optional(),
+        comboShield: comboShieldSchema.optional(),
         passive: passiveSchema.optional(),
         resource: nonnegative,
         id: z.uuid(),
@@ -637,6 +741,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
             kills: nonnegative,
             healing: nonnegative.optional(),
             criticals: nonnegative.optional(),
+            dodges: nonnegative.optional(),
             equipmentFound: nonnegative.optional(),
           })
           .optional(),
@@ -676,6 +781,8 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
   enemies: z.array(
     pointSchema.extend({
       effects: enemyEffectsSchema.optional(),
+      elite: eliteSchema.optional(),
+      revived: z.literal(true).optional(),
       vision: visionSchema.optional(),
       lunarPhase: z
         .union([z.literal(1), z.literal(2), z.literal(3)])

@@ -77,6 +77,8 @@ export class CampaignRoom extends Room {
         const game = await readGame(this.campaignId);
         if (
           auth.role === "PLAYER" &&
+          game.pausedAt === undefined &&
+          !game.wheel &&
           auth.playerId === game.activePlayerId &&
           (payload === null ||
             game.enemies.some((e) => e.id === payload && e.hp > 0))
@@ -243,16 +245,27 @@ export class CampaignRoom extends Room {
     clearTimeout(this.turnTimer);
     if (
       this.closing ||
+      game.pausedAt !== undefined ||
       game.status !== "ACTIVE" ||
       (game.dungeon?.treasure && !game.animationPending)
     )
       return;
     const due =
-      game.turnDeadlineAt === undefined
-        ? Date.now()
-        : game.turnDeadlineAt === null
-          ? (game.animationUntil ?? Date.now())
-          : game.turnDeadlineAt;
+      game.dungeon &&
+      !game.dungeon.treasure &&
+      !game.wheel &&
+      game.actionUsed &&
+      !game.pendingAttack
+        ? (game.animationUntil ?? Date.now())
+        : game.wheel && game.animationPending && game.animationUntil
+          ? game.animationUntil
+          : game.wheel
+            ? game.wheel.endsAt
+            : game.turnDeadlineAt === undefined
+              ? Date.now()
+              : game.turnDeadlineAt === null
+                ? (game.animationUntil ?? Date.now())
+                : game.turnDeadlineAt;
     this.turnTimer = setTimeout(
       () => {
         void tickTurn(this.campaignId)

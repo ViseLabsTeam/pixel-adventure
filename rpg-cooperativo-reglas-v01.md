@@ -6,16 +6,39 @@ Este documento consolida las decisiones de la conversación. Las reglas marcadas
 
 ## Expedición por fases en la demo
 
-Las partidas creadas desde la web usan [tres niveles de tres fases](docs/demo.md#expedición-por-fases). El acceso directo al Santuario comienza en su primera fase. Las campañas de mapa abierto conservan sus reglas de exploración, pilares, cofres y cruce individual. Las siguientes decisiones de la demo son provisionales.
+Las partidas creadas desde la web usan [tres niveles de tres fases](docs/demo.md#expedición-por-fases). El acceso directo al Santuario comienza en su primera fase. Las campañas de mapa abierto conservan sus reglas de exploración, pilares, cofres y cruce individual.
 
-- Cada sala comienza en combate. El grupo debe derrotar a todos los enemigos. Se aplica el movimiento con D6 y el equipo inicial ya está puesto. La derrota de todo el grupo termina la expedición.
+**Confirmado el 18 de diciembre de 2026.** La mesa elige un [nivel de dificultad](#nivel-de-dificultad-de-la-expedición) al crear la expedición. La fuerza rival se ajusta también a la cantidad de jugadores. Los valores de vida y ataque son provisionales.
+
+- Cada sala comienza en combate. El grupo debe derrotar a todos los enemigos, incluidos los refuerzos. Se aplica el movimiento con D6 y el equipo inicial ya está puesto. La derrota de todo el grupo termina la expedición. En muerte permanente, basta la primera baja para perder.
+- Si la dificultad permite revivir, un héroe puede gastar su acción para [auxiliar a un compañero caído](docs/combate-dungeon.md#auxiliar-a-un-compañero) en su misma casilla o a un paso horizontal o vertical. Se termina el movimiento del rescatista y se mantiene el orden de turnos. El aliado recupera provisionalmente el 30 % de sus PV máximos, redondeado hacia arriba.
 - Al despejar una sala, todos los héroes suben un nivel de personaje hasta el tope de 6. Esta experiencia sustituye la de bajas individuales y pilares en este recorrido. Los talentos se eligen entre combates.
 - Tras el último golpe se muestra la fase superada en el camino al jefe. Cada viajero, incluidos los caídos, abre un cofre propio desde el celular, sin turnos ni límite de tiempo. Elige una [poción](docs/demo.md#expedición-por-fases) para consumirla en combate.
 - La sala fija el tipo de pieza. Al abrir el cofre se sortea con igual probabilidad una de tres variantes de la clase, con bonificación de precisión, esquive o agilidad. Cada jefe garantiza un arma legendaria. La recompensa se equipa y la pieza anterior vuelve a la bolsa. Si falta espacio, el cofre sigue pendiente y todavía no se sortea. Reintentar una apertura confirmada conserva el resultado.
-- El [combate por fases](docs/combate-dungeon.md) añade marcas de peligro, afinidades, flanqueo, sinergias y ataques de oportunidad. Los jefes tienen una presentación de 5,5 segundos previa al primer turno. Sus ataques de zona se potencian al llegar al 50 % de vida.
+- El [combate por fases](docs/combate-dungeon.md) añade marcas de peligro, afinidades, flanqueo, sinergias y ataques de oportunidad. La presentación de los jefes dura 5,5 segundos. Al llegar al 50 % de vida se potencia el daño de zona y el ataque directo normal se convierte en un golpe fuerte.
 - En la sala del Rey de los Goblins, dos guardias protegen al jefe y un arquero los acompaña. El rey potencia a su escolta con [brujería](docs/combate-dungeon.md#la-guardia-del-rey). El grupo debe vencer a toda la formación.
 - El cofre otorga dos monedas. Antes de confirmar, cada viajero puede participar en un [encuentro opcional](docs/demo.md#encuentros-entre-fases). El herrero cobra una moneda por grabar una runa en el arma o la pechera equipada. Cada héroe puede tener una sola runa. El santuario misterioso admite una sola elección para toda la mesa. El tesoro final carece de encuentro.
 - La última confirmación inicia la siguiente sala. Se conserva equipo, progreso y recurso, se eliminan los estados temporales y se restaura la vida. Después se aplican los efectos del encuentro, incluida la reducción al 75 % de la vida por pacto o mordida. El tesoro del Rey conduce al Santuario y el de Selene a las Forjas del Abismo. La confirmación conjunta tras el tesoro de Varkhul otorga la victoria.
+
+### Nivel de dificultad de la expedición
+
+La elección se conserva durante las nueve salas y al recuperar la partida. Las expediciones sin selección usan **Normal**. La primera operación de balance ajusta los PV al [tamaño del grupo](docs/combate-dungeon.md#dificultad-según-el-grupo) y redondea al entero más cercano. Después se aplica el porcentaje del nivel elegido y se redondea de nuevo. El daño adicional se acumula con el bono por cantidad de jugadores y la brujería del rey. Solo modifica golpes directos.
+
+| Dificultad | Refuerzos por sala | Vida sobre el ajuste del grupo | Daño adicional | Condición de derrota |
+| --- | ---: | ---: | ---: | --- |
+| Normal | 0 | 100 % | 0 | Cae todo el grupo |
+| Difícil | 1 | 100 % | 0 | Cae todo el grupo |
+| Descabellado | 1 | 125 % | +3 | Cae todo el grupo |
+| Hardcore | 1 | 125 % | +3 | Cae un héroe |
+
+Los refuerzos se suman también a las salas de jefe y a la escolta real. Las cantidades, porcentajes y bonos son parámetros de prueba. El modo Hardcore comparte la formación y la fuerza rival de Descabellado. Si un héroe llega a 0 PV, termina la partida en ese momento, aunque aún queden aliados en pie o haya caído el último enemigo.
+
+<details>
+<summary>Diseño interno de Tontín · contiene la sorpresa de entrada</summary>
+
+Por indicación del responsable, Tontín ocupa el primer lugar del selector y aparenta ser el nivel más fácil. La mesa descubre la broma del Anfitrión al empezar la partida. Es el desafío más alto. La demo añade dos refuerzos por sala, aplica 150 % de vida sobre el ajuste del grupo y suma 5 de daño directo. Como decisión provisional de balance, comparte la muerte permanente de Hardcore.
+
+</details>
 
 ## 1. Experiencia y alcance confirmados
 
@@ -26,7 +49,7 @@ Las partidas creadas desde la web usan [tres niveles de tres fases](docs/demo.md
 - Cada celular presenta una tarjeta de personaje con estadísticas, ataques, dados habilitados cuando corresponde por turno, flechas e inventario. El personaje se desplaza solo en la pantalla compartida.
 - La salud aparece con una barra en el celular y junto al retrato del personaje en la pantalla compartida.
 - La demo debe incluir inicio, lobby, configuración y entrada a partida; las cifras actuales son valores de prueba.
-- Aventura automática. El maestro de mesa es un personaje inventado que guía al grupo y resulta ser el villano final sorpresa: pretende causar la muerte de quienes conduce. Esta revelación es información de diseño, no texto del lobby ni del control móvil. En la demo se presenta como El Anfitrión.
+- Aventura automática. El maestro de mesa se presenta como El Anfitrión. Después del tesoro de Varkhul, la compañía puede aceptar [un último duelo](docs/combate-dungeon.md#la-última-apuesta) y descubrir que el guía colecciona las almas de los viajeros. El inicio y el lobby preservan la sorpresa.
 - Estética pixel art.
 - La demo del 18 de diciembre de 2026 incluye mago, paladín, arquera, guerrero, druida y bardo. Los nombres, las estadísticas y las habilidades son provisionales.
 - El juego contiene varias salas distribuidas en varias stages. Falta definir la relación exacta entre sala y stage.
@@ -49,9 +72,9 @@ El turno de un jugador tiene dos fases consecutivas:
 1. Movimiento.
 2. Una sola acción: ataque, habilidad o consumo de un ítem.
 
-Después de realizar la acción no se puede volver a mover durante ese turno. Una habilidad utilizada consume su uso o recurso aunque falle el impacto.
+Después de realizar la acción no se puede volver a mover durante ese turno. Una habilidad utilizada consume su uso o recurso aunque falle el impacto. En la expedición, cuando se resuelve la acción y termina su animación, el turno avanza automáticamente. Todavía podés pasar voluntariamente antes de gastar la acción.
 
-Cada turno nuevo de jugador tiene 45 segundos útiles en la expedición por fases y en los mapas abiertos. Al recuperar la partida se conserva el vencimiento o el saldo pausado del turno en curso. La cuenta se pausa durante las animaciones y continúa aunque se desconecte su control. Solo la pantalla compartida muestra la cuenta atrás. Al agotarse, el servidor cierra el turno y avanza al siguiente jugador que corresponda en el orden de la ronda, o a los enemigos si era el último. Si el D20 de un ataque ya acertó y falta su D6, el servidor realiza ese D6 una sola vez, completa el ataque y luego avanza el turno.
+Cada turno nuevo de jugador tiene 45 segundos útiles en la expedición por fases y en los mapas abiertos. Al recuperar la partida se conserva el vencimiento o el saldo pausado del turno en curso. La cuenta se pausa durante las animaciones y las ruletas y continúa aunque se desconecte su control. Solo la pantalla compartida muestra la cuenta atrás. Al agotarse, el servidor cierra el turno y avanza al siguiente jugador que corresponda en el orden de la ronda, o a los enemigos si era el último. En ataques de dos pasos de mapas abiertos o guardados previos, si el D20 de un ataque ya acertó y falta su D6, el servidor realiza ese D6 una sola vez, completa el ataque y luego avanza el turno.
 
 ### Interpretación operativa propuesta
 
@@ -90,9 +113,11 @@ En combate se tira movimiento una vez por turno, antes de moverse. En exploraci�
 | Paladín            |      1 casilla |
 | Guerrero/caballero |      1 casilla |
 | Mago               |     2 casillas |
+| Druida             |     2 casillas |
+| Bardo              |     2 casillas |
 | Arquera            |     3 casillas |
 
-En la demo, la druida y el bardo tienen un alcance provisional de tres casillas.
+Solo la arquera tiene tres casillas de alcance básico. Algunas ultis tienen un alcance o un área propios.
 
 ### Pendiente
 
@@ -122,7 +147,24 @@ La iluminación no modifica la probabilidad de ataque. La geometría del mapa si
 
 ## 5. Probabilidad de impacto
 
-### Modelo aceptado
+### Pausa de la expedición
+
+Solo quien coordina la mesa puede pausar y reanudar el combate. Se puede pausar durante el turno o durante la ruleta de ataque o esquive, una vez concluida cualquier animación anterior. La pausa bloquea las acciones y conserva el tiempo restante aunque se recargue la página. Al reanudar, la ruleta conserva el ángulo, la velocidad y el sector de acierto. La sala del tesoro no usa pausa porque carece de reloj.
+
+### Ruleta en la expedición por fases
+
+Cada ataque ofensivo se inicia con una sola pulsación para el D20 y el D6. Si el jugador detiene la aguja en verde, acierta. Las habilidades con varios blancos comparten el resultado. En la fase enemiga, cada ataque directo da al defensor una oportunidad de esquivar. En **verde** evita el golpe. En **azul** lo evita y contraataca con la misma pulsación. El daño de casillas marcadas se evita saliendo del área o neutralizando a quien la amenaza.
+
+La [ruleta](packages/core/src/combat-wheel.ts) usa valores provisionales de balance. La evasión combina 70 % de esquive y 30 % de agilidad. El sector de acierto se mide como porcentaje de una vuelta. Se redondea al entero más cercano antes de aplicar los límites.
+
+- **Ataque** = 21 + 2 × (precisión del héroe − evasión del blanco) − 3 × pasos adicionales al primero − heridas + enfoque. Se limita al intervalo del 10 % al 38 %.
+- **Heridas** = 6 × máximo(0, 1 − 2 × vida actual / vida máxima). **Ojo de halcón** aporta 6 puntos antes del primer paso de la arquera.
+- **Esquiva** = 14 + 1,5 × (evasión del héroe − precisión enemiga). Contra el golpe fuerte de un jefe se restan 4 puntos antes de redondear. Se limita el resultado al intervalo del 11 % al 23 %. Si al atacar el enemigo está a una casilla sin diagonales, se restan 5 puntos más. A esa distancia queda entre el 6 % y el 18 %.
+- **Contraataque.** El sector azul ocupa el tercio central de la esquiva, redondeado a puntos porcentuales enteros. Solo aparece si el atacante está a alcance básico, hay línea de ataque libre y el héroe aún puede [contraatacar en esta fase enemiga](#críticos-esquivas-y-contraataques-de-la-demo). Con 12 % de esquiva hay 4 % verde, 4 % azul y otro 4 % verde. El azul está incluido en el 12 %.
+
+El servidor evalúa la pulsación una sola vez, sin tirada adicional de impacto. En las fases 1, 2 y jefe, una vuelta de ataque dura 1,40 s, 1,10 s y 0,90 s respectivamente. La de esquiva dura 1,10 s, 0,96 s y 0,88 s. A una casilla cada vuelta de esquiva dura 0,07 s menos. Al agotar los 5,5 segundos sin detener la aguja, el héroe falla el ataque o recibe el golpe. Fallar un ataque también consume la acción y el recurso.
+
+### Modelo de los mapas abiertos
 
 Los valores de precisión, esquive y agilidad usan inicialmente una escala de cero a diez.
 
@@ -143,7 +185,7 @@ Antes de calcular una probabilidad se valida que el personaje pueda actuar, que 
 
 La comprobación de impacto se realiza en el servidor. El d20 determina el daño base y el d6 determina su bonificación porcentual. El modelo numérico es la base inicial aceptada; el balance podrá ajustarse mediante pruebas.
 
-En la demo, el control presenta esos dados en secuencia: primero D20, con la comprobación de impacto por separado; si falla, muestra el fallo y no pide D6. Si acierta desde sigilo, se resuelve el daño tras el D20. Si acierta en combate, el jugador tira D6 después de ver el D20 y el daño final se muestra antes del clip de ataque y la reducción de vida. La tirada pendiente y sus resultados son decisiones del servidor guardadas entre ambos pasos; recargar o reintentar no vuelve a tirar.
+En los mapas abiertos, el control presenta esos dados en secuencia: primero D20, con la comprobación de impacto por separado; si falla, muestra el fallo y no pide D6. Si acierta desde sigilo, se resuelve el daño tras el D20. Si acierta en combate, el jugador tira D6 después de ver el D20 y el daño final se muestra antes del clip de ataque y la reducción de vida. La tirada pendiente y sus resultados son decisiones del servidor guardadas entre ambos pasos; recargar o reintentar no vuelve a tirar.
 
 ## 6. Daño, defensas y críticos
 
@@ -176,8 +218,8 @@ Ejemplo: B = 12 y d6 = 4 producen 15 de daño bruto. Con 5 puntos de defensa fí
 Estas reglas de prueba se consultan en [Personaje → Estados](docs/demo.md#resultados-de-combate).
 
 - **Crítico.** Un 6 en el D6 de daño identifica como crítico el impacto que causa daño final positivo. Mantiene el mismo multiplicador ×1,50 que el 5. El 20 del D20 sigue sin bonificación y se conserva la regla de sigilo que sustituye el D6.
-- **Esquiva.** Si el D100 supera la probabilidad de acierto, se calcula la diferencia en puntos porcentuales. Hay esquiva cuando esa diferencia es menor o igual a tres veces la evasión, redondeando el producto al entero más cercano. La evasión vale 0,7 × Esquive + 0,3 × Agilidad del defensor. Por encima del margen hay un fallo común. Un 100 siempre es un fallo simple, sin esquiva ni contraataque.
-- **Contraataque.** Tras esquivar, cada héroe puede responder automáticamente una vez por fase enemiga si el agresor está dentro del alcance básico y hay línea de ataque libre. No consume acción ni recurso y no requiere otra tirada. La base es 8 por el multiplicador de daño del héroe, redondeada hacia abajo. Se suman las bonificaciones de equipo y talentos aplicables y se resta la defensa física o, para el mago, la druida y el bardo, la resistencia mágica. Se respetan la reducción de armadura y la Marca del defensor. La respuesta no activa pasivas ni aplica estados.
+- **Esquiva.** En la expedición se usa la [ruleta](#ruleta-en-la-expedición-por-fases). En los mapas abiertos, si el D100 supera la probabilidad de acierto, se calcula la diferencia en puntos porcentuales. Hay esquiva cuando esa diferencia es menor o igual a tres veces la evasión, redondeando el producto al entero más cercano. La evasión vale 0,7 × Esquive + 0,3 × Agilidad del defensor. Por encima del margen hay un fallo común. Un 100 siempre es un fallo simple, sin esquiva ni contraataque.
+- **Contraataque.** Cada héroe puede responder una vez por fase enemiga si el agresor está dentro del alcance básico y hay línea de ataque libre. En la expedición solo se activa al detener la aguja en azul. Esquivar en verde conserva la respuesta para otro golpe. En mapas abiertos la respuesta sigue siendo automática al esquivar. No consume acción ni recurso y no requiere otra tirada. La base es 8 por el multiplicador de daño del héroe, redondeada hacia abajo. Se suman las bonificaciones de equipo y talentos aplicables y se resta la defensa física o, para el mago, la druida y el bardo, la resistencia mágica. Se respetan la reducción de armadura y la Marca del defensor. La respuesta no activa pasivas ni aplica estados.
 
 En los ataques y contraataques de la demo, el equipo suma una cantidad fija del tipo de daño del héroe. El mago, la druida y el bardo usan el bono mágico. El paladín, el guerrero y la arquera usan el físico. El bono se suma tras aplicar los multiplicadores y antes de descontar la defensa. La Marca se calcula sobre el resultado positivo. Por ejemplo, con 15 de daño bruto, +2 de equipo y 5 de defensa quedan 12 de daño. Si el enemigo tiene Marca, recibe 15.
 
@@ -244,7 +286,9 @@ El ataque inicial revela la posición del atacante incluso al fallar y consume l
 
 ### Excepción provisional de la demo
 
-Para probar la resurrección en los dos escenarios disponibles, el patio incluye un revividor y el Santuario tiene el Altar de las almas. Un superviviente gasta su acción para revivir a todos los caídos con 1 PV cada uno. Cada altar admite un solo uso compartido. Si no hay caídos o faltan casillas libres para alguno, se rechaza la interacción sin gastar la acción ni el altar. La derrota de todo el grupo sigue siendo definitiva.
+En los mapas abiertos de la demo, el patio incluye un revividor y el Santuario tiene el Altar de las almas. Un superviviente gasta su acción para revivir a todos los caídos con 1 PV cada uno. Cada altar admite un solo uso compartido. Si no hay caídos o faltan casillas libres para alguno, se rechaza la interacción sin gastar la acción ni el altar. La derrota de todo el grupo sigue siendo definitiva.
+
+En la [expedición por fases](#expedición-por-fases-en-la-demo) sin muerte permanente se puede auxiliar a un aliado durante el combate. Al entrar a la siguiente fase, el grupo recupera la vida, incluidos los caídos, con los modificadores del encuentro entre fases. Con muerte permanente, la primera baja impide el auxilio y el acceso al tesoro.
 
 ### Pendiente
 
@@ -489,7 +533,7 @@ El [motor de pasivas](packages/core/src/passives.ts) aplica estas reglas de prue
 
 - **Paladín · Juramento de hierro.** Absorbe el 30 % del daño directo que recibiría un aliado vivo a una casilla horizontal o vertical tras aplicar su defensa. La transferencia se redondea al entero más cercano y se limita a la vida actual del paladín. La primera transferencia positiva de cada ronda le da 25 de Fe, hasta el tope de 300.
 - **Guerrero · Sed de batalla.** Cada 10 % completo de vida máxima perdida añade un 5 % de daño. Recuperar vida reduce la bonificación según los mismos umbrales.
-- **Arquera · Ojo de halcón.** Durante su turno, hasta dar el primer paso, gana 15 puntos porcentuales de acierto con un máximo del 95 % y un 20 % de daño adicional.
+- **Arquera · Ojo de halcón.** Durante su turno, hasta dar el primer paso, gana un 20 % de daño adicional. En la expedición suma 6 puntos al sector verde de ataque, con un máximo del 48 %. En los mapas abiertos suma 15 puntos porcentuales de acierto, con un máximo del 95 %.
 - **Druida · Brote vital.** Si Espina silvestre causa daño, restaura hasta 4 puntos de vida al personaje vivo del tablero que más vida haya perdido en puntos absolutos. Puede ser la propia Elyra. Los empates se resuelven por orden de turno.
 - **Bardo · Compás compartido.** Si Nota punzante causa daño, el compañero vivo del tablero con menos recurso recupera hasta 25 puntos. El bardo queda excluido. Los empates se resuelven por orden de turno.
 - **Mago · Resonancia elemental.** Sus ataques activan las reacciones siguientes si causan daño. El hielo incluye congelación y escarcha. Al expirar la congelación queda escarcha durante una fase enemiga, sin impedir el movimiento.

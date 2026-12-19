@@ -43,9 +43,7 @@
   border-left: 3px solid var(--gear-color);
   margin-bottom: 12px;
   padding: 10px 12px;
-  font:
-    13px/1.5 system-ui,
-    sans-serif;
+  font: 16px/1.18 var(--serif);
 }
 .gear-details > strong {
   margin-bottom: 5px;
@@ -56,6 +54,15 @@
 }
 .gear-details b {
   color: #bce9a1;
+}
+.gear-details .curse-cost,
+.gear-codex .curse-cost {
+  color: #c4a0ff;
+  background: #281b3a;
+  padding: 5px;
+}
+.gear-details .legend-power {
+  color: #ffe09d;
 }
 .gear-details section {
   border-top: 1px solid #40523b;
@@ -72,11 +79,141 @@
   color: #a9e793;
   font-weight: 600;
 }
-.gear-dialog p {
+.inventory-dialog.gear-dialog p {
   margin-top: 9px;
-  font:
-    13px/1.45 system-ui,
-    sans-serif;
+  font: 16px/1.15 var(--serif);
+}
+.inventory-dialog.gear-dialog {
+  border-radius: 0;
+  border: 2px solid #c39051;
+  color: #f4e6bf;
+  background: linear-gradient(#26303b, #101820 65%);
+  box-shadow:
+    inset 0 0 0 2px #090e14,
+    inset 0 0 0 3px #865a34,
+    0 5px #080d13;
+  padding: 14px;
+  width: min(440px, calc(100vw - 16px));
+  font: 16px/1.12 var(--serif);
+  overflow-wrap: anywhere;
+}
+.inventory-dialog.gear-dialog h2 {
+  color: #f1c76b;
+  text-align: center;
+  margin: 0 0 8px;
+}
+.inventory-dialog.gear-dialog h2::before,
+.inventory-dialog.gear-dialog h2::after {
+  content: " ✦ ";
+  font-size: 16px;
+}
+.gear-codex {
+  min-width: 0;
+  color: #f4e6bf;
+  font: 16px/1.08 var(--serif);
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.codex-spread {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 4px;
+  border: 2px solid #a47440;
+  background: linear-gradient(90deg, #58361e, #251a19 50%, #58361e);
+  padding: 3px;
+  box-shadow: 0 2px #080b13;
+}
+.codex-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: linear-gradient(90deg, #f4e6bf 0% 85%, #d4b476);
+  color: #33241b;
+  box-shadow:
+    inset 0 -2px #bc9158,
+    inset 0 2px #fff8db;
+  padding: 6px 4px;
+  gap: 2px;
+}
+.codex-page + .codex-page {
+  background: linear-gradient(90deg, #d4b476, #f4e6bf 15%);
+}
+.codex-page .relic {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px #5d351833);
+}
+.codex-page small {
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #713828;
+}
+.codex-page span {
+  color: #52351f;
+  font-size: 14px;
+}
+.codex-page .curse-seal,
+.gear-codex .curse-seal {
+  vertical-align: middle;
+}
+.gear-delta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  background: #0c131b;
+  padding: 6px;
+}
+.gear-delta strong,
+.gear-delta span:only-of-type {
+  grid-column: 1/-1;
+}
+.gear-delta span {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.gear-delta b {
+  white-space: nowrap;
+}
+.gear-codex [data-gain="true"] {
+  color: #77e0ad;
+}
+.gear-codex [data-gain="false"] {
+  color: #fa7264;
+}
+.gear-chain {
+  color: #f1c76b;
+}
+.codex-more {
+  margin: 3px 0;
+}
+.codex-more summary {
+  padding: 12px 0;
+  min-height: 44px;
+  cursor: pointer;
+  color: #f4e6bf;
+}
+.gear-dialog .button {
+  min-height: 44px;
+  font: bold 16px/1 var(--serif);
+}
+.gear-dialog .inventory-dialog-buttons {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+}
+.gear-dialog .inventory-dialog-buttons button:only-child {
+  grid-column: 1/-1;
+}
+.gear-dialog .inventory-dialog-options .button[aria-pressed="true"]:last-child {
+  border-color: #fa7264;
+  color: #ffd9d2;
+  background: #4b2725;
 }
 .gear-dialog .inventory-dialog-buttons {
   margin-top: 12px;

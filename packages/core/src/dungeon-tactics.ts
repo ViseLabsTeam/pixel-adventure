@@ -2,6 +2,7 @@ import type { Ability, Enemy, Game, Player, Point } from "./index";
 import { addEvent, damageEnemy, damagePlayer, royalProtection } from "./combat";
 import { applyEffect, findEffect } from "./status-effects";
 import { clearPath, distance, same } from "./targeting";
+import { suddenDeath } from "./dungeon";
 
 // Estas bonificaciones comparten el mismo cálculo de daño que el resto
 // de las piezas de equipo. No conceden un segundo ataque ni otro D6.
@@ -102,7 +103,11 @@ export function intercept(
     )
       continue;
     used.add(player.id);
-    const amount = damageEnemy(player, enemy, 3);
+    const amount = damageEnemy(
+      player,
+      enemy,
+      enemy.elite === "armored" ? 1 : 3,
+    );
     addEvent(
       game,
       "OPPORTUNITY",
@@ -130,6 +135,8 @@ function marks(enemy: Enemy, point: Point, round: number) {
       return radius === (even ? 2 : 3);
     case "varkhul":
       return even ? dy === 1 && dx <= 3 : dx === 1 && dy <= 3;
+    case "host":
+      return radius <= 4 && radius % 2 === (even ? 1 : 0);
     default:
       return enemy.range > 1 ? radius === enemy.range : radius === 1;
   }
@@ -181,6 +188,10 @@ function surge(game: Game, enemy: Enemy, target: Player) {
 // Se resuelve la misma lista que se proyecta al tablero, antes de
 // desplazamientos y tirones. Una superposición solo impacta una vez.
 export function resolveHazards(game: Game) {
+  // La curación de una marca no cambia la fase de las demás en esta tanda.
+  const empoweredAtStart = new Set(
+    game.enemies.filter((e) => e.hp * 2 <= e.maxHp),
+  );
   for (const { enemy, point } of forecasts(game)) {
     const target = game.players.find(
       (p) => p.hp > 0 && !p.crossed && same(p, point),
@@ -188,10 +199,11 @@ export function resolveHazards(game: Game) {
     if (!target) continue;
     const boss =
       game.dungeon?.room === 3 &&
-      ["final-boss", "selene", "varkhul"].includes(
+      ["final-boss", "selene", "varkhul", "host"].includes(
         enemy.archetypeId ?? enemy.id,
       );
-    const empowered = boss && enemy.hp * 2 <= enemy.maxHp;
+    const empowered = boss && empoweredAtStart.has(enemy);
+    const hp = target.hp;
     const amount = damagePlayer(target, empowered ? 5 : boss ? 4 : 2);
     const detail = { actorId: enemy.id, targetId: target.id };
     addEvent(
@@ -201,6 +213,18 @@ export function resolveHazards(game: Game) {
       undefined,
       { ...detail, amount },
     );
+    if (empowered && enemy.archetypeId === "host" && hp > target.hp) {
+      const stolen = Math.min(hp - target.hp, enemy.maxHp - enemy.hp);
+      enemy.hp += stolen;
+      addEvent(
+        game,
+        "BOSS_POWER",
+        `Deuda de sangre · El Anfitrión recupera ${stolen} PV.`,
+        undefined,
+        detail,
+      );
+    }
+    if (!target.hp && suddenDeath(game)) return;
     if (empowered && target.hp) {
       const effect = surge(game, enemy, target);
       if (effect) addEvent(game, "BOSS_POWER", effect, undefined, detail);

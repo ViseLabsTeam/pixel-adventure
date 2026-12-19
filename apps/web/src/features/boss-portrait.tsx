@@ -1,5 +1,43 @@
 // Medio busto de 18 × 36. El eje central pasa entre las columnas 17 y 18.
 const busts = {
+  host: [
+    ".........kkkkkkkkk",
+    "........kbbvvvvvbb",
+    "........kbbaaaaaaa",
+    "........kabakkkkkk",
+    "........kabakkkkkk",
+    "........kabakkkkkk",
+    "........kabakkkkkk",
+    "........kabakkkkkk",
+    "........kmmrrmmmmm",
+    "........kryyrrrrrr",
+    "....kkkkkmyommmmkk",
+    "...kbbaaaaaaakkkaa",
+    "...kkkkkkkkkkkkkkk",
+    "......kavabkkkakkk",
+    ".......kbkkkkkkkkk",
+    ".......kakkmmkkkka",
+    "......kkbkkrwrrkkb",
+    "......kobkkkmmkkbo",
+    "......kookbbaabofh",
+    ".......kmkofffoofy",
+    "........kkboyyomkk",
+    "........kkmbokkkkk",
+    ".......kakmkkkofff",
+    "......kbaakkookkkk",
+    ".....kbakawkkaommo",
+    "....kbbaakwiakkokk",
+    "...kbbaaakwwiakkkk",
+    "..kbbaaaakwiwwkakk",
+    ".kbbaakbbakwwkkkkm",
+    "kbbaakabbbakimrrmr",
+    "kbaakoykkaakimmmmr",
+    "kaakoykkaakkwwiiik",
+    "kaakokkkbaakkiwwik",
+    "kakkkaabaakakwwwik",
+    "kaakkabaakkkkiwwik",
+    "kakkkbaakkkkakwwik",
+  ],
   king: [
     ".................k",
     "................ky",
@@ -143,6 +181,17 @@ function draw(bust: Bust) {
     Object.assign(colors, { g: "#c196fc", l: "#6270db", b: "#626bc0" });
   if (bust === "varkhul")
     Object.assign(colors, { s: "#423452", d: "#211c35", v: "#857488" });
+  if (bust === "host")
+    Object.assign(colors, {
+      a: "#281d3d",
+      b: "#58396a",
+      m: "#711634",
+      r: "#ff163b",
+      o: "#ae5534",
+      y: "#efa765",
+      i: "#988ba9",
+      f: "#ffba83",
+    });
   const paths = new Map<string, string>();
   busts[bust].forEach((line, y) => {
     for (let x = 0; x < line.length; x++) {
@@ -159,6 +208,7 @@ function draw(bust: Bust) {
   ));
 }
 const portraits = {
+  host: draw("host"),
   king: draw("king"),
   selene: draw("selene"),
   varkhul: draw("varkhul"),

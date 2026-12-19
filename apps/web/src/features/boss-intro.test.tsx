@@ -9,20 +9,42 @@ function fight(stage: number, archetypeId: string) {
     status: "ACTIVE",
     stage,
     dungeon: { room: 3, treasure: false },
+    players: [{}, {}],
     enemies: [{ archetypeId, hp: 100, maxHp: 100 }],
     bossIntroUntil: 6000,
     serverNow: 500,
   } as unknown as GameView;
 }
 describe("Llegada del jefe", () => {
+  it("explica el ajuste de la sala y distingue guardados previos", () => {
+    const game = fight(1, "final-boss");
+    const tactics = () =>
+      renderToStaticMarkup(<Tactics game={game} player={game.players[0]} />);
+    expect(tactics()).toContain("Con dos viajeros");
+    game.players.push(game.players[0]);
+    expect(tactics()).toContain("dificultad original");
+    game.dungeon!.difficulty = {
+      players: 3,
+      enemyHpPercent: 130,
+      bossHpPercent: 140,
+      enemyAttack: 0,
+      bossAttack: 1,
+    };
+    expect(tactics()).toContain("Dificultad para 3 viajeros");
+    expect(tactics()).toContain("+30%");
+    expect(tactics()).toContain("+40%");
+    expect(tactics()).toContain("Base</td>");
+  });
   it.each([
     [1, "final-boss", "Rey de los Goblins", "Quebranto"],
     [2, "selene", "Selene", "Marea sombría"],
     [3, "varkhul", "Varkhul", "Ceniza voraz"],
+    [3, "host", "El Anfitrión", "Deuda de sangre"],
   ] as const)(
     "nivel %i muestra el diálogo, respeta el tiempo y señala la segunda fase",
     (stage, id, name, phase) => {
       const game = fight(stage, id);
+      if (id === "host") game.dungeon!.finale = true;
       const intro = () =>
         renderToStaticMarkup(
           <BossIntro
@@ -43,6 +65,21 @@ describe("Llegada del jefe", () => {
       expect(meter()).toBe("");
     },
   );
+  it("reserva la revelación para el epílogo y explica la alternancia de colores", () => {
+    const game = fight(3, "host");
+    const tactics = () =>
+      renderToStaticMarkup(<Tactics game={game} player={game.players[0]} />);
+    expect(tactics()).not.toContain("Anfitrión");
+    game.dungeon!.finale = true;
+    game.dungeon!.challenge = "hardcore";
+    game.round = 1;
+    expect(tactics()).toContain("mismo color");
+    expect(tactics()).toContain("roba 5 PV");
+    expect(tactics()).toContain("toda la compañía pierde");
+    game.round = 2;
+    expect(tactics()).toContain("Casillas del color opuesto");
+    expect(tactics()).toContain("cuatro pasos");
+  });
   it("avisa sólo si el héroe está vivo y ocupa una marca confirmada", () => {
     const game = fight(1, "final-boss");
     const player = { x: 4, y: 3, hp: 5 } as PlayerView;

@@ -16,6 +16,18 @@
   --velvet: #61251d;
   --rim: #dd7341;
 }
+[data-boss="host"] {
+  --radiance: #ffe4a3;
+  --blood: #dd2452;
+  --velvet: #163c34;
+  --rim: #c09253;
+}
+.boss-intro[data-boss="host"] .boss-level {
+  background: linear-gradient(#10201c, #123729);
+}
+.boss-intro[data-boss="host"] .boss-portrait {
+  --velvet: #482459;
+}
 dialog.boss-intro {
   position: fixed;
   inset: 0;
@@ -355,6 +367,42 @@ dialog.tactics-guide::backdrop {
 }
 .tactics-guide .boss-health span {
   display: none;
+}
+.party-difficulty {
+  border-block: 1px solid #655136;
+  padding: 12px 0;
+  margin-bottom: 14px;
+}
+.party-difficulty table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  color: #a0f0d5;
+}
+.party-difficulty caption {
+  color: #ffe0a2;
+  margin-bottom: 6px;
+  font-size: 19px;
+  text-align: left;
+}
+.party-difficulty tr:nth-child(odd) {
+  background: #162737;
+}
+.party-difficulty th,
+.party-difficulty td {
+  padding: 4px 7px;
+}
+.party-difficulty th {
+  font-weight: normal;
+  color: #e0eaef;
+}
+.party-difficulty th:first-child {
+  text-align: left;
+}
+.tactics-guide .party-difficulty p {
+  font-size: 15px;
+  color: #bacad6;
+  margin-bottom: 0;
 }
 @media (max-width: 520px) {
   .boss-health > div > div:first-child {

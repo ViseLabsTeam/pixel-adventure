@@ -1,0 +1,105 @@
+.controller-footer .rescue-toggle {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #102622;
+  border: 1px solid #508074;
+  border-radius: 4px;
+  color: #a6ecd6;
+  font: 16px var(--serif);
+  min-height: 38px;
+  min-width: 0;
+  max-width: 220px;
+  line-height: 1;
+}
+.controller-footer .rescue-toggle[data-ready="true"] {
+  border-color: #f2d182;
+  background: linear-gradient(#24573b, #12342b);
+  color: #fdedb3;
+  box-shadow: inset 0 -3px #091c14;
+}
+.rescue-dialog {
+  width: min(92vw, 420px);
+  margin: auto;
+  padding: 16px;
+  max-height: 84dvh;
+  color: #e9f5e9;
+  border: 2px solid #be9458;
+  box-shadow:
+    0 0 0 4px #090e15,
+    inset 0 0 0 3px #1b312e;
+  background: linear-gradient(#122b26, #091920);
+  font: 17px/1.23 var(--serif);
+  text-align: left;
+}
+.rescue-dialog::backdrop {
+  background: #040b10d9;
+}
+.rescue-dialog form {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.rescue-dialog h2 {
+  margin: 0;
+  font-size: 26px;
+}
+.rescue-dialog p {
+  margin: 12px 0;
+}
+.rescue-dialog :is(h2, b) {
+  color: #ffe09f;
+}
+.rescue-dialog [role="status"] {
+  color: #ffbf91;
+}
+.rescue-ally {
+  width: 100%;
+  background: #14332a;
+  border: 1px solid #74bb86;
+  box-shadow: inset 0 -3px #0d1d17;
+  color: #eaffd4;
+  display: grid;
+  grid-template-columns: 42px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  min-height: 68px;
+  padding: 8px;
+  text-align: left;
+  font: inherit;
+}
+.rescue-ally:disabled {
+  opacity: 1;
+  background: #122128;
+  border-color: #40585b;
+  color: #b5c8c3;
+}
+.rescue-ally:disabled b {
+  color: #b5c8c3;
+}
+.rescue-ally img {
+  width: 42px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.rescue-ally span {
+  overflow-wrap: anywhere;
+}
+.rescue-ally small {
+  display: block;
+  font-size: 15px;
+  color: #a1e2ce;
+}
+.rescue-ally b {
+  text-align: right;
+}
+@media (max-width: 360px) {
+  .controller-footer .rescue-toggle {
+    font-size: 14px;
+    gap: 4px;
+  }
+}

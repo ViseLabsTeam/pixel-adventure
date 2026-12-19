@@ -85,7 +85,7 @@ export function playEnemyAttack(
     surface.refresh();
   };
   let resolved = false;
-  const hitTime = isMoonId(id) ? moonImpactMs : duration;
+  const hitTime = isMoonId(id) ? moonImpactMs : id === "host" ? 760 : duration;
   const resolve = () => {
     if (resolved) return;
     resolved = true;

@@ -48,7 +48,7 @@ function chain(game: Game, first: Enemy, savedOrder?: string[]) {
 
 // Muestreo por eje dominante. En una diagonal se conserva la dirección
 // elegida y se mide el alcance en pasos horizontales y verticales.
-function ray(game: Game, from: Player, to: Enemy, range: number) {
+export function ray(game: Game, from: Player, to: Enemy, range: number) {
   const cells: Point[] = [];
   const dx = to.x - from.x,
     dy = to.y - from.y;

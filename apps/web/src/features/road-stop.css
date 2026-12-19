@@ -13,7 +13,8 @@
 .road-stop svg {
   filter: drop-shadow(0 3px 0 #140e19) drop-shadow(0 0 8px #e2ab5133);
 }
-.treasure-room .road-stop h2 {
+.road-title strong {
+  display: block;
   margin: 2px 0;
   font-size: 23px;
   color: #ffde95;
@@ -53,10 +54,17 @@
 .road-offer .button:hover:enabled {
   background: #634530;
 }
-.treasure-room .road-stop[data-table="false"] {
+.treasure-room .road-visit {
+  display: block;
+  padding: 5px 12px;
+}
+.road-visit summary {
   display: flex;
-  flex-wrap: wrap;
-  column-gap: 10px;
+  align-items: center;
+  gap: 12px;
+}
+.road-visit .road-offer {
+  padding: 8px 0;
 }
 .road-stop[data-table="false"] svg {
   width: 36px;
@@ -156,20 +164,19 @@
   opacity: 0.75;
   filter: grayscale(0.65);
 }
-.road-stop[data-table="true"] {
-  max-width: min(94%, 840px);
-  margin: 0 auto 10px;
+.treasure-room .road-stop[data-table="true"] {
+  padding: 7px 12px;
   grid-template-columns: auto auto 1fr;
 }
-.road-stop[data-table="true"] span {
+.road-stop[data-table="true"] .road-status {
   text-align: right;
   color: #dfd0c7;
 }
 @media (max-width: 650px) {
-  .road-stop[data-table="true"] span {
+  .road-stop[data-table="true"] .road-status {
     display: none;
   }
-  .road-stop[data-table="true"] {
+  .treasure-room .road-stop[data-table="true"] {
     grid-template-columns: auto auto;
     justify-content: center;
   }

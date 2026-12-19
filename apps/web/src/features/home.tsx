@@ -18,10 +18,13 @@ import {
 import { classes, type ClassId } from "@umbral/content";
 import {
   maxPlayers,
+  type Challenge,
   type ClassAvailability,
   type Session,
 } from "@umbral/protocol";
 import { api, loadSession } from "../connection/use-campaign";
+import { ChallengePicker } from "./challenge";
+import { PracticeButtons } from "./training";
 const classIcons = {
   paladin: Shield,
   warrior: Swords,
@@ -41,6 +44,7 @@ export function Home({
   onSession: (session: Session, recoveryCode?: string) => void;
 }) {
   const [masterActive, setMasterActive] = useState(false);
+  const [challenge, setChallenge] = useState<Challenge>("normal");
   const masterInteraction = {
     onMouseEnter: () => setMasterActive(true),
     onMouseLeave: () => setMasterActive(false),
@@ -49,6 +53,7 @@ export function Home({
   };
   const hash = location.hash.split("/");
   const sanctuary = hash[1] === "santuario";
+  const invited = hash[1] === "join" && hash[2]?.length === 6;
   const [page, setPage] = useState<"home" | "join" | "recover">(
     hash[1] === "join" ? "join" : "home",
   );
@@ -203,6 +208,11 @@ export function Home({
               ? "Tu grupo empieza con el equipo inicial."
               : "El Anfitrión ya los está esperando."}
           </p>
+          <ChallengePicker
+            value={challenge}
+            onChange={setChallenge}
+            disabled={busy}
+          />
           <div className="hero-actions">
             <button
               className="button gold"
@@ -212,6 +222,7 @@ export function Home({
                 void run(() =>
                   api("campaigns", {
                     dungeon: true,
+                    challenge,
                     ...(sanctuary && { stage: 2 }),
                   }),
                 )
@@ -229,6 +240,7 @@ export function Home({
                   api("campaigns", {
                     mode: "ONLINE",
                     dungeon: true,
+                    challenge,
                     ...(sanctuary && { stage: 2 }),
                   }),
                 )
@@ -249,12 +261,18 @@ export function Home({
               Unirse a una partida
             </button>
           </div>
-          <a className="text-link" href={sanctuary ? "/" : "/mapas/santuario"}>
-            {sanctuary ? "Volver al primer nivel" : "Explorar el nivel 2"}
-          </a>
-          <button className="text-link" onClick={() => setPage("recover")}>
-            <RotateCcw size={14} /> Continuar una aventura guardada
-          </button>
+          <PracticeButtons />
+          <div className="journey-links">
+            <a
+              className="text-link"
+              href={sanctuary ? "/" : "/mapas/santuario"}
+            >
+              {sanctuary ? "Volver al primer nivel" : "Explorar el nivel 2"}
+            </a>
+            <button className="text-link" onClick={() => setPage("recover")}>
+              <RotateCcw size={14} /> Continuar una aventura guardada
+            </button>
+          </div>
           <div className="hero-meta">
             <span>
               <Users size={16} />
@@ -331,11 +349,11 @@ export function Home({
                   );
               }}
             >
-              <div className="form-grid">
+              <div className="form-grid" data-invited={invited}>
                 <label>
                   Código de la mesa
                   <input
-                    autoFocus
+                    autoFocus={!invited}
                     placeholder="ABC234"
                     value={code}
                     onChange={(e) => {
@@ -352,6 +370,7 @@ export function Home({
                 <label>
                   Nombre del viajero
                   <input
+                    autoFocus={invited}
                     placeholder="¿Cómo te llaman?"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -486,7 +505,7 @@ export function Home({
       <section className="roster-preview" hidden={page !== "home"}>
         <div className="section-heading">
           <div>
-            <span className="eyebrow">CUATRO CAMINOS. UN MISMO DESTINO.</span>
+            <span className="eyebrow">SEIS CAMINOS. UN MISMO DESTINO.</span>
             <h2>¿Quién cruzará el umbral?</h2>
           </div>
           <span className="demo-badge">DEMO JUGABLE · VALORES DE PRUEBA</span>

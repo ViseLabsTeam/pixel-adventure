@@ -93,6 +93,15 @@ export function attackAudio(
   reduced: boolean,
 ): { sound: TableSoundKind; at: number }[] {
   if (action === "counter") return [{ sound: "counter", at: 0 }];
+  if (actor === "host") {
+    const sound = action === "ultimate" ? "ailment" : "pull";
+    return reduced
+      ? [{ sound, at: 0 }]
+      : [
+          { sound: "spellDraw", at: 0 },
+          { sound, at: Math.min(duration, 410) },
+        ];
+  }
   if (Object.hasOwn(foes, actor)) {
     const sound = actor as keyof typeof foes;
     return [{ sound, at: reduced ? 0 : Math.round(duration * foes[sound]) }];
@@ -205,11 +214,13 @@ export function transitionSound(
     next.bossIntroUntil > next.serverNow &&
     previous.bossIntroUntil !== next.bossIntroUntil
   )
-    return next.stage === 3
-      ? "anvil-call"
-      : next.stage === 2
-        ? "tide-call"
-        : "crown-call";
+    return next.dungeon?.finale
+      ? "boss"
+      : next.stage === 3
+        ? "anvil-call"
+        : next.stage === 2
+          ? "tide-call"
+          : "crown-call";
   for (const [kind, sound] of transitions) if (fresh.has(kind)) return sound;
   if (next.dungeon?.treasure)
     for (const kind of fresh) {
@@ -249,18 +260,31 @@ export function useTableSoundEvents(
     [id],
   );
   useEffect(() => {
+    if (finishing || !game) return;
+    const next = tableTheme(game);
+    if (
+      !game.animationPending ||
+      next === "omen" ||
+      last.current?.id !== game.id ||
+      game.status !== "ACTIVE" ||
+      game.paused
+    )
+      setTableTheme(next);
+    // La presentación termina aunque aún no haya llegado otra revisión.
+    // El cambio de sala, pausa o desconexión cancela la transición pendiente.
+    const until = game.bossIntroUntil;
+    if (next !== "omen" || !until) return;
+    const timer = window.setTimeout(
+      () => setTableTheme(tableTheme({ ...game, serverNow: until })),
+      until - game.serverNow,
+    );
+    return () => window.clearTimeout(timer);
+  }, [game, finishing]);
+  useEffect(() => {
     if (finishing) return;
     const previous = last.current;
     last.current = game ?? undefined;
     if (!game) return;
-    if (
-      !game.animationPending ||
-      (game.bossIntroUntil ?? 0) > game.serverNow ||
-      !previous ||
-      game.status !== "ACTIVE" ||
-      game.paused
-    )
-      setTableTheme(tableTheme(game));
     const cue = transitionSound(previous, game);
     if (cue) playTableSound(cue, prefs);
   }, [game, prefs, finishing]);

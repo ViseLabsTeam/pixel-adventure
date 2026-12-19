@@ -6,9 +6,11 @@ import type { Preferences } from "../ui/shared";
 import { mimicFor, mimicTiming } from "./mimic";
 import { travelerName } from "../ui/party";
 import { RoadStop } from "./road-stop";
+import { Council } from "./council";
 import { treasureCoins } from "@umbral/content";
 import { SmithFeedback } from "./smith-feedback";
 import { GearDetails } from "./gear-info";
+import { GearComparison } from "./gear-comparison";
 import { TalentMenu } from "./talent-menu";
 import {
   TreasureScene,
@@ -42,6 +44,7 @@ export function TreasureRoom({
       : undefined;
   const [choice, setChoice] = useState<(typeof potions)[number][0]>("potion");
   const [discard, setDiscard] = useState("");
+  const [comparing, setComparing] = useState("");
   const [smithBusy, setSmithBusy] = useState(false);
   const ready = !!player && d.ready.includes(player.id);
   const claimed = !!player && d.claimed.includes(player.id);
@@ -54,6 +57,15 @@ export function TreasureRoom({
   const revealing = watching || phase === "opening" || phase === "lifting";
   const disabled = !connected || !!pending || animating || ready || revealing;
   const gear = player && treasureFor(game, player);
+  const council = game.roadStop?.council;
+  const voting = !!council && !council.result;
+  const needsVote =
+    voting && !council.votes.some((v) => v.playerId === player?.id);
+  const steps =
+    council || (game.roadStop && !d.claimed.length)
+      ? ["Abrí", "Votá", "Preparate"]
+      : ["Abrí", "Preparate"];
+  const current = !claimed || revealing ? 0 : needsVote ? 1 : steps.length - 1;
   const full =
     !!game.treasureSlot &&
     !!player?.equipment[game.treasureSlot] &&
@@ -107,6 +119,20 @@ export function TreasureRoom({
               </span>
             </div>
           )}
+          {!ready && (
+            <ol className="vault-steps" aria-label="Pasos del botín">
+              {steps.map((step, index) => (
+                <li
+                  key={step}
+                  aria-current={index === current ? "step" : undefined}
+                  data-complete={index < current}
+                >
+                  <b aria-hidden="true">{index < current ? "✓" : index + 1}</b>
+                  {step}
+                </li>
+              ))}
+            </ol>
+          )}
         </header>
       ) : (
         <TreasureScene game={game} preferences={preferences} />
@@ -156,46 +182,54 @@ export function TreasureRoom({
                   anterior.
                 </p>
               )}
-              <button
-                className="button gold vault-open"
-                disabled={disabled || full || !game.treasureSlot}
-                onClick={() =>
-                  command(
-                    {
-                      type: "OPEN_TREASURE",
-                      potion: potionFull ? null : choice,
-                    },
-                    game.revision,
-                  )
-                }
-              >
-                {pending?.action.type === "OPEN_TREASURE"
-                  ? "Abriendo…"
-                  : potionFull
-                    ? "Abrir cofre sin poción"
-                    : "Abrir mi cofre"}
-              </button>
-              <small>El cofre equipa una pieza al azar de tu clase.</small>
             </section>
           )}
-          {!revealing && claimed && stop}
+          {!revealing && claimed && (
+            <Council
+              game={game}
+              playerId={player.id}
+              disabled={disabled || smithBusy}
+              vote={(accept) =>
+                command({ type: "ROAD_VOTE", accept }, game.revision)
+              }
+            />
+          )}
           {!revealing && phase === "shown" && gear && (
-            <section className="treasure-offer">
-              <h2>{gear.name}</h2>
-              <p>
-                {gear.slot && player.equipment[gear.slot] === gear.id
-                  ? "Pieza equipada"
-                  : "En tu bolsa"}
-              </p>
-              <details>
-                <summary>Ver atributos</summary>
-                <GearDetails
-                  item={gear}
-                  equipment={player.equipment}
-                  items={game.items}
-                />
-              </details>
-            </section>
+            <details className="treasure-offer">
+              <summary>
+                <svg
+                  viewBox="0 0 16 14"
+                  width="32"
+                  height="28"
+                  shapeRendering="crispEdges"
+                  aria-hidden="true"
+                >
+                  <path fill="#c07d42" d="M1 5h14v8H1z" />
+                  <path fill="#6e3740" d="M2 6h12v6H2z" />
+                  <path
+                    fill="#ffc766"
+                    d="M1 4h14v2H1zM2 7h2v5H2zM12 7h2v5h-2zM6 6h4v4H6z"
+                  />
+                  <path
+                    fill="#ffefad"
+                    d="M7 0h2v4H7zM6 1h4v2H6zM2 2h2v1H2zM12 2h2v1h-2zM6 6h4v1H6z"
+                  />
+                  <path fill="#3d1d26" d="M7 7h2v2H7z" />
+                </svg>
+                <strong>{gear.name}</strong>
+                <small>
+                  {gear.slot && player.equipment[gear.slot] === gear.id
+                    ? "Pieza equipada"
+                    : "En tu bolsa"}
+                  {" · Ver atributos"}
+                </small>
+              </summary>
+              <GearDetails
+                item={gear}
+                equipment={player.equipment}
+                items={game.items}
+              />
+            </details>
           )}
           {!revealing && (
             <>
@@ -222,17 +256,48 @@ export function TreasureRoom({
                   }
                 />
               </section>
+              {claimed && stop}
               {!!bag.length && (
-                <details className="treasure-bag" open={full || undefined}>
+                <details
+                  className="treasure-bag"
+                  open={(!claimed && full) || undefined}
+                >
                   <summary>Bolsa y pociones · Gestionar objetos</summary>
                   {bag.map((id) => {
                     const item = game.items[id];
+                    const held =
+                      voting && council.kind === "curse" && gear?.id === id;
                     return (
                       <div key={id}>
                         <span>
                           {player.rune === id && "✦ "}
                           {item.name}
+                          {item.gear?.cursed && " · Maldita"}
                         </span>
+                        {item.slot && (
+                          <details
+                            className="vault-compare"
+                            open={comparing === id}
+                            onToggle={(event) => {
+                              const open = event.currentTarget.open;
+                              setComparing((previous) =>
+                                open ? id : previous === id ? "" : previous,
+                              );
+                            }}
+                          >
+                            <summary aria-label={"Comparar " + item.name}>
+                              Comparar
+                            </summary>
+                            {comparing === id && (
+                              <GearComparison
+                                item={item}
+                                equipment={player.equipment}
+                                items={game.items}
+                                rune={player.rune}
+                              />
+                            )}
+                          </details>
+                        )}
                         {item.slot && (
                           <button
                             className="button"
@@ -247,7 +312,9 @@ export function TreasureRoom({
                             Equipar
                           </button>
                         )}
-                        {discard === id ? (
+                        {held ? (
+                          <small>En votación</small>
+                        ) : discard === id ? (
                           <>
                             <button
                               className="button"
@@ -285,15 +352,58 @@ export function TreasureRoom({
                 </details>
               )}
 
-              {claimed && (
-                <button
-                  className="button gold treasure-ready"
-                  disabled={disabled || smithBusy}
-                  onClick={() => command({ type: "READY_ROOM" }, game.revision)}
-                >
-                  {smithBusy ? "El herrero está trabajando…" : "Estoy listo"}
-                  {!smithBusy && <ArrowRight size={18} />}
-                </button>
+              {!claimed ? (
+                <footer className="vault-decision">
+                  <small>El cofre equipa una pieza al azar de tu clase.</small>
+                  <button
+                    className="button gold vault-open"
+                    disabled={disabled || full || !game.treasureSlot}
+                    onClick={() =>
+                      command(
+                        {
+                          type: "OPEN_TREASURE",
+                          potion: potionFull ? null : choice,
+                        },
+                        game.revision,
+                      )
+                    }
+                  >
+                    {pending?.action.type === "OPEN_TREASURE"
+                      ? "Abriendo…"
+                      : potionFull
+                        ? "Abrir cofre sin poción"
+                        : "Abrir mi cofre"}
+                  </button>
+                </footer>
+              ) : (
+                !needsVote && (
+                  <footer className="vault-decision">
+                    <small role="status">
+                      {voting
+                        ? "Esperando al grupo · Podés seguir preparándote"
+                        : points > 0
+                          ? "Si avanzás, guardás " +
+                            (points === 1
+                              ? "1 punto de talento"
+                              : points + " puntos de talento")
+                          : "Al confirmar ya no podés cambiar tu equipo."}
+                    </small>
+                    <button
+                      className="button gold treasure-ready"
+                      disabled={disabled || smithBusy || voting}
+                      onClick={() =>
+                        command({ type: "READY_ROOM" }, game.revision)
+                      }
+                    >
+                      {smithBusy
+                        ? "El herrero está trabajando…"
+                        : voting
+                          ? "Falta cerrar la votación"
+                          : "Estoy listo"}
+                      {!smithBusy && !voting && <ArrowRight size={18} />}
+                    </button>
+                  </footer>
+                )
               )}
             </>
           )}
@@ -302,8 +412,14 @@ export function TreasureRoom({
       {ready && (
         <p className="vault-waiting">Estás listo · Esperando al grupo</p>
       )}
-      {(!player || ready) && <TreasureProgress game={game} />}
-      {!player && stop}
+      {!player ? (
+        <footer className="vault-table-footer">
+          <TreasureProgress game={game} />
+          {stop}
+        </footer>
+      ) : (
+        ready && <TreasureProgress game={game} />
+      )}
     </main>
   );
 }

@@ -26,6 +26,8 @@ import { facingOriginX } from "./sprite-facing";
 import { flightPlan } from "./attack-flight";
 import { drawDungeon } from "./dungeon-art";
 import { DungeonLayer, tacticalImpact } from "./dungeon-layer";
+import { drawFallen, playRevive } from "./revive";
+import { drawRemains } from "./remains";
 import { launchProjectile } from "./projectile";
 import { goblinId, goblinAction, prepareGoblin } from "./goblin-art";
 import { launchGoblinSlash } from "./goblin-slash";
@@ -49,6 +51,7 @@ import { CameraControls } from "./camera-controls";
 import treeLayers from "../../../../assets/mapas/generated/trees.json";
 import { designs, hasDesign, type DesignId } from "./forge-art";
 import { prepareEnemy, playEnemyAttack } from "./enemy-art";
+import { playCombo } from "./combo-fx";
 import { addMoonSite } from "./moon-decor";
 import { supportArt } from "./support-art";
 import { mageArt, prepareHero, playHeroAttack, type HeroArt } from "./mage-art";
@@ -150,6 +153,7 @@ class Courtyard extends Phaser.Scene {
   snapshot: GameView;
   preferences: Preferences;
   actors = new Map<string, Phaser.GameObjects.Container>();
+  private captions = new Map<string, Phaser.GameObjects.Text>();
   grid?: Phaser.GameObjects.Graphics;
   highlights?: Phaser.GameObjects.Graphics;
   decor?: Phaser.GameObjects.Container;
@@ -166,6 +170,8 @@ class Courtyard extends Phaser.Scene {
   private presentationEpoch = 0;
   private ground?: FissureLayer;
   private dungeonLayer?: DungeonLayer;
+  private fallen?: Phaser.GameObjects.Graphics;
+  private remains?: Phaser.GameObjects.Graphics;
   private received = performance.now();
   cones?: Phaser.GameObjects.Graphics;
   private vision = visionPlan([]);
@@ -431,6 +437,16 @@ class Courtyard extends Phaser.Scene {
   }
   update(_time: number, delta: number) {
     if (!this.ready) return;
+    // Las siluetas de la fila de abajo sobrepasan su casilla. Mantener
+    // los nombres por encima de todas ellas, aun durante una caminata.
+    for (const [id, label] of this.captions) {
+      const actor = this.actors.get(id);
+      if (!actor) continue;
+      label
+        .setPosition(actor.x, actor.y + 29)
+        .setAlpha(actor.alpha)
+        .setVisible(actor.visible);
+    }
     this.ground?.draw(this.time.now, this.preferences.reducedMotion);
     this.dungeonLayer?.draw(
       this.snapshot,
@@ -446,7 +462,8 @@ class Courtyard extends Phaser.Scene {
     if ("classId" in entity) return entity.classId === "paladin" ? -96 : -89;
     return entity.archetypeId === "final-boss" ||
       entity.archetypeId === "selene" ||
-      entity.archetypeId === "varkhul"
+      entity.archetypeId === "varkhul" ||
+      entity.archetypeId === "host"
       ? -96
       : hasDesign(entity.archetypeId)
         ? -76
@@ -486,7 +503,11 @@ class Courtyard extends Phaser.Scene {
       if (!target.active || epoch !== this.presentationEpoch) return;
       this.displayedHp.set(entity.id, hp);
       this.drawHealth(target, entity, hp);
-      target.setAlpha(hp <= 0 ? 0.25 : 1);
+      target.setAlpha(hp <= 0 ? ("classId" in entity ? 0.25 : 0) : 1);
+      if (this.remains && !("classId" in entity))
+        drawRemains(this.remains, this.snapshot.enemies, this.displayedHp);
+      if (this.fallen && "classId" in entity && hp === 0)
+        drawFallen(this.fallen, this.snapshot, this.displayedHp);
       const remaining = (this.pendingImpacts.get(entity.id) ?? 1) - 1;
       if (remaining > 0) this.pendingImpacts.set(entity.id, remaining);
       else {
@@ -682,6 +703,7 @@ class Courtyard extends Phaser.Scene {
       (!this.snapshot.dungeon &&
         ![
           "varkhul",
+          "host",
           "iron-warden",
           "lava-imp",
           "ash-miner",
@@ -804,12 +826,15 @@ class Courtyard extends Phaser.Scene {
       image.setDepth(10 + (layer.footY - 366) / 16 - this.snapshot.map.minY);
     }
     this.ground = new FissureLayer(this.add.graphics());
+    this.remains = this.add.graphics().setDepth(2);
     this.cones = this.add.graphics().setName("vision-cones");
     this.grid = this.add.graphics();
     this.highlights = this.add.graphics();
     this.decor = this.add.container(0, 0);
-    if (this.snapshot.dungeon)
+    if (this.snapshot.dungeon) {
       this.dungeonLayer = new DungeonLayer(this, this.snapshot, this.received);
+      this.fallen = this.add.graphics().setDepth(46);
+    }
     this.director = new TableCamera(
       this.cameras.main,
       this.game.canvas.parentElement!,
@@ -1005,8 +1030,17 @@ class Courtyard extends Phaser.Scene {
     }
     const visible = new Set<string>();
     const freshEvents = this.initialized
-      ? state.events.filter((event) => !this.seen.has(event.id))
+      ? state.events.filter(
+          (event) =>
+            !this.seen.has(event.id) &&
+            (event.kind !== "REVIVE" ||
+              !state.dungeon ||
+              (state.animationPending &&
+                event.id.startsWith(`${state.id}:${state.revision}:`))),
+        )
       : [];
+    const rescue =
+      state.dungeon && freshEvents.find((e) => e.kind === "REVIVE");
     if (!this.preferences.reducedMotion)
       for (const cue of freshEvents) {
         if (
@@ -1158,22 +1192,26 @@ class Courtyard extends Phaser.Scene {
           );
           actor.add(visual);
         }
-        actor.add(
+        this.captions.set(
+          entity.id,
           this.add
             .text(
-              0,
-              34,
+              OFFSET + entity.x * TILE + 35,
+              OFFSET + entity.y * TILE + 59,
               player
                 ? travelerName(entity, state.players.length, true)
-                : entity.name.split(" ")[0],
+                : entity.archetypeId === "host"
+                  ? "Anfitrión"
+                  : entity.name.split(" ")[0],
               {
                 fontFamily: "Pixel Operator",
                 fontSize: "16px",
                 color: "#fff8dc",
-                stroke: "#102018",
-                strokeThickness: 3,
+                stroke: "#101820",
+                strokeThickness: 4,
               },
             )
+            .setDepth(60 + state.map.height)
             .setOrigin(0.5),
         );
         this.actors.set(entity.id, actor);
@@ -1182,11 +1220,38 @@ class Courtyard extends Phaser.Scene {
           OFFSET + entity.y * TILE + 30,
         );
       }
+      if (player && state.players.length > 4) {
+        // En columnas apretadas, la insignia de turno deja libre la cara
+        // del compañero de abajo. La placa superior conserva el nombre.
+        const stacked = state.players.some(
+          (p) =>
+            p.hp > 0 && !p.crossed && p.x === entity.x && p.y === entity.y + 1,
+        );
+        const label = this.captions.get(entity.id);
+        const text = stacked
+          ? "J" + (entity.slot + 1)
+          : travelerName(entity, state.players.length, true);
+        if (label && label.text !== text) {
+          label.setText(text).setOrigin(stacked ? 1.4 : 0.5, 0.5);
+        }
+      }
       const x = OFFSET + entity.x * TILE + 35,
         y = OFFSET + entity.y * TILE + 30;
       const previous = this.positions.get(entity.id);
       this.positions.set(entity.id, { x: entity.x, y: entity.y });
-      if (
+      // Si la casilla estaba ocupada, el aliado se levanta directamente en
+      // el destino elegido por el servidor, sin caminar desde el suelo.
+      if (player && rescue?.targetId === entity.id && rescue.amount) {
+        actor.setPosition(x, y);
+        playRevive(
+          this,
+          actor,
+          rescue.amount,
+          this.preferences.reducedMotion,
+          () => epoch === this.presentationEpoch,
+          this.preferences.reducedMotion ? undefined : this.beginVisual(),
+        );
+      } else if (
         previous &&
         (previous.x !== entity.x || previous.y !== entity.y) &&
         !pulls.some((p) => p.targetId === entity.id)
@@ -1356,7 +1421,7 @@ class Courtyard extends Phaser.Scene {
         pending && previousHp !== undefined
           ? Math.max(0, previousHp - periodic)
           : entity.hp;
-      actor.setAlpha(shownHp <= 0 ? 0.25 : 1);
+      actor.setAlpha(shownHp <= 0 ? (player ? 0.25 : 0) : 1);
       const maxHp = player ? entity.stats.maxHp : entity.maxHp;
       const previousMaxHp = this.displayedMaxHp.get(entity.id);
       this.displayedHp.set(entity.id, shownHp);
@@ -1372,6 +1437,9 @@ class Courtyard extends Phaser.Scene {
       }
     }
     // Keep expired effects independent of the slower health bar animation.
+    if (this.remains)
+      drawRemains(this.remains, state.enemies, this.displayedHp);
+    if (this.fallen) drawFallen(this.fallen, state, this.displayedHp);
     this.syncMarkers(true);
     for (const enemy of state.enemies) {
       const actor = this.actors.get(enemy.id);
@@ -1408,7 +1476,7 @@ class Courtyard extends Phaser.Scene {
         const rollDuration =
           event.kind === "DICE"
             ? diceTimings.d6
-            : event.kind === "ATTACK_D6"
+            : event.kind === "ATTACK_D6" && event.dice?.length !== 2
               ? diceTimings.d6 + combatPresentation.rollResultMs
               : diceTimings.d20 + combatPresentation.rollResultMs;
         if (event.kind === "ATTACK_MISS_ROLL")
@@ -1618,6 +1686,12 @@ class Courtyard extends Phaser.Scene {
             if (impacts.some((i) => i.afterHp === 0)) playCue("fall", 80);
           }
           if (pull) playCue("pull");
+          if (event.kind === "ATTACK" && !this.preferences.reducedMotion) {
+            const combo = freshEvents.find(
+              (e) => e.actorId === event.actorId && e.kind.startsWith("COMBO_"),
+            );
+            if (combo) playCombo(this, state, combo);
+          }
           if (
             event.kind === "ATTACK" &&
             (classId === "druid" || classId === "bard")
@@ -1855,6 +1929,8 @@ class Courtyard extends Phaser.Scene {
         this.clearActorEffect(id);
         actor.destroy();
         this.actors.delete(id);
+        this.captions.get(id)?.destroy();
+        this.captions.delete(id);
         this.positions.delete(id);
         this.displayedHp.delete(id);
         this.displayedMaxHp.delete(id);

@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import type { GameView } from "@umbral/protocol";
 import { BOARD_OFFSET, TILE_SIZE } from "./camera-geometry";
 import { foundry } from "./foundry";
+import { cardTable } from "./host-art";
 
 // A tile contains 32 painted pixels. All floor edges and columns are placed
 // from the authoritative collision grid, including on small portrait screens.
@@ -246,6 +247,7 @@ export function drawDungeon(scene: Phaser.Scene, game: GameView) {
         );
     }
   }
+  if (game.dungeon?.finale) cardTable(ctx, W, H, walls, rand);
   const shade = ctx.createRadialGradient(
     mid,
     H / 2,

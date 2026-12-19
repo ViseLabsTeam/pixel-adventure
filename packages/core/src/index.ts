@@ -1,4 +1,25 @@
 import {
+  aimWindow,
+  dodgeWindow,
+  legacyAttack,
+  resolveWheel,
+  type WheelResult,
+  openWheel,
+  strongAttack,
+  validateWheel,
+  type Wheel,
+} from "./combat-wheel";
+import {
+  assignElite,
+  assertEliteState,
+  detonateElite,
+  drainLife,
+  rageBonus,
+  raiseMinion,
+  type Elite,
+} from "./elites";
+import { finishComboWindow, expireEnemyEffects } from "./combos";
+import {
   addEvent,
   damage,
   damageEnemy,
@@ -19,7 +40,12 @@ import {
 export { validPendingAttack };
 import {
   clearRoom,
+  beginFinale,
+  enableDungeon,
+  dungeonAttackBonus,
   dungeonSpawn,
+  suddenDeath,
+  prepareDungeonEnemies,
   readyRoom,
   rollTreasure,
   treasureSlot,
@@ -28,13 +54,16 @@ import {
 export { enableDungeon, treasureSlot } from "./dungeon";
 import {
   beginStop,
+  stopIndex,
   makeDeal,
   leaveStop,
   recordResults,
   type RoadStop,
   type RoadChoice,
 } from "./road";
+import { offerCouncil, pendingCurse, vote } from "./council";
 import { resolveHits } from "./resolve-hits";
+import { changePause, validatePause } from "./pause";
 import { castRoyalHex, intercept, resolveHazards } from "./dungeon-tactics";
 export { dangerTiles } from "./dungeon-tactics";
 import {
@@ -130,6 +159,7 @@ export interface Stats {
 }
 export type Ability = "basic" | "special" | "ultimate";
 export interface Player extends Point {
+  comboShield?: number;
   coins?: number;
   rune?: string;
   boon?: "fury" | "ward" | "might" | "grace" | "bite";
@@ -152,6 +182,7 @@ export interface Player extends Point {
     kills: number;
     healing?: number;
     criticals?: number;
+    dodges?: number;
     equipmentFound?: number;
   };
   consecratedBuff?: {
@@ -179,6 +210,8 @@ export interface Item {
   magicDamage?: number;
 }
 export interface Enemy extends Point {
+  elite?: Elite;
+  revived?: true;
   awareness?: Awareness;
   effects?: StatusEffect[];
   id: string;
@@ -294,7 +327,11 @@ export interface Content {
   };
 }
 export interface Game {
+  wheel?: Wheel;
+  enemySequence?: { counters: string[]; opportunities: string[]; hex: boolean };
   bossIntroUntil?: number;
+  trickUntil?: number;
+  pausedAt?: number;
   roadStop?: RoadStop;
   dungeon?: Dungeon;
   stage?: 1 | 2 | 3;
@@ -350,7 +387,12 @@ export interface Game {
   fountainUsed: string[];
 }
 export type Action =
+  | { type: "REMATCH" }
+  | { type: "HOST_DUEL" }
+  | { type: "PAUSE" | "RESUME" }
+  | { type: "STOP_WHEEL"; frameMs?: number }
   | { type: "ROAD_DEAL"; choice: RoadChoice }
+  | { type: "ROAD_VOTE"; accept: boolean }
   | { type: "OPEN_TREASURE"; potion: "potion" | "tonic" | "cleanse" | null }
   | { type: "READY_ROOM" }
   | { type: "LEARN_TALENT"; talentId: string }
@@ -360,6 +402,7 @@ export type Action =
   | { type: "ATTACK"; targetId: string; ability?: Ability }
   | { type: "CAST_PALADIN"; ability: "special" | "ultimate" }
   | { type: "ROLL_ATTACK_D6" }
+  | { type: "REVIVE"; targetId: string }
   | { type: "INTERACT"; targetId: string }
   | { type: "EQUIP" | "USE_ITEM" | "DISCARD_ITEM"; itemId: string }
   | { type: "UNEQUIP"; slot: EquipmentSlot };
@@ -410,12 +453,18 @@ export function hitChance(
 export function attackPreview(game: Game, player: Player, enemy: Enemy) {
   const stats = effectiveStats(game, player);
   return {
-    chance: Math.min(
-      95,
-      Math.round(
-        hitChance({ ...stats, hp: player.hp }, enemy, distance(player, enemy)),
-      ) + (focused(game, player) ? 15 : 0),
-    ),
+    chance: game.dungeon
+      ? aimWindow(player, stats, enemy, focused(game, player))
+      : Math.min(
+          95,
+          Math.round(
+            hitChance(
+              { ...stats, hp: player.hp },
+              enemy,
+              distance(player, enemy),
+            ),
+          ) + (focused(game, player) ? 15 : 0),
+        ),
     valid:
       enemy.hp > 0 &&
       distance(player, enemy) <= stats.range &&
@@ -499,6 +548,16 @@ export function addPlayer(
     "CLASS_TAKEN",
     "No quedan plazas para esa clase.",
   );
+  return seatPlayer(input, id, name, classId, content);
+}
+
+function seatPlayer(
+  input: Game,
+  id: string,
+  name: string,
+  classId: ClassId,
+  content: Content,
+): Game {
   const game = structuredClone(input),
     slot = game.players.length;
   const player: Player = {
@@ -670,6 +729,100 @@ function neighbors(p: Point): Point[] {
   ];
 }
 const pointKey = (p: Point) => `${p.x},${p.y}`;
+
+export function dungeonTurnComplete(game: Game, content: Content) {
+  if (
+    !game.dungeon ||
+    game.dungeon.treasure ||
+    game.status !== "ACTIVE" ||
+    game.pendingAttack ||
+    game.wheel
+  )
+    return false;
+  if (game.actionUsed) return true;
+  const p = game.players.find((member) => member.id === game.activePlayerId);
+  if (!p) return false;
+  if (
+    game.phase === "MOVEMENT" &&
+    (game.movementRoll === null ||
+      (game.movementLeft > 0 &&
+        neighbors(p).some((cell) => passable(game, content, cell, p.id))))
+  )
+    return false;
+  // Una poción, una pieza para cambiar o un auxilio siguen siendo acciones.
+  if (
+    p.potions.some(Boolean) ||
+    p.inventory.some(Boolean) ||
+    Object.values(p.equipment).some(Boolean)
+  )
+    return false;
+  if (p.classId === "paladin" && p.resource >= content.resource.specialCost)
+    return false;
+  if (
+    game.enemies.some(
+      (e) =>
+        attackPreview(game, p, e).valid ||
+        (p.resource >= content.resource.ultimateCost &&
+          ultimatePreview(game, p, e).valid),
+    )
+  )
+    return false;
+  return !game.players.some(
+    (ally) =>
+      ally.hp === 0 &&
+      !ally.crossed &&
+      distance(p, ally) <= 1 &&
+      [ally, ...neighbors(p)].some((cell) =>
+        passable(game, content, cell, ally.id),
+      ),
+  );
+}
+
+function reviveAlly(
+  game: Game,
+  content: Content,
+  player: Player,
+  targetId: string,
+) {
+  requireRule(
+    game.dungeon && !game.dungeon.treasure,
+    "WRONG_PHASE",
+    "Solo podés auxiliar durante un combate de la expedición.",
+  );
+  const ally = game.players.find((p) => p.id === targetId);
+  requireRule(
+    ally && ally !== player && !ally.crossed && ally.hp === 0,
+    "INVALID_TARGET",
+    "Elegí a un compañero caído.",
+  );
+  requireRule(
+    distance(player, ally) <= 1,
+    "OUT_OF_RANGE",
+    "Acercate a la casilla del compañero o a una contigua, sin diagonales.",
+  );
+  // Un caído no bloquea el paso. Si alguien ocupa su casilla, se levanta
+  // junto a quien lo auxilia, en el mismo orden que la búsqueda de caminos.
+  const destination = [ally, ...neighbors(player)].find((point) =>
+    passable(game, content, point, ally.id),
+  );
+  requireRule(
+    destination,
+    "NO_REVIVE_SPACE",
+    "Necesitás una casilla libre a tu lado para levantar al compañero.",
+  );
+  consumeAction(game);
+  ally.x = destination.x;
+  ally.y = destination.y;
+  ally.hp = Math.ceil((ally.stats.maxHp * 30) / 100);
+  delete ally.effects;
+  addEvent(
+    game,
+    "REVIVE",
+    `${player.name} revive a ${ally.name} con ${ally.hp} PV.`,
+    undefined,
+    { actorId: player.id, targetId: ally.id, amount: ally.hp },
+  );
+}
 
 function bossPosition(game: Game, content: Content, player: Player) {
   // Start on the player's side of the pillar, even if the pillar is on a wall.
@@ -963,12 +1116,35 @@ function beginAttack(
   player: Player,
   attack: NonNullable<Game["pendingAttack"]>,
   label: string,
+  dice: Dice,
+  timedHit?: boolean,
 ) {
   const targets = (attack.targetIds ?? [attack.targetId]).map(
     (id) => game.enemies.find((e) => e.id === id)!,
   );
   const surprise = isStealth(game);
   observe(game, { actor: player, targets });
+  if (timedHit !== undefined) {
+    const d6 = dice(6);
+    if (!timedHit) {
+      addEvent(
+        game,
+        "ATTACK_MISS_ROLL",
+        player.name + " falla " + label + ". Se consumen la acción y su costo.",
+        [attack.d20, d6],
+        {
+          actorId: player.id,
+          targetId: attack.targetId,
+          ability: attack.ability,
+          amount: 0,
+        },
+      );
+      return;
+    }
+    resolveHits(game, content, player, targets, attack, d6, true);
+    safeLoot(game, content);
+    return;
+  }
   if (surprise) {
     resolveHits(game, content, player, targets, attack, null);
     safeLoot(game, content);
@@ -992,6 +1168,7 @@ function enemyTurn(
   counters: Set<string>,
   opportunities: Set<string>,
   damageBonus: number,
+  now?: number,
 ) {
   const burn = findEffect(enemy, "blaze") ?? findEffect(enemy, "burn");
   if (burn) {
@@ -1004,6 +1181,7 @@ function enemyTurn(
     );
     if (!enemy.hp) return;
   }
+  if (raiseMinion(game, enemy)) return;
   const route = enemyRoute(game, content, enemy);
   if (!route) return;
   const { target, trail, path } = route;
@@ -1057,150 +1235,279 @@ function enemyTurn(
     distance(enemy, target) <= enemy.range &&
     clearPath(game, enemy, target)
   ) {
-    const species = enemy.archetypeId ?? enemy.id;
-    const magic =
-      species === "wisp" ||
-      species === "moon-specter" ||
-      species === "abyss-siren" ||
-      species === "selene" ||
-      (game.dungeon && (species === "lava-imp" || species === "ember-smith"));
-    const defense = effectiveStats(game, target),
-      chance = hitChance(
-        { ...enemy, damageType: magic ? "magic" : "physical" },
-        defense,
-        distance(enemy, target),
-      );
-    const roll = dice(100);
-    if (roll <= chance) {
-      const result = rollDamage(
-        dice,
-        (magic ? defense.resistance : defense.defense) - damageBonus,
-      );
-      const protection = guardFor(
+    if (now !== undefined) {
+      const strong = strongAttack(enemy);
+      openWheel(
         game,
+        "dodge",
         target,
-        result.amount,
-        content.resource.max,
+        enemy,
+        strong ? "ultimate" : "basic",
+        dodgeWindow(target, effectiveStats(game, target), enemy, strong),
+        now,
+        dice,
+        counters,
       );
-      const amount = result.amount - (protection?.share ?? 0);
-      const lostHp = damagePlayer(target, amount);
-      if (game.dungeon && result.amount === 0)
-        addEvent(
-          game,
-          "BLOCK",
-          `${target.name} bloquea el golpe de ${enemy.name}.`,
-          undefined,
-          { actorId: enemy.id, targetId: target.id, amount: 0 },
-        );
-      if (
-        species === "snake" &&
-        lostHp &&
-        target.hp &&
-        applyEffect(target, "poison", enemy.id)
-      )
-        addEvent(
-          game,
-          "STATUS_APPLIED",
-          `${target.name} sufre envenenamiento.`,
-          undefined,
-          { targetId: target.id },
-        );
-      if (protection) {
-        const { guard, share } = protection;
-        damagePlayer(guard, share);
-        addEvent(
-          game,
-          "GUARD",
-          `${guard.name} absorbe ${share} de daño por ${target.name}.`,
-          undefined,
-          { actorId: guard.id, targetId: target.id, amount: share },
-        );
-      }
-      const critical = isCritical(result.dice[1], amount);
-      addEvent(
-        game,
-        "ENEMY",
-        `${critical ? "¡Crítico! " : ""}${enemy.name} inflige ${amount}${magic ? " de daño mágico" : ""} a ${target.name}.`,
-        result.dice,
-        {
-          actorId: enemy.id,
-          targetId: target.id,
-          amount,
-          ...(critical && { outcome: "critical" }),
-          ability: "basic",
-        },
-      );
-      moonImpact(game, enemy, target, amount, (x, y) =>
-        passable(game, content, { x, y }, target.id),
-      );
-    } else {
-      const dodge = dodged(roll, chance, defense);
-      addEvent(
-        game,
-        "MISS",
-        dodge
-          ? `${target.name} esquiva el ataque de ${enemy.name}.`
-          : `${enemy.name} falla su ataque.`,
-        undefined,
-        {
-          actorId: enemy.id,
-          targetId: target.id,
-          ...(dodge && { outcome: "dodge" }),
-          amount: 0,
-          ability: "basic",
-        },
-      );
-      if (dodge)
-        counterattack(
-          game,
-          target,
-          enemy,
-          counters,
-          equipmentDamage(game, target) +
-            talentBonus(target, content, "counter"),
-        );
+      return;
     }
+    enemyHit(game, content, enemy, target, dice, counters, damageBonus);
   }
 }
-function enemyPhase(game: Game, content: Content, dice: Dice) {
-  // Toda la fase se confirma en una única revisión.
-  const counters = new Set<string>();
-  const opportunities = new Set<string>();
-  resolveHazards(game);
+
+function enemyHit(
+  game: Game,
+  content: Content,
+  enemy: Enemy,
+  target: Player,
+  dice: Dice,
+  counters: Set<string>,
+  damageBonus: number,
+  reaction?: WheelResult,
+) {
+  const evaded = reaction === undefined ? undefined : reaction !== "miss";
+  const species = enemy.archetypeId ?? enemy.id;
+  const magic =
+    species === "wisp" ||
+    species === "moon-specter" ||
+    species === "abyss-siren" ||
+    species === "selene" ||
+    (game.dungeon && (species === "lava-imp" || species === "ember-smith"));
+  const defense = effectiveStats(game, target),
+    chance = hitChance(
+      { ...enemy, damageType: magic ? "magic" : "physical" },
+      defense,
+      distance(enemy, target),
+    );
+  const strong = evaded !== undefined && strongAttack(enemy);
+  const roll = evaded === undefined ? dice(100) : 0;
+  if (evaded === undefined ? roll <= chance : !evaded) {
+    const result = rollDamage(
+      dice,
+      (magic ? defense.resistance : defense.defense) -
+        damageBonus -
+        rageBonus(enemy) -
+        (strong ? 6 : evaded === false ? 2 : 0),
+    );
+    if (strong) result.amount = Math.max(6, result.amount);
+    const protection = guardFor(
+      game,
+      target,
+      result.amount,
+      content.resource.max,
+    );
+    const incoming = result.amount - (protection?.share ?? 0);
+    const amount = Math.max(0, incoming - (target.comboShield ?? 0));
+    const lostHp = damagePlayer(target, incoming);
+    let drained = lostHp;
+    if (game.dungeon && amount === 0)
+      addEvent(
+        game,
+        "BLOCK",
+        `${target.name} bloquea el golpe de ${enemy.name}.`,
+        undefined,
+        { actorId: enemy.id, targetId: target.id, amount: 0 },
+      );
+    if (
+      species === "snake" &&
+      lostHp &&
+      target.hp &&
+      applyEffect(target, "poison", enemy.id)
+    )
+      addEvent(
+        game,
+        "STATUS_APPLIED",
+        `${target.name} sufre envenenamiento.`,
+        undefined,
+        { targetId: target.id },
+      );
+    if (protection) {
+      const { guard, share } = protection;
+      drained += damagePlayer(guard, share);
+      addEvent(
+        game,
+        "GUARD",
+        `${guard.name} absorbe ${share} de daño por ${target.name}.`,
+        undefined,
+        { actorId: guard.id, targetId: target.id, amount: share },
+      );
+    }
+    const critical = isCritical(result.dice[1], amount);
+    addEvent(
+      game,
+      "ENEMY",
+      `${critical ? "¡Crítico! " : ""}${enemy.name}${strong ? " · Golpe devastador" : ""} inflige ${amount}${magic ? " de daño mágico" : ""} a ${target.name}.`,
+      result.dice,
+      {
+        actorId: enemy.id,
+        targetId: target.id,
+        amount,
+        ...(critical && { outcome: "critical" }),
+        ability: strong ? "ultimate" : "basic",
+      },
+    );
+    drainLife(game, enemy, drained);
+    moonImpact(game, enemy, target, amount, (x, y) =>
+      passable(game, content, { x, y }, target.id),
+    );
+  } else {
+    const dodge = evaded ?? dodged(roll, chance, defense);
+    addEvent(
+      game,
+      "MISS",
+      dodge
+        ? `${target.name} esquiva el ataque de ${enemy.name}.`
+        : `${enemy.name} falla su ataque.`,
+      undefined,
+      {
+        actorId: enemy.id,
+        targetId: target.id,
+        ...(dodge && { outcome: "dodge" }),
+        amount: 0,
+        ability: strong ? "ultimate" : "basic",
+      },
+    );
+    if (dodge && (reaction === undefined || reaction === "blue"))
+      counterattack(
+        game,
+        target,
+        enemy,
+        counters,
+        equipmentDamage(game, target) + talentBonus(target, content, "counter"),
+      );
+  }
+}
+type Reaction = { wheel: Wheel; outcome: WheelResult };
+function endOnCasualty(game: Game) {
+  if (!suddenDeath(game)) return false;
+  const fallen = game.players.find((p) => p.hp === 0);
+  if (!fallen) return false;
+  if (game.status === "ACTIVE") {
+    game.status = "LOST";
+    game.activePlayerId = null;
+    game.pendingAttack = null;
+    game.movementLeft = 0;
+    game.turnRemainingMs = 0;
+    game.turnDeadlineAt = null;
+    delete game.wheel;
+    delete game.enemySequence;
+    addEvent(
+      game,
+      "LOST",
+      fallen.name + " cayó. Una sola baja pone fin a la expedición.",
+      undefined,
+      { targetId: fallen.id },
+    );
+  }
+  return true;
+}
+function enemyPhase(
+  game: Game,
+  content: Content,
+  dice: Dice,
+  now?: number,
+  reaction?: Reaction,
+) {
+  // Al continuar, el enemigo de la ruleta ya se movió y los peligros ya se aplicaron.
+  const seq = game.enemySequence;
+  delete game.enemySequence;
+  const counters = new Set(seq?.counters),
+    opportunities = new Set(seq?.opportunities);
+  if (!seq) resolveHazards(game);
+  if (endOnCasualty(game)) return;
   if (game.dungeon && !game.players.some(onBoard)) return;
-  const hex = castRoyalHex(game);
-  for (const enemy of game.enemies) {
+  const hex = seq ? seq.hex : !!castRoyalHex(game);
+  const king = game.enemies.find((e) => e.id === "final-boss");
+  const start = reaction
+    ? game.enemies.findIndex((e) => e.id === reaction.wheel.enemyId)
+    : 0;
+  for (const enemy of game.enemies.slice(start)) {
     if (!enemy.hp) continue;
     const searching =
       game.perceptionVersion && !visibleHeroes(game, enemy).length;
-    const damageBonus = hex?.king.hp && hex.king !== enemy ? hex.bonus : 0;
-    enemyTurn(game, content, enemy, dice, counters, opportunities, damageBonus);
+    const damageBonus =
+      dungeonAttackBonus(game, enemy) +
+      (hex && king?.hp && king !== enemy ? 2 : 0);
+    if (reaction && enemy.id === reaction.wheel.enemyId) {
+      const target = game.players.find(
+        (p) => p.id === reaction.wheel.playerId,
+      )!;
+      enemyHit(
+        game,
+        content,
+        enemy,
+        target,
+        dice,
+        counters,
+        damageBonus,
+        reaction.outcome,
+      );
+    } else {
+      enemyTurn(
+        game,
+        content,
+        enemy,
+        dice,
+        counters,
+        opportunities,
+        damageBonus,
+        now,
+      );
+    }
+    if (!enemy.hp) detonateElite(game, enemy);
+    if (endOnCasualty(game)) return;
+    if (game.wheel) {
+      game.enemySequence = {
+        counters: [...counters],
+        opportunities: [...opportunities],
+        hex,
+      };
+      game.activePlayerId = game.wheel.playerId;
+      game.actionUsed = true;
+      game.phase = "ACTION";
+      game.movementLeft = 0;
+      return;
+    }
     if (searching) ageMemory(enemy);
-    expireEffects(enemy);
+    expireEnemyEffects(game, enemy);
     if (!enemy.hp) safeLoot(game, content);
-    if (!enemy.hp && enemy.archetypeId === "selene") break;
+    if (!game.dungeon && !enemy.hp && enemy.archetypeId === "selene") break;
   }
   if (game.fissure) {
     if (game.fissure.remaining === 1) delete game.fissure;
     else game.fissure.remaining = 1;
   }
 }
-function endTurn(game: Game, content: Content, dice: Dice, previous: Game) {
+function endTurn(
+  game: Game,
+  content: Content,
+  dice: Dice,
+  previous: Game,
+  now?: number,
+  reaction?: Reaction,
+) {
   const current = game.players.find((p) => p.id === game.activePlayerId)!;
-  const poison = findEffect(current, "poison");
-  if (poison && !current.crossed) {
-    statusDamage(
-      game,
-      current,
-      "Veneno",
-      damagePlayer(current, poison.remaining === 2 ? 2 : 4),
-    );
+  if (!reaction) {
+    const poison = findEffect(current, "poison");
+    if (poison && !current.crossed) {
+      statusDamage(
+        game,
+        current,
+        "Veneno",
+        damagePlayer(current, poison.remaining === 2 ? 2 : 4),
+      );
+    }
+    if (endOnCasualty(game)) return;
+    finishComboWindow(game, current);
+    expireEffects(current);
+    if (current.tonic && --current.tonic === 0) delete current.tonic;
   }
-  expireEffects(current);
-  if (current.tonic && --current.tonic === 0) delete current.tonic;
-  let next = game.players.find((p) => p.slot > current.slot && onBoard(p));
+  let next = reaction
+    ? undefined
+    : game.players.find((p) => p.slot > current.slot && onBoard(p));
   if (!next) {
-    if (game.players.some(onBoard)) enemyPhase(game, content, dice);
+    if (game.players.some(onBoard))
+      enemyPhase(game, content, dice, now, reaction);
+    if (game.wheel || game.status === "LOST") return;
     game.round++;
     if (
       !game.players.some(onBoard) &&
@@ -1242,17 +1549,155 @@ function endTurn(game: Game, content: Content, dice: Dice, previous: Game) {
   updateEncounter(game, true);
   addEvent(game, "TURN", `Es el turno de ${next.name}.`);
 }
+export function validateCombat(game: Game, content: Content) {
+  validatePause(game);
+  validateWheel(game, effectiveStats);
+  const w = game.wheel;
+  if (!w) return;
+  const actor = game.players.find((p) => p.id === w.playerId)!;
+  const enemy = game.enemies.find((e) => e.id === w.enemyId)!;
+  const check = (ok: boolean) =>
+    requireRule(
+      ok,
+      "INCOMPATIBLE_SAVE",
+      "El duelo guardado no corresponde al combate.",
+    );
+  if (w.kind === "dodge") {
+    check(
+      distance(actor, enemy) <= enemy.range && clearPath(game, enemy, actor),
+    );
+    return;
+  }
+  const cost =
+    w.ability === "basic"
+      ? 0
+      : w.ability === "special"
+        ? content.resource.specialCost
+        : content.resource.ultimateCost;
+  const preview = attackPreview(game, actor, enemy);
+  const chance = legacyAttack(w, game.dungeon!.room)
+    ? aimWindow(
+        actor,
+        effectiveStats(game, actor),
+        enemy,
+        focused(game, actor),
+        true,
+      )
+    : preview.chance;
+  check(actor.resource >= cost && chance === w.chance);
+  if (actor.classId === "paladin" && w.ability !== "basic") {
+    check(
+      w.ability === "ultimate" &&
+        game.enemies.find(
+          (e) =>
+            e.hp &&
+            Math.max(Math.abs(e.x - actor.x), Math.abs(e.y - actor.y)) === 1,
+        ) === enemy,
+    );
+  } else
+    check(
+      w.ability === "ultimate"
+        ? ultimatePreview(game, actor, enemy).valid
+        : preview.valid,
+    );
+}
 export function resolve(
   input: Game,
   actorId: string | null,
-  action: Action,
+  intent: Action,
   content: Content,
   dice: Dice,
+  now?: number,
 ): Game {
+  validateCombat(input, content);
   assertInventory(input, content);
   assertPerception(input);
+  if (intent.type === "REMATCH") {
+    requireRule(
+      actorId === null,
+      "FORBIDDEN",
+      "Solo la mesa puede pedir revancha.",
+    );
+    requireRule(
+      input.dungeon && (input.status === "WON" || input.status === "LOST"),
+      "WRONG_PHASE",
+      "Primero debe terminar la expedición.",
+    );
+    let next = createGame(input.id, input.code, content);
+    next.mode = input.mode;
+    enableDungeon(next, content, 1, input.dungeon.challenge);
+    // Las sesiones y el historial durable siguen perteneciendo a esta mesa.
+    // No se vuelven a reservar las clases de un grupo antiguo.
+    for (const p of input.players)
+      next = seatPlayer(next, p.id, p.name, p.classId, content);
+    next.events = [];
+    next.revision = input.revision;
+    addEvent(next, "REMATCH", "La compañía vuelve a reunirse en el patio.");
+    next.revision++;
+    return next;
+  }
   const game = structuredClone(input);
+  const timing = game.dungeon ? now : undefined;
+  if (intent.type === "HOST_DUEL") {
+    requireRule(
+      actorId === null,
+      "FORBIDDEN",
+      "Solo la mesa puede aceptar el desafío.",
+    );
+    beginFinale(game, content);
+    game.revision++;
+    return game;
+  }
+  if (intent.type === "PAUSE" || intent.type === "RESUME") {
+    changePause(game, actorId, intent.type, now);
+    game.revision++;
+    return game;
+  }
+  requireRule(
+    game.pausedAt === undefined,
+    "PAUSED",
+    "La partida está en pausa.",
+  );
+  requireRule(
+    !(
+      game.status === "ACTIVE" &&
+      suddenDeath(game) &&
+      game.players.some((p) => !p.hp)
+    ),
+    "GAME_OVER",
+    "La primera baja termina la expedición.",
+  );
+  let resolved: Action = intent;
+  const wheel = input.wheel;
+  let outcome: WheelResult | undefined;
+  if (wheel) {
+    requireRule(
+      intent.type === "STOP_WHEEL" &&
+        actorId === wheel.playerId &&
+        timing !== undefined,
+      "WHEEL_PENDING",
+      "Esperá a que se resuelva la ruleta.",
+    );
+    outcome = resolveWheel(wheel, timing, intent.frameMs);
+    delete game.wheel;
+    if (wheel.kind === "attack") {
+      const paladin =
+        game.players.find((p) => p.id === actorId)?.classId === "paladin";
+      resolved =
+        paladin && wheel.ability === "ultimate"
+          ? { type: "CAST_PALADIN", ability: "ultimate" }
+          : { type: "ATTACK", targetId: wheel.enemyId, ability: wheel.ability };
+    }
+  } else
+    requireRule(
+      intent.type !== "STOP_WHEEL",
+      "NO_WHEEL",
+      "No hay una ruleta activa.",
+    );
+  const result = outcome === undefined ? undefined : outcome !== "miss";
+  const action = resolved;
   delete game.bossIntroUntil;
+  delete game.trickUntil;
   if (action.type === "START") {
     requireRule(
       actorId === null,
@@ -1267,6 +1712,11 @@ export function resolve(
       "Se necesitan entre dos y seis viajeros.",
     );
     game.status = "ACTIVE";
+    if (game.dungeon) {
+      prepareDungeonEnemies(game, content);
+      // El modo clásico sin reloj conserva su secuencia de dados.
+      if (timing !== undefined) assignElite(game, dice);
+    }
     for (const player of game.players) {
       player.battleStats = { damageDealt: 0, damageTaken: 0, kills: 0 };
     }
@@ -1299,6 +1749,7 @@ export function resolve(
       !game.dungeon!.ready.includes(player.id) &&
         [
           "ROAD_DEAL",
+          "ROAD_VOTE",
           "OPEN_TREASURE",
           "READY_ROOM",
           "LEARN_TALENT",
@@ -1312,6 +1763,7 @@ export function resolve(
   } else {
     requireRule(
       action.type !== "ROAD_DEAL" &&
+        action.type !== "ROAD_VOTE" &&
         action.type !== "OPEN_TREASURE" &&
         action.type !== "READY_ROOM" &&
         (!game.dungeon || action.type !== "LEARN_TALENT"),
@@ -1332,6 +1784,9 @@ export function resolve(
     "Primero tirá el D6 del ataque pendiente.",
   );
   switch (action.type) {
+    case "ROAD_VOTE":
+      vote(game, player, action.accept, dice, content);
+      break;
     case "ROAD_DEAL":
       makeDeal(game, player, action.choice, dice, content, giveItem);
       break;
@@ -1365,7 +1820,9 @@ export function resolve(
       };
       player.equipment[slot] = id;
       d.claimed.push(player.id);
-      player.coins = (player.coins ?? 0) + content.treasureCoins;
+      if (game.roadStop)
+        offerCouncil(game, stopIndex(game.roadStop), game.items[id]);
+      player.coins = Math.min(50, (player.coins ?? 0) + content.treasureCoins);
       addEvent(
         game,
         "CHEST_OPEN",
@@ -1376,8 +1833,13 @@ export function resolve(
       break;
     }
     case "READY_ROOM":
+      // Clientes anteriores que confirman sin votar cuentan como un «paso».
+      vote(game, player, false, dice, content, true);
       readyRoom(game, player, content);
-      if (!game.dungeon?.treasure) leaveStop(game);
+      if (!game.dungeon?.treasure) {
+        leaveStop(game);
+        if (timing !== undefined) assignElite(game, dice);
+      }
       break;
     case "LEARN_TALENT":
       learnTalent(game, player, content, action.talentId);
@@ -1537,6 +1999,20 @@ export function resolve(
         "NO_ADJACENT_ENEMIES",
         "No hay enemigos alrededor del paladín.",
       );
+      if (timing !== undefined && result === undefined) {
+        requireRule(!game.actionUsed, "ACTION_USED", "Ya usaste tu acción.");
+        openWheel(
+          game,
+          "attack",
+          player,
+          targets[0],
+          "ultimate",
+          attackPreview(game, player, targets[0]).chance,
+          timing,
+          dice,
+        );
+        break;
+      }
       consumeAction(game);
       player.resource -= cost;
       const d20 = dice(20);
@@ -1552,6 +2028,8 @@ export function resolve(
           d20,
         },
         "Juicio del guardián",
+        dice,
+        result,
       );
       break;
     }
@@ -1589,6 +2067,19 @@ export function resolve(
         "NOT_ENOUGH_RESOURCE",
         "No tenés suficiente recurso para esa habilidad.",
       );
+      if (timing !== undefined && result === undefined) {
+        openWheel(
+          game,
+          "attack",
+          player,
+          enemy,
+          ability,
+          attackPreview(game, player, enemy).chance,
+          timing,
+          dice,
+        );
+        break;
+      }
       consumeAction(game);
       player.resource -= cost;
       if (ability === "basic")
@@ -1603,8 +2094,8 @@ export function resolve(
           : ability === "special"
             ? "ataque especial"
             : "ulti";
-      const roll = dice(100);
-      const hit = roll <= chance;
+      const roll = result === undefined ? dice(100) : 0;
+      const hit = result !== undefined || roll <= chance;
       const d20 = dice(20);
       if (hit) {
         beginAttack(
@@ -1619,6 +2110,8 @@ export function resolve(
             d20,
           },
           label,
+          dice,
+          result,
         );
       } else {
         observe(game, { actor: player, targets: [enemy] });
@@ -1761,6 +2254,11 @@ export function resolve(
         "ITEM_NOT_OWNED",
         "Solo podés descartar un objeto de tu bolsa.",
       );
+      requireRule(
+        !pendingCurse(game, item),
+        "VOTE_PENDING",
+        "Esperá el resultado del pacto antes de descartar esta pieza.",
+      );
       consumeAction(game);
       slots[index] = null;
       if (player.rune === item.id) delete player.rune;
@@ -1774,6 +2272,9 @@ export function resolve(
       );
       break;
     }
+    case "REVIVE":
+      reviveAlly(game, content, player, action.targetId);
+      break;
     case "INTERACT": {
       const chest = game.chests.find((c) => c.id === action.targetId),
         zone = game.zones.find((z) => z.id === action.targetId),
@@ -1955,7 +2456,7 @@ export function resolve(
             undefined,
             { actorId: player.id },
           );
-          endTurn(game, content, dice, input);
+          endTurn(game, content, dice, input, timing);
           break;
         }
         requireRule(
@@ -1969,20 +2470,47 @@ export function resolve(
       }
       break;
     }
+    case "STOP_WHEEL":
+      endTurn(game, content, dice, input, timing, {
+        wheel: wheel!,
+        outcome: outcome!,
+      });
+      break;
     case "END_TURN":
-      endTurn(game, content, dice, input);
+      endTurn(game, content, dice, input, timing);
       break;
   }
-  if (!treasure && game.stage === 2 && game.status === "ACTIVE") {
+  if (
+    game.dungeon &&
+    !treasure &&
+    action.type !== "END_TURN" &&
+    action.type !== "STOP_WHEEL"
+  ) {
+    const fallen = game.enemies.find(
+      (enemy) => enemy.elite === "explosive" && !enemy.hp,
+    );
+    if (
+      fallen &&
+      input.enemies.some((old) => old.id === fallen.id && old.hp > 0)
+    )
+      detonateElite(game, fallen);
+  }
+  const fatality = endOnCasualty(game);
+  if (
+    !treasure &&
+    (game.dungeon || game.stage === 2) &&
+    game.status === "ACTIVE"
+  ) {
     const boss = game.enemies.find((e) => e.archetypeId === "selene");
     const before = input.enemies.find((e) => e.archetypeId === "selene");
-    // Un reflejo letal puede cerrar la ronda y resolver quemaduras o contragolpes.
+    // Un reflejo o una explosión letal pueden cerrar la ronda.
     if (
+      action.type !== "STOP_WHEEL" &&
       !player.hp &&
       game.activePlayerId === player.id &&
       (boss?.hp || game.dungeon || !game.players.some(onBoard))
     )
-      endTurn(game, content, dice, input);
+      endTurn(game, content, dice, input, timing);
     if (!game.dungeon && boss && boss.hp === 0 && game.players.some(onBoard)) {
       game.status = "WON";
       game.activePlayerId = null;
@@ -2008,10 +2536,12 @@ export function resolve(
     }
   }
   if (
+    !fatality &&
     input.stage === game.stage &&
     (action.type === "ATTACK" ||
       action.type === "CAST_PALADIN" ||
       action.type === "ROLL_ATTACK_D6" ||
+      action.type === "STOP_WHEEL" ||
       action.type === "END_TURN" ||
       action.type === "INTERACT")
   )
@@ -2029,6 +2559,7 @@ export function resolve(
   return game;
 }
 export function assertInventory(game: Game, content: Content) {
+  assertEliteState(game);
   const seen = new Set<string>();
   for (const player of game.players) {
     const claimed = player.claimedGearLevel ?? 1;
@@ -2109,7 +2640,7 @@ export function assertInventory(game: Game, content: Content) {
     );
     requireRule(
       item.id === id &&
-        (!item.definitionId.startsWith("treasure-") ||
+        ((!item.gear?.cursed && !item.definitionId.startsWith("treasure-")) ||
           (!!game.dungeon && id.startsWith(`${item.ownerId}:treasure:`))) &&
         matchesDefinition(item, content.items[item.definitionId]) &&
         (item.ownerId ? seen.has(item.id) : drops.has(item.id)),

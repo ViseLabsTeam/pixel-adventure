@@ -62,11 +62,13 @@ function describeRoll(game: GameView, event: GameEvent): Roll {
   const kind =
     event.kind === "DICE"
       ? "movement"
-      : event.kind === "ATTACK_D6"
-        ? "d6"
-        : ["ATTACK_D20", "ATTACK_MISS_ROLL"].includes(event.kind)
-          ? "d20"
-          : "attack";
+      : event.dice?.length === 2
+        ? "attack"
+        : event.kind === "ATTACK_D6"
+          ? "d6"
+          : ["ATTACK_D20", "ATTACK_MISS_ROLL"].includes(event.kind)
+            ? "d20"
+            : "attack";
   return {
     event,
     revision: game.revision,
