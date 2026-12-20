@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createTable } from "./campaign";
 
 test("la cámara conserva el modo, permite explorar a mano y vuelve a seguir al grupo", async ({
   page: host,
@@ -39,8 +40,7 @@ test("la cámara conserva el modo, permite explorar a mano y vuelve a seguir al 
     host.getByRole("button", { name: "Guardar y volver" }).click();
   try {
     await host.goto("/");
-    await host.getByRole("button", { name: "Crear una partida" }).click();
-    const code = await host.getByTestId("room-code").innerText();
+    const code = await createTable(host, "courtyard");
     for (const [i, phone] of phones.entries()) {
       await phone.goto(`${baseURL}/#/join/${code}`);
       await phone.getByRole("radio").nth(i).click();
@@ -49,6 +49,10 @@ test("la cámara conserva el modo, permite explorar a mano y vuelve a seguir al 
     }
     await host.getByRole("button", { name: "Comenzar la aventura" }).click();
     await ready();
+    await expect(board).toHaveAttribute(
+      "aria-label",
+      /Ada: casilla 9,-18.*Bruno: casilla 12,-18/,
+    );
     await expect(board).toHaveAttribute("data-camera-view", "auto");
     await expect(board).toHaveAttribute("data-camera-mode", "dynamic");
     const mode = await controls();
@@ -107,18 +111,17 @@ test("la cámara conserva el modo, permite explorar a mano y vuelve a seguir al 
         async () => (await camera("top")) + (await camera("world-height")) / 2,
       )
       .toBeCloseTo(-1195, 0);
-    const controller = (await host
+    const ada = await host
       .locator(".table-hud .party-bar article")
       .first()
-      .evaluate((card) => card.classList.contains("active")))
-      ? phones[0]
-      : phones[1];
+      .evaluate((card) => card.classList.contains("active"));
+    const controller = ada ? phones[0] : phones[1];
     const beforeFollow = await camera("top");
     for (const y of [-17, -16]) {
       await controller.getByRole("button", { name: "Mover abajo" }).click();
       await expect(board).toHaveAttribute(
         "aria-label",
-        new RegExp("casilla (9|12)," + y),
+        new RegExp((ada ? "Ada: casilla 9," : "Bruno: casilla 12,") + y),
       );
     }
     await expect.poll(() => camera("top")).toBeGreaterThan(beforeFollow + 5);

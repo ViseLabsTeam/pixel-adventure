@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createTable } from "./campaign";
 
 test("el tablero carga los personajes y las capas del mapa", async ({
   browser,
@@ -9,13 +10,14 @@ test("el tablero carga los personajes y las capas del mapa", async ({
     viewport: { width: 1440, height: 900 },
   });
   const failedAssets: string[] = [];
+  const loaded = new Set<string>();
   host.on("response", (response) => {
+    if (response.ok()) loaded.add(new URL(response.url()).pathname);
     if (response.status() >= 400 && response.url().includes("/assets/"))
       failedAssets.push(`${response.status()} ${response.url()}`);
   });
   await host.goto(baseURL!);
-  await host.getByRole("button", { name: "Crear una partida" }).click();
-  const code = await host.getByTestId("room-code").innerText();
+  const code = await createTable(host, "courtyard");
   const phones = [];
   for (const [index, name] of ["Ada", "Bruno"].entries()) {
     const phone = await browser.newPage();
@@ -32,6 +34,13 @@ test("el tablero carga los personajes y las capas del mapa", async ({
   });
   await expect(board.locator("canvas")).toBeVisible();
   await expect(board).toHaveAttribute("aria-label", /Ada: casilla 9,-18/);
+  await expect(board).toHaveAttribute("aria-label", /Bruno: casilla 12,-18/);
+  for (const asset of [
+    "mapas/generated/courtyard.webp",
+    "paladin/generated/animations.json",
+    "guerrero/generated/animations.json",
+  ])
+    expect(loaded).toContain("/assets/" + asset);
   expect(failedAssets).toEqual([]);
   await host.screenshot({ path: "artifacts/board-graphics.png" });
   await Promise.all(phones.map((phone) => phone.close()));

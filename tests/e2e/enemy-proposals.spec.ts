@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
 
+const designs = [
+  "moon-specter",
+  "crystal-guardian",
+  "abyss-siren",
+  "cursed-willow",
+  "selene",
+  "sentinel",
+  "snake",
+  "wisp",
+  "final-boss",
+];
+
 for (const id of ["sentinel", "snake", "wisp", "final-boss"]) {
   test(`la animación en juego de ${id} permite apuntar, controlar efectos y revisar reposo y caminata`, async ({
     page,
@@ -22,11 +34,21 @@ for (const id of ["sentinel", "snake", "wisp", "final-boss"]) {
 
     await expect(animation).toHaveValue("basic");
     await expect(inGame).toBeVisible();
-    await expect(
-      page
-        .getByRole("navigation", { name: "Enemigos", exact: true })
-        .getByRole("link"),
-    ).toHaveCount(4);
+    const navigation = page.getByRole("navigation", {
+      name: "Enemigos",
+      exact: true,
+    });
+    const links = navigation.getByRole("link");
+    await expect(links).toHaveCount(designs.length);
+    expect(
+      await links.evaluateAll((nodes) =>
+        nodes.map((link) => link.getAttribute("href")).sort(),
+      ),
+    ).toEqual(designs.map((key) => "/animaciones?personaje=" + key).sort());
+    await expect(navigation.locator('a[aria-current="page"]')).toHaveAttribute(
+      "href",
+      "/animaciones?personaje=" + id,
+    );
     const far = page.getByRole("button", { name: "Destino 7, 3", exact: true });
     if (id === "sentinel" || id === "snake") await expect(far).toBeDisabled();
     else await expect(far).toBeEnabled();

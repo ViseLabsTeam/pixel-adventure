@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createTable } from "./campaign";
 
 test("cuatro clases únicas y tablero que llena su contenedor", async ({
   browser,
@@ -9,8 +10,8 @@ test("cuatro clases únicas y tablero que llena su contenedor", async ({
     viewport: { width: 1440, height: 900 },
   });
   await host.goto(baseURL!);
-  await host.getByRole("button", { name: "Crear una partida" }).click();
-  const code = await host.getByTestId("room-code").innerText();
+  // El árbol se consulta en la ficha de personaje de la sala por turnos.
+  const code = await createTable(host, "turns");
   const players = [];
   for (const [index, name] of ["Ada", "Bruno", "Cira", "Dara"].entries()) {
     const page = await browser.newPage({
@@ -35,6 +36,7 @@ test("cuatro clases únicas y tablero que llena su contenedor", async ({
   await expect(players[3].locator(".hero-identity .eyebrow")).toHaveText(
     "Arquera",
   );
+  await expect(host.locator('[data-hero="archer"] h2')).toHaveText("Dara");
   await players[3]
     .getByRole("button", { name: /Árbol de talentos · Nivel 1 · 0\/50 XP/ })
     .click();

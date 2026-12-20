@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createTable } from "./campaign";
 
 test("el mago reproduce W al subir y S al bajar tras el D6", async ({
   browser,
@@ -19,8 +20,7 @@ test("el mago reproduce W al subir y S al bajar tras el D6", async ({
     page.on("pageerror", (error) => errors.push(error.message));
   try {
     await host.goto(baseURL!);
-    await host.getByRole("button", { name: "Crear una partida" }).click();
-    const code = await host.getByTestId("room-code").innerText();
+    const code = await createTable(host, "turns");
     for (const [page, name, classIndex] of [
       [mage, "Mago Uno", 2],
       [ally, "Aliado Dos", 0],
@@ -34,48 +34,51 @@ test("el mago reproduce W al subir y S al bajar tras el D6", async ({
       ).toBeVisible();
     }
     await host.getByRole("button", { name: "Comenzar la aventura" }).click();
-    await expect(
-      host.locator('.game-canvas[data-board-status="ready"]'),
-    ).toBeVisible();
-    await mage.getByRole("button", { name: "Tirar movimiento" }).click();
+    const board = host.locator(".game-canvas");
+    await expect(board).toHaveAttribute("aria-label", /Mago Uno: casilla 1,3/);
+    const roll = mage.getByRole("button", { name: "Tirar movimiento D6" });
+    await expect(roll).toBeEnabled();
+    await roll.click();
     await expect(
       mage.locator('.dice-presentation img[src*="D6.gif"]'),
     ).toBeVisible();
+    await expect(
+      mage.getByRole("button", { name: "Mover arriba" }),
+    ).toBeDisabled();
     await mage.screenshot({
       path: "artifacts/dice-roll-mobile.png",
       fullPage: true,
     });
     await expect(
       mage.getByRole("button", { name: "Mover arriba" }),
-    ).toBeDisabled();
-    await expect(
-      mage.getByRole("button", { name: "Mover arriba" }),
     ).toBeEnabled();
+    await expect(board).toHaveAttribute("data-board-status", "ready");
+    await expect(board.locator("canvas")).toBeVisible();
 
-    await mage.getByRole("button", { name: "Mover arriba" }).click();
-    await expect(
-      host.getByRole("img", { name: /Mago Uno: casilla 2,7/ }),
-    ).toBeVisible();
-    await expect(
-      mage.getByRole("button", { name: "Mover abajo" }),
-    ).toBeDisabled();
-    await host
-      .locator(".game-canvas")
-      .screenshot({ path: "artifacts/mage-walk-up.png" });
-    await expect(
-      mage.getByRole("button", { name: "Mover abajo" }),
-    ).toBeEnabled();
-
-    await mage.getByRole("button", { name: "Mover abajo" }).click();
-    await expect(
-      host.getByRole("img", { name: /Mago Uno: casilla 2,8/ }),
-    ).toBeVisible();
-    await host
-      .locator(".game-canvas")
-      .screenshot({ path: "artifacts/mage-walk-down.png" });
-    await expect(
-      mage.getByRole("button", { name: "Terminar movimiento" }),
-    ).toBeEnabled();
+    const end = mage.getByRole("button", { name: "Finalizar turno" });
+    for (const [direction, y, clip] of [
+      ["arriba", 2, "up"],
+      ["abajo", 3, "down"],
+    ] as const) {
+      const move = mage.getByRole("button", { name: "Mover " + direction });
+      await expect(move).toBeEnabled();
+      const started = Date.now();
+      // El bloqueo del control empieza antes de que la mesa dibuje el paso.
+      await Promise.all([
+        expect(end).toBeDisabled(),
+        expect(
+          mage.getByRole("button", { name: "Mover abajo" }),
+        ).toBeDisabled(),
+        move.click(),
+        expect(board).toHaveAttribute(
+          "aria-label",
+          new RegExp("Mago Uno: casilla 1," + y),
+        ),
+      ]);
+      await board.screenshot({ path: "artifacts/mage-walk-" + clip + ".png" });
+      await expect(end).toBeEnabled();
+      expect(Date.now() - started).toBeGreaterThanOrEqual(2000);
+    }
     expect(errors).toEqual([]);
   } finally {
     await hostContext.close();

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createTable } from "./campaign";
 import { createRequire } from "node:module";
 import type { GameView } from "../../packages/protocol/src/index";
 const { Client } = createRequire(
@@ -21,8 +22,7 @@ test("confirma o cancela equipar, desequipar, usar y descartar", async ({
     }),
   );
   await host.goto(baseURL!);
-  await host.getByRole("button", { name: "Crear una partida" }).click();
-  const code = await host.getByTestId("room-code").innerText();
+  const code = await createTable(host, "courtyard");
   const phones = [];
   for (const [index, name] of ["Ada", "Bea"].entries()) {
     const phone = await browser.newPage({
@@ -35,6 +35,9 @@ test("confirma o cancela equipar, desequipar, usar y descartar", async ({
     await phone.getByRole("radio").nth(index).click();
     await phone.getByLabel("Nombre del viajero").fill(name);
     await phone.getByRole("button", { name: "Sentarme a la mesa" }).click();
+    await expect(
+      phone.getByText(name + ", tu lugar está reservado."),
+    ).toBeVisible();
   }
   const session = await host.evaluate(() =>
     JSON.parse(sessionStorage.getItem("umbral.session")!),
@@ -56,7 +59,16 @@ test("confirma o cancela equipar, desequipar, usar y descartar", async ({
   const [one, two] = phones;
   await one.getByRole("tab", { name: /Inventario/ }).click();
   const boots = one.locator(".bag-slot").filter({ hasText: "Botas de viaje" });
+  await expect(one.locator(".target-list")).toContainText(
+    "No percibís enemigos a 6 casillas.",
+  );
+  await expect(one.locator(".target-list button")).toHaveCount(0);
+  await expect(
+    one.locator(".kit-score").filter({ hasText: "Daño físico" }).locator("b"),
+  ).toHaveText("4");
   const autosave = host.getByText(/^Autoguardado · revisión \d+$/);
+  await expect(one.locator(".bag-slot.filled")).toHaveCount(3);
+  await expect(boots).toBeEnabled();
   const revision = await autosave.innerText();
   await boots.click();
   const dialog = one.getByRole("dialog");
@@ -76,6 +88,9 @@ test("confirma o cancela equipar, desequipar, usar y descartar", async ({
     "Botas de viaje",
   );
   await expect(one.locator(".bag-slot.filled")).toHaveCount(2);
+  await expect(boots).toHaveCount(0);
+  await expect(autosave).not.toHaveText(revision);
+  await expect(one.locator(".turn-banner")).toContainText("ACCIÓN REALIZADA");
   let firstRound = true;
   const nextRound = async () => {
     await one
@@ -118,6 +133,7 @@ test("confirma o cancela equipar, desequipar, usar y descartar", async ({
   await nextRound();
   await one.getByRole("tab", { name: "Personaje" }).click();
   const potion = one.locator(".quick-items button").first();
+  const beforeDiscard = await autosave.innerText();
   await potion.click();
   await expect(
     dialog.getByRole("button", { name: "Confirmar usar", exact: true }),
@@ -130,6 +146,7 @@ test("confirma o cancela equipar, desequipar, usar y descartar", async ({
   await one.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(potion).toBeVisible();
+  await expect(autosave).toHaveText(beforeDiscard);
   await potion.click();
   await dialog.getByRole("button", { name: "Descartar", exact: true }).click();
   await dialog
@@ -141,6 +158,10 @@ test("confirma o cancela equipar, desequipar, usar y descartar", async ({
   await one.reload();
   await one.getByRole("tab", { name: /Inventario/ }).click();
   await expect(one.locator(".bag-slot.filled")).toHaveCount(3);
+  await expect(boots).toHaveCount(1);
+  await expect(one.locator(".equipment-slot-boots")).toContainText(
+    "Sin equipar",
+  );
   await one.getByRole("tab", { name: "Personaje" }).click();
   await expect(one.locator(".quick-items button").first()).toHaveAttribute(
     "title",
