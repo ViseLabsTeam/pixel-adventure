@@ -4,6 +4,8 @@ import { WebSocketTransport } from "@colyseus/ws-transport";
 import express from "express";
 import { z, ZodError } from "zod";
 import { RuleError } from "@umbral/core";
+import { createLabService, labCatalog } from "./application/combat-lab.js";
+import { simulationRoute } from "./simulation-route.js";
 import {
   CampaignRoom,
   activeRooms,
@@ -11,6 +13,7 @@ import {
 } from "./rooms/campaign-room.js";
 import {
   authenticate,
+  abyssRanking,
   createCampaign,
   joinCampaign,
   classAvailability,
@@ -83,9 +86,22 @@ app.get("/health/ready", async (_req, res) => {
     res.status(503).json({ ok: false });
   }
 });
+const practice = createLabService();
+app.post("/api/lab/simulate", simulationRoute());
+app.post("/api/lab/catalog", (_req, res) => res.json(labCatalog()));
+app.post("/api/lab", (req, res) => {
+  const token = req.headers.authorization?.match(
+    /^Bearer ([\da-f-]{36})$/i,
+  )?.[1];
+  res.set("Cache-Control", "no-store").json(practice(req.body, token));
+});
 app.post("/api/campaigns", async (req, res) =>
   res.json(await createCampaign(req.body)),
 );
+app.post("/api/abyss-ranking", async (req, res) => {
+  const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1] ?? "";
+  res.set("Cache-Control", "no-store").json(await abyssRanking(token));
+});
 app.post("/api/join", async (req, res) =>
   res.json(await joinCampaign(req.body)),
 );

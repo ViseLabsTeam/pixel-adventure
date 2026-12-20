@@ -8,10 +8,12 @@ const classIds: ClassId[] = [
   "archer",
   "druid",
   "bard",
+  "necromancer",
 ];
 const labels = {
   druid: "druida",
   bard: "bardo",
+  necromancer: "nigromante",
   paladin: "paladín",
   warrior: "guerrero",
   mage: "mago",
@@ -97,6 +99,7 @@ const slotNames = {
 const weapons = {
   druid: "Cayado de avellano",
   bard: "Laúd de viaje",
+  necromancer: "Báculo de calavera",
   paladin: "Escudo de paladín",
   warrior: "Espada de guerrero",
   mage: "Bastón de mago",
@@ -105,6 +108,7 @@ const weapons = {
 const weaponIds = {
   druid: "druid-staff",
   bard: "bard-lute",
+  necromancer: "necromancer-staff",
   paladin: "paladin-shield",
   warrior: "warrior-sword",
   mage: "mage-staff",
@@ -154,6 +158,7 @@ const inscriptions = [
 const infernalWeapons = {
   druid: "Báculo de la flor de ceniza",
   bard: "Laúd del último volcán",
+  necromancer: "Cetro de la pira eterna",
   warrior: "Mandoble de Varkhul",
   mage: "Cetro del sol cautivo",
   archer: "Arco de la caldera",

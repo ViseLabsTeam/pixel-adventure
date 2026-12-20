@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { amberFlight } from "../animation/amber-flight";
 import { arrowPosition } from "../animation/arrow-path";
 import type { Flight } from "./attack-flight";
+import { criticalTime } from "./finishing-blow";
 
 type Point = { x: number; y: number };
 let shot = 0;
@@ -48,6 +49,7 @@ export function launchArcherArrow(
   depth: number,
   actorDepth?: number,
   reducedMotion?: () => boolean,
+  critical = false,
 ) {
   if (!scene.textures.exists("goblin-arrow")) return;
   const sheet = scene.textures.get("goblin-arrow").getSourceImage();
@@ -81,7 +83,12 @@ export function launchArcherArrow(
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     ctx.translate(from.x - x, from.y - y);
-    drawArrow(ctx, sheet, plan, ms, distance);
+    const frame =
+      critical && ms > plan.delay
+        ? plan.delay +
+          criticalTime(ms - plan.delay, plan.duration, plan.duration)
+        : ms;
+    drawArrow(ctx, sheet, plan, frame, distance);
     ctx.restore();
     surface.refresh();
   };

@@ -8,7 +8,11 @@ import { ResourceBar } from "../ui/resource-bar";
 import { Recovery } from "./recovery";
 import type { CampaignConnection } from "../connection/use-campaign";
 import { useImpactPresentation } from "../ui/use-impact-presentation";
+import { ComboAnnouncer } from "./elite-combos";
 import { TableDiceSpotlight } from "./table-dice-spotlight";
+import { CombatWheel } from "./combat-wheel";
+import { PauseButton } from "./expedition-pause";
+import { challengeName } from "./challenge";
 import { actionIcon, recentActionEvents } from "./table-chronicle";
 import { expeditionObjective } from "./expedition-objective";
 import { BossHealth, getBoss } from "./boss-intro";
@@ -19,12 +23,8 @@ import {
   tableSoundReady,
   unlockTableSound,
 } from "../ui/table-sound";
-import {
-  chooseInvitationOrigin,
-  invitationUrl,
-  loadInvitationOrigin,
-  saveInvitationOrigin,
-} from "../connection/invitation";
+import { useInvitation } from "../connection/use-invitation";
+import { InvitationAddress, missingLocalAddress } from "./invitation-address";
 
 const GameBoard = lazy(() => import("../board/game-board"));
 
@@ -48,7 +48,7 @@ export function Table({
   const [secondsLeft, setSecondsLeft] = useState(() =>
     game ? turnSeconds(game) : 0,
   );
-  const [shareOrigin, setShareOrigin] = useState("");
+  const invitation = useInvitation(game);
   const [audioReady, setAudioReady] = useState(tableSoundReady);
 
   useEffect(() => {
@@ -79,21 +79,6 @@ export function Table({
 
   useEffect(() => {
     if (!game) return;
-    setShareOrigin(
-      chooseInvitationOrigin({
-        mode: game.mode,
-        currentOrigin: location.origin,
-        configuredOrigin:
-          game.mode === "ONLINE"
-            ? import.meta.env.VITE_ONLINE_ORIGIN
-            : import.meta.env.VITE_SHARE_ORIGIN,
-        savedOrigin: loadInvitationOrigin(game.id),
-      }),
-    );
-  }, [game?.id, game?.mode]);
-
-  useEffect(() => {
-    if (!game) return;
     const receivedAt = performance.now();
     const update = () =>
       setSecondsLeft(turnSeconds(game, performance.now() - receivedAt));
@@ -113,9 +98,7 @@ export function Table({
 
   const { prior, resultHidden, attackInFlight } = useImpactPresentation(game);
   if (!game) return null;
-  const joinUrl =
-    invitationUrl(shareOrigin, game.code, game.mode) ??
-    (game.mode === "LOCAL" ? `${location.origin}/#/join/${game.code}` : null);
+  const { joinUrl } = invitation;
 
   const movementRolling = Boolean(
     game.animationPending &&
@@ -134,17 +117,30 @@ export function Table({
   const active = game.players.find(
     (player) => player.id === game.activePlayerId,
   );
-  const movementLabel = movementRolling
-    ? "DADOS GIRANDO"
-    : game.phase === "MOVEMENT"
-      ? game.movementRoll === null && game.movementMode !== "EXPLORATION"
-        ? "MOVIMIENTO · TIRADA PENDIENTE"
-        : `MOVIMIENTO · ${game.movementLeft} CASILLAS`
-      : connection.animating
-        ? "ESPERANDO ANIMACIÓN"
-        : game.actionUsed
-          ? "ACCIÓN REALIZADA"
-          : "FASE DE ACCIÓN";
+  const planning =
+    game.plan && game.plan.step !== "resolve" ? game.plan : undefined;
+  const count = game.players.filter((p) => p.hp > 0 && !p.crossed).length;
+  const movementLabel = planning
+    ? planning.ready.length + "/" + count + " LISTOS"
+    : game.wheel
+      ? game.wheel.kind === "attack"
+        ? "RULETA DE IMPACTO"
+        : game.wheel.ability === "ultimate"
+          ? "ESQUIVÁ EL GOLPE FUERTE"
+          : "RULETA DE ESQUIVE"
+      : game.plan
+        ? "RESOLVIENDO ÓRDENES"
+        : movementRolling
+          ? "DADOS GIRANDO"
+          : game.phase === "MOVEMENT"
+            ? game.movementRoll === null && game.movementMode !== "EXPLORATION"
+              ? "MOVIMIENTO · TIRADA PENDIENTE"
+              : `MOVIMIENTO · ${game.movementLeft} CASILLAS`
+            : connection.animating
+              ? "ESPERANDO ANIMACIÓN"
+              : game.actionUsed
+                ? "ACCIÓN REALIZADA"
+                : "FASE DE ACCIÓN";
 
   return (
     <main className="table-view" data-large-party={game.players.length > 4}>
@@ -161,11 +157,23 @@ export function Table({
             onFinalStrike={onFinalStrike}
           />
         </Suspense>
+        <ComboAnnouncer
+          game={visibleGame}
+          reducedMotion={preferences.reducedMotion}
+        />
         <TableDiceSpotlight
           game={game}
           resultHidden={resultHidden}
           reducedMotion={preferences.reducedMotion}
         />
+        {game.wheel && !game.paused && (
+          <CombatWheel
+            key={game.revision}
+            game={game}
+            wheel={game.wheel}
+            wheelOrigin={connection.wheelOrigin}
+          />
+        )}
       </section>
 
       <header className="table-hud" aria-label="Estado de la mesa">
@@ -174,15 +182,27 @@ export function Table({
           data-urgent={game.turnDeadlineAt !== null && secondsLeft <= 5}
         >
           <span className="table-round">
+            {game.abyss && (
+              <span className="abyss-wave">Oleada {game.abyss.wave} · </span>
+            )}
             {game.encounterMode === "EXPLORATION" ? "EXPLORACIÓN · " : ""}RONDA{" "}
             {game.round}
+            {game.dungeon &&
+              !game.abyss &&
+              " · " + challengeName(game.dungeon.challenge)}
           </span>
           <strong>
             {game.status === "WON"
               ? "ENCUENTRO COMPLETADO"
               : game.status === "LOST"
                 ? "EXPEDICIÓN TERMINADA"
-                : `TURNO DE ${active ? travelerName(active, game.players.length) : "—"}`}
+                : planning
+                  ? planning.step === "position"
+                    ? "I · POSICIÓN"
+                    : "II · ATAQUE"
+                  : game.wheel?.kind === "dodge"
+                    ? "FASE ENEMIGA"
+                    : `TURNO DE ${active ? travelerName(active, game.players.length) : "—"}`}
           </strong>
           {game.status === "ACTIVE" && (
             <>
@@ -192,9 +212,13 @@ export function Table({
                 aria-label="Tiempo restante del turno"
                 aria-live="off"
               >
-                {game.turnDeadlineAt === null
-                  ? `PAUSA · 00:${String(secondsLeft).padStart(2, "0")}`
-                  : `00:${String(secondsLeft).padStart(2, "0")}`}
+                {game.plan?.step === "resolve" && !game.wheel
+                  ? "EN CURSO"
+                  : game.wheel && game.animationPending
+                    ? "EN GUARDIA"
+                    : game.turnDeadlineAt === null
+                      ? `PAUSA · 00:${String(secondsLeft).padStart(2, "0")}`
+                      : `00:${String(secondsLeft).padStart(2, "0")}`}
               </span>
               <span className="table-movement" title={movementLabel}>
                 {movementLabel}
@@ -215,17 +239,32 @@ export function Table({
             } = shownPlayer;
             const playerState = player.crossed
               ? "EN LA PUERTA"
-              : player.id === active?.id
-                ? "SU TURNO"
-                : !game.onlinePlayerIds.includes(player.id)
-                  ? "SIN CONEXIÓN"
-                  : classes[player.classId].name;
+              : !game.onlinePlayerIds.includes(player.id)
+                ? "SIN CONEXIÓN"
+                : planning
+                  ? hp <= 0
+                    ? "CAÍDO"
+                    : planning.ready.includes(player.id)
+                      ? "✓ LISTO"
+                      : "ELIGIENDO"
+                  : player.id === active?.id
+                    ? "SU TURNO"
+                    : classes[player.classId].name;
             return (
               <article
+                data-away={!game.onlinePlayerIds.includes(player.id)}
                 key={player.id}
                 data-fallen={hp <= 0}
                 data-hero={player.classId}
-                className={player.id === active?.id ? "active" : ""}
+                className={
+                  (
+                    planning
+                      ? planning.ready.includes(player.id)
+                      : player.id === active?.id
+                  )
+                    ? "active"
+                    : ""
+                }
                 data-player-id={player.id}
                 aria-label={`${travelerName(player, game.players.length)}, ${playerState}, ${hp} de ${maxHp} de vida`}
               >
@@ -264,21 +303,26 @@ export function Table({
           })}
         </section>
 
-        <button
-          className="table-menu-toggle icon-button"
-          aria-label={
-            menuOpen ? "Cerrar opciones de la mesa" : "Opciones de la mesa"
-          }
-          aria-controls="table-menu"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          {menuOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
+        <div className="table-tools">
+          <button
+            className="table-menu-toggle icon-button"
+            aria-label={
+              menuOpen ? "Cerrar opciones de la mesa" : "Opciones de la mesa"
+            }
+            aria-controls="table-menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+          {session.role === "COORDINATOR" && (
+            <PauseButton connection={connection} />
+          )}
+        </div>
       </header>
 
       {getBoss(visibleGame) ? (
-        <BossHealth game={visibleGame} />
+        <BossHealth game={visibleGame} announce />
       ) : (
         objective && (
           <div className="table-objective" role="status">
@@ -326,26 +370,14 @@ export function Table({
         </div>
         {joinUrl && <CopyButton text={joinUrl} label="Copiar invitación" />}
         {session.role === "COORDINATOR" && (
-          <label className="invitation-address">
-            {game.mode === "ONLINE"
-              ? "Dirección pública para controles"
-              : "Dirección para celulares"}
-            <input
-              value={shareOrigin}
-              onChange={(event) => {
-                setShareOrigin(event.target.value);
-                saveInvitationOrigin(game.id, game.mode, event.target.value);
-              }}
-              placeholder={
-                game.mode === "ONLINE"
-                  ? "https://nombre-temporal.trycloudflare.com"
-                  : "http://192.168.1.10:8088"
-              }
-            />
-          </label>
+          <InvitationAddress invitation={invitation} mode={game.mode} />
         )}
-        {game.mode === "ONLINE" && !joinUrl && (
-          <p role="alert">Ingresá la dirección HTTPS del enlace temporal.</p>
+        {!joinUrl && (
+          <p role="alert">
+            {game.mode === "ONLINE"
+              ? "Ingresá la dirección HTTPS del enlace temporal."
+              : missingLocalAddress}
+          </p>
         )}
         {session.role === "COORDINATOR" && (
           <Recovery game={game} session={session} />

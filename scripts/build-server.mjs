@@ -4,8 +4,11 @@ const { dependencies } = JSON.parse(
   await readFile("apps/server/package.json", "utf8"),
 );
 await build({
-  entryPoints: ["apps/server/src/index.ts"],
-  outfile: "apps/server/dist/index.js",
+  entryPoints: [
+    "apps/server/src/index.ts",
+    "apps/server/src/simulation-worker.ts",
+  ],
+  outdir: "apps/server/dist",
   bundle: true,
   platform: "node",
   format: "esm",

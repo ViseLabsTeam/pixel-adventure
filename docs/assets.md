@@ -14,6 +14,7 @@ Revisión de personajes del **18 de diciembre de 2026**. Este inventario cubre l
 | Arquera   |              7 GIF | 720 px de ancho            | [Jugable; reposo integrado](../assets/arquera/README.md).                                    |
 | Druida | 4 GIF | 720 × 480 | [Caminatas de Elyra y poses derivadas](../assets/druida/README.md). |
 | Bardo | Dibujo por código | 128 × 128 | [Siete secuencias y retratos](../assets/bardo/README.md). |
+| Nigromante | 1 PNG | 1344 × 756 | [Cuatro vistas, siete secuencias y retratos](../assets/nigromante/README.md). |
 | Sala del tesoro | 1 PNG | 1672 × 941 | [Fondo de los seis cofres](../assets/mapas/treasury.png). |
 | Patio de las ruinas | 1 PNG | 1200 × 1200 | [Fondo de la campaña y grilla lógica](../assets/mapas/README.md#patio-de-las-ruinas). |
 | Santuario de la Luna Sumergida | 1 PNG | 1254 × 1254 | [Hoja de objetos del nivel 2](../assets/mapas/README.md#santuario-de-la-luna-sumergida) y [enemigos dibujados por código](#enemigos-del-santuario). |
@@ -25,7 +26,7 @@ Revisión de personajes del **18 de diciembre de 2026**. Este inventario cubre l
 
 El inventario incluye **61 imágenes fuente** (55 GIF y 6 PNG) y un video MP4. El recuento excluye los derivados de `generated/`, el [GIF lateral del guerrero](../assets/guerrero/README.md#caminata-lateral) derivado del video y las animaciones dibujadas por código.
 
-El [audio de la mesa](../assets/audio/README.md) incluye los cuatro WAV iniciales, 89 efectos adicionales y 16 bucles instrumentales. Proceden de un generador determinista propio sin muestras de terceros. Las partículas y los brillos de daño, equipo y poción se dibujan en Phaser.
+El [audio de la mesa](../assets/audio/README.md) incluye los cuatro WAV iniciales, 89 efectos adicionales y 18 temas instrumentales. Los 14 temas de combate incorporan dos capas que se mezclan según la salud del grupo. Proceden de un generador determinista propio sin muestras de terceros. Las partículas y los brillos de daño, equipo y poción se dibujan en Phaser.
 
 Los emblemas del [camino al jefe](../apps/web/src/features/room-victory.tsx) se dibujan en SVG. El [arte de la sala del tesoro](../apps/web/src/features/treasure-actor-art.ts) dibuja las recompensas en píxeles según el equipo confirmado. En el [cofre mimético](../apps/web/src/features/mimic-art.ts), las fauces y la lengua se mueven delante del héroe. Los destellos acompañan al arma legendaria y las estrellas giran en torno al personaje mordido. Estas animaciones se proyectan en la mesa. Los dibujos por código quedan fuera del recuento de imágenes fuente.
 
@@ -127,6 +128,12 @@ Los proyectiles siguen el cristal del cayado y las cuerdas del laúd hasta el la
 
 En el visor, elegí [druida](http://127.0.0.1:8088/animaciones?personaje=druid) o [bardo](http://127.0.0.1:8088/animaciones?personaje=bard). Revisá que la animación cambie al pasar de básico a especial y ulti, y que los efectos lleguen a la casilla elegida. Los tiempos de prueba son 1,60 s de reposo, 2 s por paso, 1,44 s de básico, 1,92 s de especial y 2,64 s de ulti.
 
+### Nigromante
+
+La [lámina original](../assets/nigromante/source.png) reúne las vistas de frente, espalda y ambos perfiles. El [generador](../scripts/prepare-necromancer.mjs) conserva el PNG y produce siete hojas en `assets/nigromante/generated/`, junto con los tiempos de cada cuadro, el retrato estático y el retrato animado. El [manifiesto](../assets/manifest.json) y la [receta de actor](../packages/content/actor-recipes.json) usan el identificador `necromancer`.
+
+En el [visor del Nigromante](http://127.0.0.1:8088/animaciones?personaje=necromancer), compará el reposo, el paso lateral reflejado, la caminata de espalda hacia arriba y la frontal hacia abajo. Cada paso dura 2 s. Dardo fúnebre dura 1,44 s, Alzar a los caídos 1,92 s y Legión de ultratumba 2,64 s. Cambiá la casilla de destino para revisar la [capa de efectos](../apps/web/src/animation/necromancer-spells.ts) por separado. Usá [Osario](laboratorio.md#osario) para comprobar las reglas de invocación.
+
 ### Animaciones de enemigos en juego
 
 El tablero y el visor comparten estos [cuatro diseños del patio](../apps/web/src/animation/enemy-designs.ts). La vista **En juego** permite revisar el reposo, el desplazamiento y el ataque de cada enemigo. Elegí distintas casillas para comprobar la dirección del efecto.
@@ -186,7 +193,7 @@ Se comprobó la presentación estática y el desplazamiento entre casillas en Ph
 
 Paladín: reposo, caminata genérica horizontal, W hacia −Y y S hacia +Y, básico, protección como especial visual y ulti. Guerrero: reposo, tres ataques, W y S; para X usa 32 cuadros de perfil derivados de `caminataX.mp4`, reflejados al caminar hacia la izquierda. Mago y arquera: reposo animado desde `animacion_pasiva.gif`, caminata horizontal, W hacia −Y y S hacia +Y, y tres ataques visuales. Todas las caminatas disponibles reproducen todos sus fotogramas en 2 s. El goblin usa reposo, caminata lateral y ataque en cuatro direcciones. Los sprites se reflejan horizontalmente para mirar a izquierda/derecha. El mago usa temporalmente fuego para el básico, hielo para el especial y electricidad para la ulti. El tornado de hielo sigue pendiente. La aprobación de valores de demo no confirma estos mapeos como diseño final.
 
-El generador produce `idle-portrait.webp` animado y recortado para las seis clases a partir del reposo de cada personaje. Sus retratos de selección siguen siendo PNG estáticos.
+El generador produce `idle-portrait.webp` animado y recortado para las siete clases a partir del reposo de cada personaje. Sus retratos de selección siguen siendo PNG estáticos.
 
 El cuerpo visual mide 105 px (1,5 casillas de 70 px); el paladín 112 px (1,6 casillas). El punto de apoyo y las colisiones siguen usando una sola casilla. Los efectos de ataque pueden extenderse fuera del cuerpo.
 

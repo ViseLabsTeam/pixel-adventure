@@ -14,7 +14,7 @@ import "./studio.css";
 import { drawMage, spells } from "../animation/mage";
 import { drawWarrior, strikes } from "../animation/warrior";
 import { drawPaladin } from "../animation/paladin";
-import { drawSupport } from "../animation/support-spells";
+import { necromancerArt } from "../board/necromancer-art";
 import { supportArt } from "../board/support-art";
 import { drawRanger } from "../animation/ranger";
 
@@ -160,7 +160,7 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
   const spell = mage && Object.hasOwn(spells, action);
   const warrior = id === "warrior";
   const strike = warrior && Object.hasOwn(strikes, action);
-  const support = id === "druid" || id === "bard";
+  const support = id === "druid" || id === "bard" || id === "necromancer";
   const otherHero = id === "paladin" || id === "archer" || support;
   const area =
     id === "paladin" && (action === "special" || action === "ultimate");
@@ -169,11 +169,13 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
   const [target, setTarget] = useState({
     x:
       center.x +
-      (spell || ((id === "archer" || support) && aimedAttack)
-        ? 3
-        : action === "basic"
-          ? (design?.range ?? 1)
-          : 1),
+      (support && aimedAttack
+        ? classes[id].range
+        : spell || (id === "archer" && aimedAttack)
+          ? 3
+          : action === "basic"
+            ? (design?.range ?? 1)
+            : 1),
     y: 2,
   });
   const [effects, setEffects] = useState(true);
@@ -252,10 +254,10 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
     return () => cancelAnimationFrame(frame);
   }, [end, playing, speed]);
   useEffect(() => {
-    if ((id === "druid" || id === "bard") && refined.current && clip) {
+    if (support && refined.current && clip) {
       const fx = effects ? refined.current.getContext("2d") : null;
-      drawSupport(
-        id,
+      const art = id === "necromancer" ? necromancerArt() : supportArt(id);
+      art.render(
         refined.current,
         clip,
         action,
@@ -358,6 +360,7 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
                           id === "paladin" ||
                           id === "archer" ||
                           id === "druid" ||
+                          id === "necromancer" ||
                           id === "bard"
                             ? !directed ||
                               !draft ||
@@ -543,9 +546,11 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
       {!full && aimedAttack && (
         <p>
           Elegí{" "}
-          {id === "archer" || support
-            ? "un destino de una a tres casillas"
-            : "una casilla vecina"}{" "}
+          {support
+            ? "un destino hasta " + classes[id].range + " casillas"
+            : id === "archer"
+              ? "un destino de una a tres casillas"
+              : "una casilla vecina"}{" "}
           en «En juego». Desactivá «Efectos» para revisar el gesto.
         </p>
       )}
@@ -690,16 +695,18 @@ export function Studio() {
               )
               .map((k) => (
                 <option key={k} value={k}>
-                  {(id === "druid" || id === "bard") &&
-                  supportArt(id).attacks[k]
-                    ? supportArt(id).attacks[k]
-                    : id === "warrior" && strikes[k]
-                      ? strikes[k]
-                      : id === "mage" && spells[k]
-                        ? spells[k]
-                        : hasDesign(id) && k === "walk"
-                          ? designs[id].move
-                          : labels[k]}
+                  {id === "necromancer" && necromancerArt().attacks[k]
+                    ? necromancerArt().attacks[k]
+                    : (id === "druid" || id === "bard") &&
+                        supportArt(id).attacks[k]
+                      ? supportArt(id).attacks[k]
+                      : id === "warrior" && strikes[k]
+                        ? strikes[k]
+                        : id === "mage" && spells[k]
+                          ? spells[k]
+                          : hasDesign(id) && k === "walk"
+                            ? designs[id].move
+                            : labels[k]}
                 </option>
               ))}
           </select>

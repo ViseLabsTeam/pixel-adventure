@@ -1,0 +1,169 @@
+.combo-hint {
+  font-size: 0.82rem;
+  color: #f5d489;
+  margin-block: 0.3rem;
+}
+.combo-hint summary {
+  cursor: pointer;
+  padding-block: 0.25rem;
+}
+.combo-hint [data-primed="true"] {
+  color: #aff9c1;
+  text-shadow: 1px 1px 0 #142219;
+}
+.combo-hint p {
+  color: #e0e4d4;
+  margin: 0.2rem 0;
+  line-height: 1.35;
+}
+.combo-announcer {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  max-width: 93%;
+  width: max-content;
+  z-index: 12;
+  gap: 0.8rem;
+  pointer-events: none;
+  padding: 0.45rem 1.3rem 0.45rem 0.7rem;
+  background: linear-gradient(110deg, #091315fa, #151d25f7 80%, #071619ec);
+  border-block: 2px solid;
+  box-shadow:
+    0 4px 0 #0b0a11,
+    0 0 28px #05071488;
+  text-shadow: 2px 2px 0 #050714;
+}
+.combo-announcer small {
+  display: block;
+  color: #fff9e0;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  font-size: clamp(0.65rem, 1vw, 0.88rem);
+}
+.combo-announcer strong {
+  display: block;
+  font-size: clamp(1rem, 2vw, 1.65rem);
+  line-height: 1.2;
+}
+.combo-announcer svg {
+  flex: none;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+.combo-duo {
+  display: flex;
+  border-left: 2px solid;
+  gap: 4px;
+  padding-left: 10px;
+}
+.combo-duo img {
+  width: 40px;
+  height: 68px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+@media (max-width: 600px) {
+  .combo-duo {
+    display: none;
+  }
+}
+.combo-motes {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .combo-announcer[data-still="false"] {
+    animation: combo-appear 1.95s steps(13) both;
+  }
+  .combo-announcer[data-still="false"] .combo-motes {
+    display: block;
+    position: absolute;
+    left: calc(0.7rem + 29px);
+    top: 50%;
+  }
+  .combo-motes i {
+    position: absolute;
+  }
+  .combo-motes i::before {
+    content: "";
+    position: absolute;
+    width: 4px;
+    height: 9px;
+    background: currentColor;
+    box-shadow: 0 -12px 0 #fff9e3;
+    animation: combo-shatter 0.78s 0.12s steps(12) both;
+  }
+  .combo-motes i:nth-child(even)::before {
+    animation-delay: 0.26s;
+    height: 4px;
+  }
+  [data-kind="COMBO_PIERCE"] .combo-motes i::before {
+    width: 18px;
+    height: 3px;
+    animation-name: combo-bolt;
+  }
+  [data-kind="COMBO_EMBERS"] .combo-motes i::before,
+  [data-kind="COMBO_MELODY"] .combo-motes i::before,
+  [data-kind="RAISE_MINION"] .combo-motes i::before {
+    animation-name: combo-lift;
+  }
+  [data-kind="COMBO_MELODY"][data-still="false"] svg {
+    animation: combo-aura 0.58s steps(6) 3;
+  }
+  [data-kind="COMBO_JUDGMENT"] .combo-motes i::before {
+    width: 3px;
+    height: 13px;
+    box-shadow:
+      0 -9px 0 #fffdda,
+      0 -15px 0 #8298ff;
+  }
+}
+@keyframes combo-appear {
+  from {
+    transform: translate(-50%, 12px) scale(0.85);
+    opacity: 0;
+  }
+  12%,
+  81% {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -12px);
+    opacity: 0;
+  }
+}
+@keyframes combo-shatter {
+  from {
+    transform: translateY(-26px);
+  }
+  to {
+    transform: translateY(-94px);
+    opacity: 0;
+  }
+}
+@keyframes combo-bolt {
+  from {
+    transform: translateX(-32px);
+  }
+  to {
+    transform: translateX(86px);
+    opacity: 0;
+  }
+}
+@keyframes combo-lift {
+  from {
+    transform: rotate(0) translateY(-28px);
+  }
+  to {
+    transform: rotate(130deg) translateY(-64px);
+    opacity: 0;
+  }
+}
+@keyframes combo-aura {
+  50% {
+    transform: scale(1.14);
+    filter: drop-shadow(0 0 13px currentColor);
+  }
+}

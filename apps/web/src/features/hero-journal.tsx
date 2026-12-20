@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import {
   Backpack,
   Coins,
@@ -10,15 +9,22 @@ import {
   Star,
 } from "lucide-react";
 import { abilities, classes, equipmentSlots, resources } from "@umbral/content";
-import type { GameView, ItemView, PlayerView } from "@umbral/protocol";
+import type { GameView, PlayerView } from "@umbral/protocol";
 import { combatBadges } from "../ui/combat-effects";
 import { columns } from "./expedition-results";
-import { GearReward, equippedCount, rarityName } from "./gear-info";
+import {
+  GearReward,
+  equippedCount,
+  rarityName,
+  setBonus,
+  relicPowers,
+} from "./gear-info";
 import type { InventorySelection } from "./inventory-dialog";
 import { LivePassive, passives } from "./passive-guide";
 import { perceivedEnemies } from "./perceived-enemies";
 import { experience, talentOptions } from "./talent-menu";
-import { inkFor, prize } from "./treasure-actor-art";
+import { Relic, CurseSeal } from "./relic";
+import { EquippedCharm } from "./secret-room";
 import "./hero-journal.css";
 
 type Hero = { game: GameView; player: PlayerView };
@@ -40,37 +46,6 @@ function Purse({ coins = 0 }: { coins?: number }) {
   );
 }
 
-// Mismo dibujo que la recompensa de la mesa, sin reproducir la apertura.
-function Relic({
-  hero,
-  item,
-}: {
-  hero: PlayerView["classId"];
-  item: ItemView;
-}) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const ctx = canvas.current?.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, 24, 24);
-    ctx.save();
-    ctx.translate(12, 12);
-    if (!item.slot) ctx.scale(2, 2);
-    prize(inkFor(ctx, false, item), hero, item);
-    ctx.restore();
-  }, [hero, item]);
-  return (
-    <canvas
-      aria-hidden
-      ref={canvas}
-      width={24}
-      height={24}
-      className="relic"
-      data-potion={item.slot ? undefined : item.definitionId}
-    />
-  );
-}
-
 function damage(player: PlayerView) {
   const base = classes[player.classId].demoDamage;
   return {
@@ -89,7 +64,8 @@ export function HeroInventory({
   const { classId, inventory, equipment, potions, stats, gearReward } = player;
   const hero = classes[classId];
   const magic = stats.damageType === "magic";
-  const worn = slots.filter((slot) => equipment[slot]);
+  const worn = Object.values(equipment).filter(Boolean);
+  const extended = !!game.dungeon || !!equipment.gloves || !!equipment.pants;
   function cell(
     id: string | null,
     index: number,
@@ -120,6 +96,7 @@ export function HeroInventory({
         aria-label={title}
         title={title}
         data-rarity={item && (item.gear?.rarity ?? "common")}
+        data-cursed={item?.gear?.cursed}
         disabled={!item}
         onClick={() => {
           if (!item) return;
@@ -146,8 +123,11 @@ export function HeroInventory({
                 : "Curación"
             : name}
         </strong>
-        {origin === "bag" && rarity && <small>{rarity}</small>}
+        {origin === "bag" && rarity && (
+          <small>{item?.gear?.cursed ? "Maldita" : rarity}</small>
+        )}
         {runed && <Gem size={14} aria-hidden className="rune-sign" />}
+        {item?.gear?.cursed && <CurseSeal />}
       </button>
     );
   }
@@ -179,7 +159,7 @@ export function HeroInventory({
         <h2>
           <Shield size={17} aria-hidden /> Equipo{" "}
           <small>
-            {worn.length}/{slots.length}
+            {worn.length}/{extended ? 6 : 4}
           </small>
         </h2>
         <span>Tocá una pieza para ver sus bonos</span>
@@ -187,36 +167,33 @@ export function HeroInventory({
       <div className="equipment-stage">
         <div className="equipment-grid">
           {slots.map((slot) => cell(equipment[slot], 0, slot))}
+          {extended && cell(equipment.gloves, 0, "gloves")}
+          {extended && cell(equipment.pants, 0, "pants")}
           <div className="inventory-portrait">
             <small>Nv. {player.progress?.level ?? 1}</small>
             <img src={hero.idlePortrait} alt="" />
             <strong>{hero.name}</strong>
           </div>
-          <div className="kit-score">
-            {magic ? (
-              <Sparkles size={17} aria-hidden />
-            ) : (
-              <Swords size={17} aria-hidden />
-            )}
-            <b>{damage(player)[stats.damageType]}</b>
-            Daño {magic ? "mágico" : "físico"}
-          </div>
-          <div className="kit-score">
-            <Shield size={17} aria-hidden />
-            <b>
-              {stats.defense} / {stats.resistance}
-            </b>
-            Armadura / Res. mágica
-          </div>
         </div>
       </div>
-      {(equipment.gloves || equipment.pants) && (
-        <div className="old-kit">
-          {(["gloves", "pants"] as const).map(
-            (slot) => equipment[slot] && cell(equipment[slot], 0, slot),
+      <div className="kit-stats">
+        <div className="kit-score">
+          {magic ? (
+            <Sparkles size={17} aria-hidden />
+          ) : (
+            <Swords size={17} aria-hidden />
           )}
+          <b>{damage(player)[stats.damageType]}</b>
+          Daño {magic ? "mágico" : "físico"}
         </div>
-      )}
+        <div className="kit-score">
+          <Shield size={17} aria-hidden />
+          <b>
+            {stats.defense} / {stats.resistance}
+          </b>
+          Armadura / Res. mágica
+        </div>
+      </div>
       <header>
         <h2>
           <FlaskConical size={16} aria-hidden /> Pociones{" "}
@@ -244,6 +221,19 @@ function HeroEffects({ game, player }: Hero) {
   const rune = player.rune && game.items[player.rune];
   const effects = combatBadges(player).map((b) => b.description);
   if (player.boon) effects.push(boons[player.boon]);
+  if (game.dungeon?.bloodPact)
+    effects.push("Altar de sangre · +3 de daño durante esta fase.");
+  const cursed = Object.values(player.equipment).filter(
+    (id) => id && game.items[id].gear?.cursed,
+  ).length;
+  if (cursed)
+    effects.push(
+      "Maldición · +" +
+        3 * cursed +
+        " de daño, −" +
+        2 * cursed +
+        " a ambas defensas.",
+    );
   if (player.tonic) effects.push("Tónico de furia · +3 de daño.");
   if (rune)
     effects.push(
@@ -256,17 +246,20 @@ function HeroEffects({ game, player }: Hero) {
             ? "+2 de daño."
             : "+2 de armadura y resistencia mágica."),
     );
-  const set = slots
-    .map((slot) => player.equipment[slot])
-    .find((id) => id && game.items[id]?.gear?.set.id === player.classId);
+  const set = Object.values(player.equipment).find(
+    (id) => id && game.items[id]?.gear?.set.id === player.classId,
+  );
   const gear = set && game.items[set].gear;
-  if (gear)
-    effects.push(
-      gear.set.name +
-        " · " +
-        equippedCount(player.equipment, game.items, gear) +
-        "/4 piezas equipadas.",
-    );
+  if (gear) {
+    const count = equippedCount(player.equipment, game.items, gear);
+    effects.push(gear.set.name + " · " + count + "/6 piezas equipadas.");
+    for (const n of [2, 4, 6] as const)
+      if (count >= n) effects.push(`✦ ${n} piezas · ${setBonus(gear.set, n)}`);
+  }
+  const weapon =
+    player.equipment.weapon && game.items[player.equipment.weapon]?.gear;
+  if (weapon && weapon.rarity === "legendary")
+    effects.push(relicPowers[weapon.affix.stat]);
   return (
     <section>
       <h3>Estados y bonificaciones</h3>
@@ -309,6 +302,11 @@ const techniques = {
     "Si hacés daño, activás Compás compartido.",
     "Al causar daño, recargás el recurso de tus compañeros.",
     "Aturde al blanco y a los enemigos vecinos que reciban daño.",
+  ],
+  necromancer: [
+    "Lanza un dardo mágico a un rival a dos casillas o menos.",
+    "Golpea a un rival y alza al caído disponible más cercano al blanco durante tres rondas.",
+    "Golpea en cruz y alza a todos los caídos disponibles por una ronda.",
   ],
 };
 export function HeroSheet({ game, player }: Hero) {
@@ -386,6 +384,7 @@ export function HeroSheet({ game, player }: Hero) {
         </dl>
       </section>
       <HeroEffects game={game} player={player} />
+      {player.charm && <EquippedCharm kind={player.charm.kind} />}
       <section>
         <h3>
           <passive.Icon size={16} aria-hidden />
@@ -434,7 +433,11 @@ export function HeroSheet({ game, player }: Hero) {
         {learned.length ? (
           learned.map((node) => (
             <p key={node.id}>
-              <b>{node.name}</b> · {node.description}
+              <b>
+                {node.specialization && "✦ Especialización · "}
+                {node.name}
+              </b>{" "}
+              · {node.description}
             </p>
           ))
         ) : (

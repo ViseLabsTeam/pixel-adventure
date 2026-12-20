@@ -1,3 +1,14 @@
+.rematch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 16px auto;
+}
+.rematch-actions p {
+  flex-basis: 100%;
+  color: #f5dca6;
+}
 .game-over[data-journey="true"] {
   background:
     linear-gradient(#09111bd9, #080e17ed),
@@ -34,8 +45,8 @@
 .party-totals dl,
 .game-over[data-journey="true"] .game-results dl {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px 6px;
   align-items: end;
 }
 .party-totals dl {
@@ -44,15 +55,219 @@
 .party-totals dt,
 .game-over[data-journey="true"] .game-results dt {
   color: #b3cfd7;
+  overflow-wrap: anywhere;
 }
 .party-totals dd {
   font-size: 27px;
   color: #fee69e;
   font-weight: bold;
   margin: 2px 0;
+  position: relative;
+  padding-bottom: 12px;
+}
+.result-key {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px 18px;
+  padding: 10px 0 0;
+  margin: 10px 0 0;
+  border-top: 1px solid #67553f;
+  color: #ece0c4;
+  list-style: none;
+  font-size: 16px;
+}
+.result-key li {
+  overflow-wrap: anywhere;
+}
+.result-key i {
+  display: inline-block;
+  width: 10px;
+  height: 12px;
+  margin-right: 6px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+}
+.result-share {
+  position: absolute;
+  inset: auto 5% 0;
+  height: 8px;
+  display: flex;
+  background: #080d16;
+  border: 1px solid #080d16;
+  outline: 1px solid #67553f;
+}
+.result-share span {
+  box-shadow:
+    inset 0 2px #fff4cd55,
+    inset 0 -2px #1a152a55;
+}
+.result-share span + span {
+  box-shadow:
+    inset 1px 0 #111723,
+    inset 0 2px #fff4cd55,
+    inset 0 -2px #1a152a55;
+}
+/* El total real permanece en el DOM y las cifras intermedias son decorativas. */
+@property --result-tally {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+.result-roll {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  counter-reset: result-tally var(--result-tally);
+}
+.result-roll::before {
+  content: counter(result-tally);
+}
+@keyframes count-score {
+  from {
+    --result-tally: 0;
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes wait-score {
+  from,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes unfurl-score {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes award-seal {
+  from {
+    transform: translateY(-5px) scale(0.75);
+  }
+  55% {
+    transform: translateY(1px) scale(1.12);
+    filter: drop-shadow(0 0 5px #ffc760);
+  }
+  80% {
+    transform: translateY(0) scale(0.95);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.reduced-motion) .game-over[data-celebrate="true"] {
+    --score-duration: 750ms;
+  }
+  .app:not(.reduced-motion) [data-celebrate="true"] .result-roll {
+    animation: count-score var(--score-duration) steps(24)
+      calc(var(--rank) * 34ms) backwards;
+  }
+  .app:not(.reduced-motion) [data-celebrate="true"] .result-final {
+    animation: wait-score var(--score-duration) linear calc(var(--rank) * 34ms)
+      backwards;
+  }
+  .app:not(.reduced-motion) [data-celebrate="true"] .result-share {
+    animation: unfurl-score var(--score-duration) steps(24)
+      calc(var(--rank) * 34ms) backwards;
+  }
+  .app:not(.reduced-motion) [data-celebrate="true"] .honor-roll summary svg {
+    animation: award-seal 420ms steps(8) calc(590ms + var(--rank) * 50ms)
+      backwards;
+  }
 }
 .game-over[data-journey="true"] .game-results {
   margin: 12px 0 20px;
+}
+.game-over[data-journey="true"] .game-results img {
+  object-fit: contain;
+}
+.expedition-honors {
+  margin: 20px auto;
+  color: #f7e1ad;
+}
+.expedition-honors h2 {
+  font-size: 23px;
+  margin: 0 0 10px;
+}
+.expedition-honors p {
+  margin: 9px 0 0;
+  color: #c4d6da;
+  font-size: 16px;
+}
+.honor-roll {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 10px;
+  align-items: start;
+  text-align: left;
+}
+.honor-roll details {
+  border: 2px solid #ad8150;
+  background: linear-gradient(112deg, #282337, #152333 48%);
+  box-shadow:
+    0 0 0 2px #0e0b18,
+    inset 0 0 0 2px #303144;
+}
+.honor-roll summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  cursor: pointer;
+}
+.honor-roll summary::-webkit-details-marker {
+  display: none;
+}
+.honor-roll summary:is(:hover, :focus-visible) {
+  background: #fff4ad12;
+}
+.honor-roll summary strong,
+.honor-roll summary b {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 19px;
+  line-height: 1.1;
+}
+.honor-roll summary strong {
+  color: #fffcdf;
+}
+.honor-roll summary b {
+  color: #ffcd73;
+  font-size: 17px;
+  margin-top: 4px;
+}
+.honor-roll summary small {
+  color: #f9dca0;
+  font-size: 16px;
+}
+.honor-roll summary small::after {
+  content: " ▾";
+}
+.honor-roll details[open] small::after {
+  content: " ▴";
+}
+.honor-roll ul {
+  list-style: none;
+  margin: 0 10px;
+  padding: 0;
+}
+.honor-roll li {
+  display: grid;
+  gap: 3px;
+  border-top: 1px solid #665339;
+  padding: 8px 0;
+  color: #fff5d4;
+}
+.honor-roll li span {
+  color: #acd4d2;
 }
 .laurels {
   grid-column: 1/-1;
@@ -77,10 +292,15 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-@media (max-width: 760px) {
+@media (max-width: 840px) {
+  .game-over[data-journey="true"] .game-results li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .game-over[data-journey="true"] .game-results dl {
+    grid-column: 1/-1;
+  }
   .party-totals dl,
   .game-over[data-journey="true"] .game-results dl {
-    grid-template-columns: repeat(3, 1fr);
     font-size: 15px;
   }
   .party-totals dd {
@@ -88,5 +308,63 @@
   }
   .laurels {
     font-size: 14px;
+  }
+}
+@media (max-width: 590px) {
+  .party-totals dl,
+  .game-over[data-journey="true"] .game-results dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    text-align: left;
+  }
+  .party-totals dl div,
+  .game-over[data-journey="true"] .game-results dl div {
+    border-left: 2px solid #80613b;
+    padding-left: 6px;
+  }
+}
+.final-wager {
+  display: grid;
+  grid-template-columns: minmax(180px, 36%) 1fr;
+  background: #1c1224;
+  border: 2px solid #dbad58;
+  box-shadow:
+    0 0 0 3px #080c14,
+    inset 0 0 0 4px #482536;
+  margin: 16px 0 24px;
+  text-align: left;
+  align-items: stretch;
+}
+.final-wager img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.final-wager > div {
+  padding: 20px;
+}
+.final-wager .eyebrow {
+  color: #f4bf69;
+}
+.final-wager h2 {
+  margin: 8px 0;
+  color: #ffdf93;
+  line-height: 1.1;
+}
+.final-wager p {
+  color: #ebded4;
+  margin: 10px 0;
+  line-height: 1.25;
+  font-size: 18px;
+}
+@media (max-width: 640px) {
+  .final-wager {
+    grid-template-columns: 1fr;
+  }
+  .final-wager img {
+    height: 126px;
+  }
+  .final-wager .button {
+    width: 100%;
   }
 }

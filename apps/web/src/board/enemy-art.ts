@@ -2,6 +2,8 @@ import type Phaser from "phaser";
 import { isMoonId, movementStepMs } from "@umbral/content";
 import { moonImpactMs } from "../animation/moon-effects";
 import { designs, type DesignId } from "./forge-art";
+import { contactFrame } from "./camera-shots";
+import { criticalTime } from "./finishing-blow";
 import { addPoseAtlas, type Clip } from "./pose-atlas";
 
 export function prepareEnemy(scene: Phaser.Scene, id: DesignId) {
@@ -39,6 +41,7 @@ export function playEnemyAttack(
   impact: () => void,
   done: () => void,
   phase: 1 | 2 | 3 = 1,
+  critical = false,
 ) {
   const key = "enemy-strike-" + ++serial;
   const body = scene.textures.createCanvas(key, 240, 240);
@@ -61,6 +64,7 @@ export function playEnemyAttack(
   const dx = to.x - from.x,
     dy = to.y - from.y;
   const clock = { ms: 0 };
+  const contact = critical ? contactFrame(id, "basic") * duration : undefined;
   const render = (
     surface: Phaser.Textures.CanvasTexture,
     effectsOnly: boolean,
@@ -73,7 +77,7 @@ export function playEnemyAttack(
     designs[id].draw(
       ctx,
       "basic",
-      clock.ms,
+      criticalTime(clock.ms, duration, contact),
       dx,
       dy,
       effectsOnly,
@@ -85,7 +89,7 @@ export function playEnemyAttack(
     surface.refresh();
   };
   let resolved = false;
-  const hitTime = isMoonId(id) ? moonImpactMs : duration;
+  const hitTime = isMoonId(id) ? moonImpactMs : id === "host" ? 760 : duration;
   const resolve = () => {
     if (resolved) return;
     resolved = true;

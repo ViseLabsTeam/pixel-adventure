@@ -7,6 +7,7 @@ import {
   tickTurn,
   readGame,
   projectView,
+  publicField,
   updates,
   type Auth,
 } from "../application/campaigns.js";
@@ -77,6 +78,9 @@ export class CampaignRoom extends Room {
         const game = await readGame(this.campaignId);
         if (
           auth.role === "PLAYER" &&
+          !game.plan &&
+          game.pausedAt === undefined &&
+          !game.wheel &&
           auth.playerId === game.activePlayerId &&
           (payload === null ||
             game.enemies.some((e) => e.id === payload && e.hp > 0))
@@ -204,6 +208,8 @@ export class CampaignRoom extends Room {
           const game = await readGame(this.campaignId);
           this.storageError = false;
           this.scheduleTurn(game);
+          // La ruta prevista solo depende del tablero público de esta revisión.
+          const field = publicField(game);
           for (const client of this.clients) {
             try {
               const auth = await authenticate(
@@ -217,6 +223,7 @@ export class CampaignRoom extends Room {
                   this.onlineIds(),
                   this.selectedTarget,
                   this.storageError,
+                  field,
                 ),
               );
             } catch (error) {
@@ -243,16 +250,27 @@ export class CampaignRoom extends Room {
     clearTimeout(this.turnTimer);
     if (
       this.closing ||
+      game.pausedAt !== undefined ||
       game.status !== "ACTIVE" ||
       (game.dungeon?.treasure && !game.animationPending)
     )
       return;
     const due =
-      game.turnDeadlineAt === undefined
-        ? Date.now()
-        : game.turnDeadlineAt === null
-          ? (game.animationUntil ?? Date.now())
-          : game.turnDeadlineAt;
+      game.dungeon &&
+      !game.dungeon.treasure &&
+      !game.wheel &&
+      (game.plan ? game.plan.step === "resolve" : game.actionUsed) &&
+      !game.pendingAttack
+        ? (game.animationUntil ?? Date.now())
+        : game.wheel && game.animationPending && game.animationUntil
+          ? game.animationUntil
+          : game.wheel
+            ? game.wheel.endsAt
+            : game.turnDeadlineAt === undefined
+              ? Date.now()
+              : game.turnDeadlineAt === null
+                ? (game.animationUntil ?? Date.now())
+                : game.turnDeadlineAt;
     this.turnTimer = setTimeout(
       () => {
         void tickTurn(this.campaignId)

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { classes, combatPresentation } from "@umbral/content";
 import type { GameView } from "@umbral/protocol";
+import { battleSpeed } from "@umbral/protocol";
 import { DiceRoll } from "../ui/dice-roll";
 
 type GameEvent = GameView["events"][number];
@@ -62,11 +63,13 @@ function describeRoll(game: GameView, event: GameEvent): Roll {
   const kind =
     event.kind === "DICE"
       ? "movement"
-      : event.kind === "ATTACK_D6"
-        ? "d6"
-        : ["ATTACK_D20", "ATTACK_MISS_ROLL"].includes(event.kind)
-          ? "d20"
-          : "attack";
+      : event.dice?.length === 2
+        ? "attack"
+        : event.kind === "ATTACK_D6"
+          ? "d6"
+          : ["ATTACK_D20", "ATTACK_MISS_ROLL"].includes(event.kind)
+            ? "d20"
+            : "attack";
   return {
     event,
     revision: game.revision,
@@ -90,11 +93,13 @@ function describeRoll(game: GameView, event: GameEvent): Roll {
 }
 
 function RollCard({
+  speed,
   roll,
   reveal,
   reducedMotion,
   onFinished,
 }: {
+  speed: number;
   roll: Roll;
   reveal: boolean;
   reducedMotion: boolean;
@@ -106,16 +111,16 @@ function RollCard({
 
   useEffect(() => {
     if (!resolved) return;
-    const leaveTimer = window.setTimeout(() => setLeaving(true), 900);
+    const leaveTimer = window.setTimeout(() => setLeaving(true), 900 / speed);
     const finishTimer = window.setTimeout(
       onFinished,
-      combatPresentation.rollResultMs,
+      combatPresentation.rollResultMs / speed,
     );
     return () => {
       window.clearTimeout(leaveTimer);
       window.clearTimeout(finishTimer);
     };
-  }, [resolved, onFinished]);
+  }, [resolved, onFinished, speed]);
 
   return (
     <div
@@ -142,6 +147,7 @@ function RollCard({
         </span>
         <strong>{roll.actorName} lanza los dados</strong>
         <DiceRoll
+          speed={speed}
           event={roll.event}
           kind={roll.kind}
           reveal={reveal}
@@ -188,6 +194,7 @@ export function TableDiceSpotlight({
     (roll.kind === "attack" ? !resultHidden : true);
   return (
     <RollCard
+      speed={game.tactical ? battleSpeed : 1}
       key={roll.event.id}
       roll={roll}
       reveal={reveal}

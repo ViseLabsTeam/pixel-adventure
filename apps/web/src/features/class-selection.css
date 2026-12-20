@@ -1,0 +1,20 @@
+.class-selection .class-option:last-child:nth-child(3n + 1) {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: center;
+  position: relative;
+  gap: 12px;
+  min-height: 60px;
+  padding-block: 4px;
+}
+.class-selection .class-option:last-child:nth-child(3n + 1) img {
+  height: 60px;
+}
+.class-selection .class-option:last-child:nth-child(3n + 1) i {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+}
+.class-selection .class-option:last-child:nth-child(3n + 1) > span {
+  text-align: left;
+}

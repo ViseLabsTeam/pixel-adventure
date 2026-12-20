@@ -1,0 +1,319 @@
+.app.vault-mode:has(.abyss-stop) {
+  background:
+    linear-gradient(#0e0b19dc, #0a0b16ef),
+    url("/assets/mapas/generated/treasury.webp") center/cover fixed;
+}
+.abyss-stop {
+  width: min(100% - 24px, 940px);
+  margin: 0 auto;
+  padding: clamp(16px, 4vh, 42px) 0 18px;
+  color: #efe6d1;
+  line-height: 1.15;
+  font-size: clamp(17px, 1.5vw, 21px);
+  text-align: center;
+}
+.abyss-stop[data-control="true"] {
+  max-width: 490px;
+  font-size: 17px;
+  padding-top: 14px;
+}
+.abyss-stop header,
+.watch-host,
+.watch-self,
+.watch-party > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.abyss-stop header {
+  justify-content: center;
+  color: #e0b1ff;
+}
+.abyss-stop header small {
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-size: 0.78em;
+}
+.abyss-stop header > svg {
+  width: clamp(48px, 6vw, 80px);
+  height: auto;
+  flex: none;
+  filter: drop-shadow(0 0 14px #db58fe6b);
+}
+.abyss-stop header > .watch-fire {
+  width: clamp(68px, 9vw, 125px);
+  filter: drop-shadow(0 0 16px #e76a3399);
+}
+.watch-flame {
+  transform-origin: 50% 75%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.reduced-motion) .watch-flame {
+    animation: watch-firelight 0.65s steps(4) infinite alternate;
+  }
+}
+@keyframes watch-firelight {
+  45% {
+    transform: scale(1.06, 0.88);
+  }
+  100% {
+    transform: scale(0.94, 1.12);
+  }
+}
+.abyss-stop h1,
+.abyss-stop h2 {
+  color: #ffda8a;
+  text-shadow: 0 3px #533034;
+}
+.abyss-stop h1 {
+  font-size: clamp(24px, 4vw, 50px);
+  margin: 4px 0 0;
+  line-height: 1.04;
+}
+.abyss-stop[data-control="true"] h1 {
+  font-size: clamp(22px, 6.8vw, 30px);
+}
+.abyss-stop h2 {
+  font-size: 1.32em;
+  margin: 0.7em 0 0.15em;
+}
+.abyss-stop p {
+  margin: 4px 0 9px;
+}
+.watch-pay,
+.watch-self span,
+.watch-party span,
+.watch-market p,
+.watch-council p,
+.abyss-stop footer > span {
+  color: #c9c0d5;
+  font-size: 0.92em;
+}
+.watch-pay span,
+.watch-party span,
+.watch-self span,
+.watch-host b {
+  display: block;
+  margin: 3px 0;
+}
+.watch-pay span {
+  color: #9cdbbb;
+}
+.watch-path {
+  display: flex;
+  list-style: none;
+  max-width: 610px;
+  margin: 18px auto 8px;
+  padding: 0;
+  color: #c0aec8;
+  font-size: 0.85em;
+}
+.watch-path li {
+  position: relative;
+  width: 20%;
+}
+.watch-path li + li:before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  right: 50%;
+  width: 100%;
+  height: 4px;
+  background: #604767;
+  box-shadow: 0 2px #100f17;
+}
+.watch-path li span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 6px;
+  width: 36px;
+  height: 36px;
+  background: #231c33;
+  border: 2px solid #684c73;
+  box-shadow: 0 0 0 3px #0c0816;
+  font-size: 1.22em;
+  z-index: 1;
+}
+.watch-path li[data-boss="true"] {
+  color: #ffa593;
+}
+.watch-path li[data-boss="true"] span {
+  border-color: #e67763;
+}
+.watch-path li[data-done="true"] span {
+  background: #244a48;
+  border-color: #89d7ba;
+  color: #b8ffe5;
+}
+.watch-path li[aria-current] span {
+  background: #ffd28b;
+  color: #2b1b21;
+  border-color: #ffedbe;
+  box-shadow: 0 0 15px #db863353;
+}
+.watch-path li[aria-current] {
+  color: #ffda8a;
+}
+.watch-party,
+.watch-offers,
+.watch-choices {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.watch-party {
+  margin: 16px 0;
+}
+.watch-self,
+.watch-host,
+.watch-party > div,
+.watch-offers button,
+.watch-choices button,
+.abyss-stop .treasure-hero {
+  border: 1px solid #6f5579;
+  background: #1d1728f5;
+  padding: 10px;
+  box-shadow:
+    inset 0 0 0 3px #100f19,
+    0 3px #080812;
+  overflow-wrap: anywhere;
+}
+.watch-host {
+  max-width: 640px;
+  margin: 16px auto 10px;
+  background: linear-gradient(105deg, #412237, #181327);
+  border-color: #a07b53;
+}
+.watch-party > div[data-ready="true"] {
+  background: #12252b;
+  border-color: #54998c;
+}
+.watch-host img,
+.watch-self img,
+.watch-party img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #0b0914;
+  flex: none;
+}
+.watch-host img {
+  object-fit: cover;
+}
+.abyss-stop b,
+.watch-council > strong {
+  color: #ffda8a;
+}
+.watch-party strong {
+  color: #adedd4;
+  font-size: 0.86em;
+  margin-left: auto;
+  text-align: right;
+}
+.watch-offers button,
+.watch-choices button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  text-align: left;
+  gap: 5px;
+}
+.watch-choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 10px auto;
+}
+.watch-offers button span,
+.watch-choices button span {
+  font-size: 0.92em;
+}
+.watch-offers button strong,
+.watch-choices button strong {
+  color: #afeada;
+  margin-top: auto;
+}
+.watch-offers button:disabled {
+  opacity: 0.69;
+  cursor: default;
+}
+.watch-choices button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.watch-choices button[aria-pressed="true"],
+.watch-choices button:enabled:hover,
+.watch-offers button:enabled:hover {
+  border-color: #f9cb80;
+  background: #372444;
+  box-shadow: inset 3px 0 #f9cb80;
+}
+.abyss-stop .treasure-hero {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  align-items: center;
+  margin: 10px 0;
+  text-align: left;
+}
+.abyss-stop .treasure-hero .level-button {
+  min-width: 108px;
+}
+.abyss-stop footer {
+  border-top: 1px solid #79596e;
+  margin-top: 18px;
+  padding-top: 10px;
+  color: #ffda8a;
+}
+.abyss-next {
+  width: 100%;
+  min-height: 48px;
+}
+.abyss-stop[data-control="true"] .watch-choices {
+  grid-template-columns: 1fr;
+}
+.abyss-stop[data-control="true"] .watch-choices button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+.abyss-stop[data-control="true"] .watch-choices button span {
+  grid-column: 1/-1;
+  grid-row: 2;
+}
+.abyss-stop[data-control="true"] .watch-choices button strong {
+  grid-column: 2;
+  grid-row: 1;
+}
+@media (max-width: 650px) {
+  .watch-party,
+  .watch-choices {
+    grid-template-columns: 1fr;
+  }
+  .watch-path {
+    margin-top: 12px;
+    font-size: 14px;
+  }
+  .watch-party img,
+  .watch-self img {
+    width: 44px;
+    height: 44px;
+  }
+  .watch-host,
+  .watch-self,
+  .watch-party > div {
+    gap: 8px;
+  }
+  .abyss-stop header {
+    gap: 6px;
+  }
+  .abyss-stop header small {
+    letter-spacing: 0.07em;
+  }
+  .watch-market .watch-offers button {
+    padding: 9px;
+  }
+}

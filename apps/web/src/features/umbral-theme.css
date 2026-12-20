@@ -1,0 +1,326 @@
+/* El bronce marca decisiones y el hierro delimita información. */
+:root {
+  --vellum: #f4e6bf;
+  --brass: #f1c76b;
+  --jade: #77e0ad;
+  --vermilion: #fa7264;
+  --amethyst: #c4a0ff;
+  --iron-edge: inset 0 2px #ffffff15, inset 0 -3px #070d15ab, 0 2px #060910;
+  --cut-corners: polygon(
+    0 5px,
+    3px 5px,
+    3px 2px,
+    6px 2px,
+    6px 0,
+    calc(100% - 6px) 0,
+    calc(100% - 6px) 2px,
+    calc(100% - 3px) 2px,
+    calc(100% - 3px) 5px,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 3px) calc(100% - 5px),
+    calc(100% - 3px) calc(100% - 2px),
+    calc(100% - 6px) calc(100% - 2px),
+    calc(100% - 6px) 100%,
+    6px 100%,
+    6px calc(100% - 2px),
+    3px calc(100% - 2px),
+    3px calc(100% - 5px),
+    0 calc(100% - 5px)
+  );
+}
+.app:has(> .home, > .lobby) {
+  --gold: var(--brass);
+  --line: #554c39;
+  --panel: #15232a;
+  background:
+    radial-gradient(ellipse at 74% 18%, #24433570, transparent 44%),
+    repeating-linear-gradient(90deg, #0a131b24 0 2px, transparent 2px 6px),
+    linear-gradient(115deg, #101820, #0f1b1b 60%, #101820);
+}
+.app:has(.home, .lobby) .topbar {
+  border-bottom: 2px solid #785335;
+  box-shadow:
+    0 2px #101019,
+    0 3px #473726;
+  background: linear-gradient(#151c22, #10171b);
+}
+.home .hero h1 {
+  color: var(--vellum);
+  text-shadow:
+    0 3px #25343c,
+    0 6px #060e13;
+}
+.home .hero h1 em {
+  text-shadow:
+    0 3px #795234,
+    0 6px #080e12;
+}
+.home .hero-copy > p {
+  color: #c1d2c6;
+}
+.home .hero-actions {
+  max-width: 550px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.home .hero-actions > .button:first-child {
+  grid-column: 1/-1;
+  min-height: 50px;
+  font-size: 16px;
+}
+.home .hero-actions > .button {
+  padding-inline: 6px;
+  gap: 6px;
+}
+.home .hero-actions > .button:first-child::before,
+.home .hero-actions > .button:first-child::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  background: #835028;
+  box-shadow: 0 2px #fff1a7;
+  margin: 0 auto;
+}
+.home .hero-actions + .training-links {
+  justify-content: center;
+  max-width: 550px;
+}
+.home .training-links button,
+.home .journey-links .text-link {
+  font-size: 14px;
+}
+.home .journey-links {
+  gap: 4px 18px;
+}
+.home .hero-meta {
+  margin-top: 16px;
+}
+.home .preview-card,
+.home .class-option,
+.home .entry-panel,
+.lobby .panel {
+  border-radius: 1px;
+  box-shadow: var(--iron-edge);
+}
+.home .entry-panel {
+  background: linear-gradient(145deg, #233137, #101820 65%);
+  border: 2px solid #96734a;
+  box-shadow:
+    inset 0 0 0 4px #101820,
+    inset 0 0 0 5px #5a4833,
+    0 4px #070d16;
+}
+.home .class-option.selected {
+  border-color: var(--brass);
+  background: linear-gradient(#544226, #27271f);
+  box-shadow: inset 0 -3px #ce9040;
+}
+.home .class-option small {
+  color: #c5d0c9;
+}
+.home .hero-art .master-illustration {
+  border-radius: 0;
+  box-shadow:
+    0 0 0 2px #161019,
+    0 0 0 4px #795132,
+    0 0 0 6px #17131a,
+    0 9px 0 #080f12;
+}
+.app
+  :is(.home, .lobby, .game-over, .controller, .training, .treasure-room)
+  .button:not(.gold):not(.danger) {
+  border-radius: 1px;
+  box-shadow: var(--iron-edge);
+}
+.app
+  :is(.home, .lobby, .game-over, .controller, .training, .treasure-room)
+  .button.gold {
+  border: 2px solid #f9da8d;
+  border-radius: 1px;
+  color: #2c1910;
+  text-shadow: 0 1px #ffe8af;
+  background: linear-gradient(#ffe99e 2px, #edc476 2px 48%, #e4af5d 48% 100%);
+  box-shadow:
+    inset 0 -3px #a06632,
+    0 2px #170f10;
+}
+.app .button.gold:hover:enabled {
+  filter: brightness(1.1);
+}
+.app .button:focus-visible,
+.app summary:focus-visible,
+.home .class-option:focus-visible {
+  outline: 3px solid var(--jade);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.reduced-motion) .button:enabled:active {
+    translate: 0 2px;
+  }
+}
+@media (max-width: 520px) {
+  .home .hero-actions > .button:not(:first-child) {
+    font-size: 12px;
+    line-height: 1.1;
+  }
+  .home .entry-panel {
+    padding: 14px;
+    margin: 12px 0;
+  }
+  .home .entry-panel h2 {
+    font-size: 29px;
+    margin: 7px 0 12px;
+  }
+  .home .form-grid[data-invited="true"] {
+    grid-template-columns: minmax(90px, 1fr) 1.5fr;
+    gap: 8px;
+  }
+  .home .form-grid[data-invited="true"] label {
+    font-size: 11px;
+    min-width: 0;
+  }
+  .home .form-grid[data-invited="true"] input {
+    font-size: 16px;
+    min-width: 0;
+    padding: 8px;
+  }
+  .home .class-option small {
+    font-size: 10px;
+  }
+  .home .class-option img {
+    height: 65px;
+  }
+}
+
+/* El sello de la carta y el último sector de práctica son decorativos. */
+.training .host-letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--vellum);
+  letter-spacing: 1px;
+  font-size: 14px;
+}
+.host-letter span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  clip-path: var(--cut-corners);
+  background: #932e32;
+  border: 3px solid #d45241;
+  color: #ffcb83;
+  box-shadow: inset 0 0 0 2px #5b2328;
+  font-weight: bold;
+  text-shadow: 0 2px #551c22;
+}
+dialog.training[data-guide="true"] {
+  background:
+    linear-gradient(90deg, #231813 2%, transparent 2% 98%, #231813 98%),
+    linear-gradient(160deg, #443127, #201918 38%, #101820);
+}
+.training[data-guide="true"] > p {
+  padding: 12px;
+  color: #35251a;
+  background: linear-gradient(100deg, #d6ad6e, var(--vellum) 21% 82%, #ddb87d);
+  clip-path: var(--cut-corners);
+}
+.training .practice-mark {
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid #cd984c;
+  background:
+    radial-gradient(#101820 42%, transparent 44%),
+    conic-gradient(#47f39f var(--arc), #c03849 0);
+  transform: none;
+}
+.practice-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 50% calc(50% - 1px);
+  width: 3px;
+  background: #fff5cc;
+  box-shadow: 0 0 0 1px #151318;
+  transform-origin: 50% 100%;
+  transform: rotate(var(--stop));
+}
+.expedition-ledger > summary {
+  cursor: pointer;
+  padding: 14px;
+  border-block: 1px solid #8e6d40;
+  background: #101820;
+  color: var(--brass);
+  text-align: center;
+}
+.expedition-ledger[open] > summary {
+  margin-bottom: 12px;
+}
+
+/* Placas del grupo y aviso al borde del tablero. */
+.table-mode .table-view .table-turn-summary,
+.table-mode .table-view .table-hud .party-bar article {
+  border-radius: 0;
+  box-shadow: var(--iron-edge);
+  clip-path: var(--cut-corners);
+}
+.table-mode .table-view .table-turn-summary {
+  background: linear-gradient(105deg, #3b2b24, #161e23 75%);
+  border-color: #967244;
+}
+.table-mode .table-view .table-hud .party-bar article.active {
+  box-shadow:
+    inset 0 2px var(--brass),
+    inset 0 -3px #cb9048;
+}
+.table-mode
+  .table-view
+  .party-bar
+  [data-away="true"]
+  .table-player-heading
+  span {
+  color: #ff9787;
+}
+.table-mode .table-view > .boss-health {
+  width: min(95vw, 525px);
+  top: calc(var(--table-hud-height) + 3px);
+}
+.boss-pattern {
+  display: block;
+  line-height: 1.1;
+  margin-top: 5px;
+  font-size: 14px;
+  color: #ffdb9f;
+}
+@media (min-width: 851px) {
+  .table-mode
+    .table-view[data-large-party="true"]
+    .table-hud
+    .party-bar
+    article.active {
+    flex-grow: 1.36;
+  }
+  .table-view[data-large-party="true"]
+    .party-bar
+    article[data-away="false"]:not(.active)
+    .table-player-heading
+    span {
+    display: none;
+  }
+  .table-view[data-large-party="true"] .table-player-heading h2 {
+    font-size: 14px;
+  }
+  .table-view[data-large-party="true"] .table-player-heading span {
+    flex-shrink: 0;
+  }
+}
+@media (min-width: 851px) and (max-width: 1279px) {
+  .table-view[data-large-party="true"] .party-bar .resource-caption small {
+    display: none;
+  }
+}

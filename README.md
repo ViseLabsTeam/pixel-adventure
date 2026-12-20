@@ -1,6 +1,22 @@
 # Umbral — RPG cooperativo web
 
-Demo para **2 a 6 jugadores**, en modo local u online. Una pantalla compartida muestra el tablero; cada celular muestra su ficha y envía acciones. En online, el anfitrión comparte la pantalla del tablero por videollamada. Revisado el **18 de diciembre de 2026**.
+Demo para **2 a 6 jugadores**, en modo local u online. Una pantalla compartida muestra el tablero y cada celular muestra su ficha y envía acciones. En online, el anfitrión comparte la pantalla del tablero por videollamada. Revisado el **20 de diciembre de 2026**.
+
+**Para probar en solitario**, abrí [Laboratorio de combate](http://127.0.0.1:8088/laboratorio) con la demo levantada o elegilo desde el inicio. Armá una pelea con 1 a 6 héroes y hasta 18 enemigos. Podés [comparar el daño golpe por golpe](docs/laboratorio.md) sin reloj o [simular hasta 1.000 combates por equipo](docs/laboratorio.md#simulá-combates-y-compará-equipos) sin crear una campaña. Para probar al **Nigromante** y sus espíritus aliados, elegí [Osario](docs/laboratorio.md#osario).
+
+En el inicio también podés [aprender a jugar y practicar las ruletas](docs/entrenamiento.md). Durante la expedición, consultá [enemigos élite y técnicas de pareja](docs/elite-combos.md), [votaciones y equipo legendario](docs/eventos-botin.md) y [las opciones al terminar](docs/combate-dungeon.md#la-última-apuesta).
+
+El [análisis de la mesa y el control](docs/analisis-ui-ux.md#estado-del-rediseño) distingue los cambios de interfaz ya implementados de las propuestas pendientes.
+
+**Para jugar por oleadas**, elegí [El Abismo Eterno](docs/abismo-eterno.md) en el inicio antes de crear la mesa. El grupo intenta superar su récord entre descansos, jefes y maldiciones. La [hoja de ruta](docs/hoja-de-ruta.md) reúne las seis líneas de trabajo.
+
+## Jugar en Windows
+
+1. Abrí Docker Desktop y esperá a que esté en marcha con contenedores Linux.
+2. En la carpeta principal del proyecto, hacé doble clic en [**Jugar Umbral.cmd**](Jugar%20Umbral.cmd). El [lanzador](scripts/jugar-local.ps1) inicia los servicios de Docker Compose si hace falta y abre la mesa en **http://127.0.0.1:8088** o en el puerto que esté publicado.
+3. Dejá abierta la ventana del lanzador mientras juegan. Detecta en segundos los cambios de dirección de la PC y actualiza el QR de la sala de espera y el enlace de la mesa. Seguí los pasos de [partida local](#partida-local-una-mesa-y-varios-celulares).
+
+El lanzador reutiliza los contenedores existentes. Si venís de una versión anterior o modificaste `WEB_PORT` en `.env`, aplicá una vez los [pasos de Docker](#probar-con-docker) antes de abrir el lanzador.
 
 ## Probar con Docker
 
@@ -31,12 +47,26 @@ El Centinela del umbral, la Serpiente del cofre, el Eco errante y el Rey de los 
 
 ### Partida local: una mesa y varios celulares
 
-1. En la notebook/TV, elegí **Crear una partida**. La pantalla compartida no ocupa un jugador.
-2. Conservá el **código privado de recuperación** del lobby; es distinto del código público de invitación.
-3. En cada celular, abrí la IP local de esa computadora con el puerto 8088, por ejemplo `http://192.168.1.10:8088`. Ambos dispositivos deben estar en la misma red y el firewall debe permitir ese puerto.
-4. Elegí **Unirse a una partida**, ingresá el código público, nombre y personaje. El lobby muestra la **Dirección para celulares** y permite editarla; el QR requiere una dirección distinta de localhost. Para configurarla al construir Docker, agregá `SHARE_ORIGIN=http://IP-DE-LA-COMPUTADORA:8088` a `.env` y ejecutá `docker compose up -d --build web`. Si cambia la IP de la computadora, actualizá esa dirección.
+1. En la notebook o TV, elegí el [nivel de dificultad](docs/combate-dungeon.md#nivel-de-dificultad) y tocá **Crear una partida**. La pantalla compartida no ocupa un jugador.
+2. Guardá el **código privado de recuperación** del lobby. Compartí únicamente el QR, el enlace de invitación o el código público.
+3. Conectá los celulares al mismo Wi-Fi que la PC. También podés conectar la PC por cable al mismo router. Escaneá el QR en cada celular y elegí nombre y personaje.
+4. Si preferís ingresar a mano, abrí en el celular la **Dirección para celulares** que muestra la mesa, elegí **Unirse a una partida** e ingresá el código público.
 5. El coordinador inicia con 2–6 viajeros, todos conectados. En **Personaje** tenés el movimiento, los dados, las pociones y tres botones de ataque con íconos de tu clase. Cada turno empieza con **Básico** seleccionado. Podés elegir **Especial** o **Ulti** antes de fijar el objetivo. La lista muestra enemigos vivos a seis casillas o menos.
 6. En **Inventario** revisá tus monedas, tu bolsa y las piezas equipadas. En **Ficha** consultá los atributos, estados, pasiva, habilidades y talentos de tu héroe. El tablero solo aparece en la pantalla compartida.
+
+#### Cómo se elige la dirección para celulares
+
+Si abriste la mesa mediante una IP o un dominio válido, la invitación usa esa dirección y su puerto. Al abrirla en `localhost` o `127.0.0.1`, el lanzador busca la IPv4 privada del Wi-Fi con puerta de enlace. Si no encuentra una, prueba con Ethernet. Si cambian de red, conectá todos los celulares a la nueva red y compartí el enlace actualizado. Los enlaces anteriores siguen apuntando a la dirección vieja.
+
+Si no se detecta una dirección, la web puede usar `SHARE_ORIGIN` de la compilación. Dejalo vacío si usás distintas redes. Para una dirección fija, configurá por ejemplo `SHARE_ORIGIN=http://192.168.1.10:8088` en `.env` con la IP y el puerto reales de la PC y ejecutá `docker compose up -d --build web`.
+
+También podés editar **Dirección para celulares** en la sala de espera o en las opciones de la mesa. La dirección manual se conserva en esa pestaña para la partida. Tocá **Usar dirección automática** para que el QR vuelva a seguir los cambios de Wi-Fi.
+
+#### Si el QR no abre el juego
+
+- Probá la dirección de la PC en el navegador del celular. Si abre, entrá con el código público. En el celular, `localhost` y `127.0.0.1` apuntan al propio teléfono.
+- Si no abre, revisá que todos estén en la misma red. Las redes de invitados pueden impedir que los dispositivos se vean entre sí.
+- En una red de confianza, comprobá que el firewall permita las conexiones entrantes a Docker Desktop por el puerto TCP publicado, normalmente `8088`. Mantené el firewall activo.
 
 ### Partida online: mesa por videollamada
 
@@ -55,21 +85,23 @@ El Centinela del umbral, la Serpiente del cofre, el Eco errante y el Rey de los 
 
    Ese contenedor queda activo al cerrar la consola. Para apagar el enlace, ejecutá `docker stop umbral-demo-tunnel`.
 
-2. En la computadora del anfitrión, elegí **Crear partida online**. En el lobby, ingresá la dirección `https://…trycloudflare.com` que mostró `cloudflared` si la invitación todavía no la usa. También podés poner `ONLINE_ORIGIN=https://…trycloudflare.com` en `.env` y reconstruir la web para sugerirla desde el inicio. La dirección online debe ser un origen HTTPS público, sin usuario, contraseña, ruta ni parámetros.
+2. En la computadora del anfitrión, elegí el [nivel de dificultad](docs/combate-dungeon.md#nivel-de-dificultad) y tocá **Crear partida online**. En el lobby, ingresá la dirección `https://…trycloudflare.com` que mostró `cloudflared` si la invitación todavía no la usa. También podés poner `ONLINE_ORIGIN=https://…trycloudflare.com` en `.env` y reconstruir la web para sugerirla desde el inicio. La dirección online debe ser un origen HTTPS público, sin usuario, contraseña, ruta ni parámetros.
 3. Compartí **solo el enlace de invitación para controles** o su código público con los jugadores. Cada uno lo abre en su dispositivo, elige nombre y personaje; el anfitrión comparte la ventana de la mesa por videollamada. El código privado de recuperación se conserva fuera de la invitación y de la videollamada.
 4. Con 2–6 viajeros y todos los controles conectados, el anfitrión inicia desde la mesa. Los turnos, el guardado y la recuperación funcionan mediante el mismo servidor que en una partida local. Al detener `cloudflared`, el enlace deja de funcionar; la partida persiste en PostgreSQL y puede recuperarse con su código privado cuando vuelva a haber un enlace disponible. Al iniciar otro túnel, actualizá la dirección de invitación del lobby porque cambia el hostname.
 
 El túnel es una vía temporal de prueba, no un alojamiento permanente. Una dirección con formato válido no demuestra que otro dispositivo pueda conectarse: comprobá el enlace desde otra red antes de invitar al grupo. La [guía de Cloudflare](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) indica que cualquier persona con la URL puede abrir el servicio mientras el túnel esté activo.
 
-**Cómo elegir personaje.** Cada jugador elige una clase libre entre paladín, guerrero, mago, arquera, druida y bardo. Podés elegir cualquiera desde el primer puesto. La selección reserva esa clase durante 30 segundos y se renueva con el formulario abierto. Los guardados que ya tenían clases repetidas conservan a todos sus personajes.
+**Cómo elegir personaje.** Cada jugador elige una clase libre entre paladín, guerrero, mago, arquera, druida, bardo y [nigromante](docs/demo.md#nigromante). Podés elegir cualquiera desde el primer puesto. La selección reserva esa clase durante 30 segundos y se renueva con el formulario abierto. Los guardados que ya tenían clases repetidas conservan a todos sus personajes.
 
 **Elyra, la druida**, cura con sus espinas e impide que un enemigo avance. **El bardo** recarga el recurso de sus aliados y aturde grupos con el laúd. Para probar sus [habilidades de apoyo](docs/demo.md#druida-y-bardo), elegí un enemigo y revisá **Pasiva** desde tu ficha.
 
-Las estadísticas y los talentos de la demo son provisionales. La bolsa tiene **4 espacios de equipo**, más **4 casillas de pociones** en una fila y las ranuras **casco, pechera, arma y botas**. Las pociones no ocupan la bolsa.
+Las estadísticas y los talentos de la demo son provisionales. Tenés **4 espacios de equipo** en la bolsa y **4 casillas de pociones** aparte. En la expedición podés equipar casco, pechera, arma, botas, guantes y piernas. El [códice de equipo](docs/eventos-botin.md#elegir-equipo) compara las piezas antes de que confirmes el cambio.
+
+Después de la primera victoria en el patio, abrí tu cofre y esperá a que cierre el Consejo. Entrá en la [Cripta de los ecos](docs/eventos-botin.md#pasajes-y-reliquias) desde el celular para elegir tu primera reliquia. Desde el nivel 5 podés desbloquear una [especialización](docs/demo.md#especializaciones).
 
 ### Guardado y recuperación
 
-Cada operación confirmada guarda snapshot, eventos y recibo juntos. Una recarga reutiliza la sesión del dispositivo; un reintento conserva el comando y recupera su resultado original. Cada turno nuevo dura **45 segundos útiles**. Las animaciones pausan la cuenta. Desconectarte o volver a entrar no te da tiempo adicional. El turno en curso conserva el plazo guardado, incluso en campañas anteriores. Al vencer, pasa al siguiente turno. La cuenta atrás aparece solo en la mesa.
+Cada operación confirmada guarda snapshot, eventos y recibo juntos. Una recarga reutiliza la sesión del dispositivo y un reintento conserva el comando y recupera su resultado original. En una [expedición nueva](docs/combate-simultaneo.md) todo el grupo tiene hasta **20 segundos para posicionarse y 20 para elegir ataques**. Si todos confirman antes, avanzan sin esperar. La resolución sigue el orden del lobby. Los mapas abiertos y las expediciones previas conservan los turnos de 45 segundos útiles.
 
 - **Mesa perdida:** Inicio → Continuar una aventura guardada → código privado. Conserva personajes, orden, vida, turno y objetos.
 - **Celular perdido:** el coordinador abre «Recuperar un control perdido», elige el personaje y entrega el código privado de un uso. En el celular nuevo: Continuar → Recuperar mi personaje. Vence en 10 minutos y reemplaza el control anterior al canjearlo.
@@ -77,11 +109,23 @@ Cada operación confirmada guarda snapshot, eventos y recibo juntos. Una recarga
 
 ## Alcance de esta demo
 
-Las partidas locales y online creadas desde la web empiezan en una [expedición por fases](docs/demo.md#expedición-por-fases). Cada nivel tiene dos combates y un jefe. Cuando cae el último enemigo de la fase, la pantalla compartida muestra **¡Victoria!**, marca el avance en el camino al jefe y abre la **Sala del tesoro**.
+Tanto en local como en online podés elegir **Campaña** o **El Abismo Eterno**. En el Abismo, la compañía conserva su vida entre peleas y recibe monedas tras cada victoria. Consultá [cómo comprar y votar entre oleadas](docs/abismo-eterno.md#entre-oleadas).
 
-En tu celular elegí la poción y tocá **Abrir mi cofre**. Mirá la pantalla principal para ver a tu héroe levantar la pieza que se equipa automáticamente. Cada cofre suma dos monedas a tu saldo. Si aparece el **Herrero**, elegí grabar una runa en el arma o la pechera por una moneda. Los tres golpes del yunque lanzan chispas en la mesa y en los controles. Si aparece el **Cofre mimético**, cada jugador puede tocar **Arriesgarme** y ver en la mesa si gana un arma legendaria o recibe una mordida. Cada jefe entrega un arma legendaria de tu clase. Antes de tocar **Estoy listo** podés elegir talentos y participar del [encuentro entre fases](docs/demo.md#encuentros-entre-fases). El grupo avanza cuando todos confirman. Tras derrotar al [Rey de los Goblins y su escolta](docs/combate-dungeon.md#la-guardia-del-rey) y recoger el botín empieza el Santuario. El tesoro de Selene conduce a las Forjas del Abismo. Después de abrir el tesoro de Varkhul y confirmar, verán el [balance de la expedición](docs/demo.md#balance-de-la-expedición).
+### Campaña por fases
 
-Entre combates se recupera toda la vida, incluidos los caídos. El pacto del altar y la mordida del cofre mimético reducen la vida inicial al 75 % durante la siguiente entrada. El equipo inicial ya está puesto. Si tu mochila está llena y vas a reemplazar una pieza, liberá un espacio antes de abrir el cofre. Durante el combate se tira D6 para mover. En el tesoro no hay turnos ni cuenta atrás.
+En la [expedición por fases](docs/demo.md#expedición-por-fases), cada nivel tiene dos combates y un jefe. En las dos primeras fases derrotá a todos los enemigos. En la tercera, [derrotar al jefe](docs/combate-dungeon.md#cómo-ganar-la-sala) elimina al instante a su escolta. Al superar la fase, la pantalla compartida muestra **¡Victoria!**, marca el avance en el camino al jefe y abre la **Sala del tesoro**.
+
+La mesa empieza con **Normal** seleccionado. Cada sala reúne **tres enemigos por viajero** más los refuerzos de la dificultad elegida. El jefe cuenta dentro de ese total. Abrí **Tácticas** en el celular para ver el [ajuste por tamaño del grupo](docs/combate-dungeon.md#dificultad-según-el-grupo). En **Hardcore** la primera baja termina la partida de todos.
+
+Antes de avanzar, mirá [cómo se organiza el enemigo](docs/combate-dungeon.md#cómo-leer-la-formación). Los tanques ocupan el frente y los pícaros buscan los costados. Si todo el grupo corre hacia el centro, los tiradores y los apoyos pueden actuar desde atrás.
+
+La persona que coordina puede [pausar el combate](docs/combate-dungeon.md#pausa-de-la-mesa) desde la pantalla compartida, incluso durante una ruleta. La pausa se guarda si recargan la página.
+
+En combate, buscá la cruz verde de un compañero caído. Acercate a su casilla o a una contigua, sin diagonales. Tocá [**Auxiliar**](docs/combate-dungeon.md#auxiliar-a-un-compañero) en el celular y elegí al compañero. Gastás la acción del turno y vuelve con el 30 % de su vida máxima, redondeado hacia arriba.
+
+En tu celular elegí la poción y tocá **Abrir mi cofre**. Mirá la pantalla principal para ver a tu héroe levantar la pieza que se equipa automáticamente. Cada cofre suma dos monedas a tu saldo. Si aparece el **Herrero**, elegí grabar una runa en el arma o la pechera por una moneda. Los tres golpes del yunque lanzan chispas en la mesa y en los controles. Si aparece el **Cofre mimético**, cada jugador puede tocar **Arriesgarme** y ver en la mesa si gana un arma legendaria o recibe una mordida. Cada jefe entrega un arma legendaria de tu clase. Antes de tocar **Estoy listo** podés elegir talentos y participar del [encuentro entre fases](docs/demo.md#encuentros-entre-fases). El grupo avanza cuando todos confirman. Tras derrotar al [Rey de los Goblins](docs/combate-dungeon.md#la-guardia-del-rey) y recoger el botín empieza el Santuario. El tesoro de Selene conduce a las Forjas del Abismo. Después de abrir el tesoro de Varkhul y confirmar, verán el [balance de la expedición](docs/demo.md#balance-de-la-expedición).
+
+Entre combates se recupera toda la vida, incluidos los caídos. En expediciones nuevas, un [pacto de sangre o maldición](docs/eventos-botin.md) puede dejarte con el 60 % de vida. La mordida del mimético te deja con el 45 %. Ambos riesgos juntos te dejan con el 27 %. El equipo inicial ya está puesto. Si tu mochila está llena y vas a reemplazar una pieza, liberá un espacio antes de abrir el cofre. En el tesoro no hay turnos ni cuenta atrás.
 
 En combate, las casillas con una exclamación anticipan el peligro al final de la ronda. A mitad de vida cada jefe potencia sus ataques. Consultá los [patrones, afinidades y combinaciones](docs/combate-dungeon.md) antes de entrar.
 
@@ -93,7 +137,7 @@ Cuando cae el rey, cada personaje vivo puede usar **Cruzar al Santuario** en la 
 
 ### Tablero y controles
 
-Al ganar o al caer todo el grupo, la mesa y los celulares muestran el **resumen de la expedición**. Incluye la ronda final y, para cada jugador, la vida restante, el daño infligido, el daño recibido y los enemigos abatidos. El daño cuenta solo los puntos de vida perdidos. En partidas iniciadas antes de incorporar estos contadores, los acumulados figuran como no disponibles.
+Al ganar o perder, la mesa y los celulares muestran el **resumen de la expedición**. Incluye la ronda final y, para cada jugador, vida restante, daño infligido y recibido, curaciones, bajas, críticos, esquives, equipo obtenido, contraataques, rescates y muros derribados. Tocá un nombre en [Medallas personales](docs/demo.md#balance-de-la-expedición) para ver sus hazañas. El daño cuenta solo los puntos de vida perdidos. Los esquives también suman para elegir a la [figura de la expedición](docs/combate-dungeon.md#figura-de-la-expedición). En partidas iniciadas antes de incorporar los contadores, los acumulados pueden figurar como no disponibles.
 
 El patio abierto incluye un revividor de prueba. Un personaje vivo puede activarlo una vez para devolver a los caídos con 1 punto de vida al sur del altar.
 
@@ -101,13 +145,13 @@ Inicio, configuración local de sonido/volumen/animación/grilla, lobby con QR, 
 
 Para explorar el tablero, arrastrá el mapa y ajustá el zoom con la rueda sobre el punto que te interesa, una pinza táctil o los botones **−** y **+**. La vista manual se mantiene entre turnos. Tocá **Volver al personaje activo** para recuperar el seguimiento. **Mapa completo** muestra todo el escenario y, al pulsarlo otra vez, vuelve a seguir al grupo. Estos controles no gastan acciones ni pausan el turno.
 
-Cada paso cardinal dura 2 segundos. El D6 de movimiento está centrado sobre las flechas. El [dado](docs/demo.md#dados-de-la-mesa-y-el-control) gira y muestra el número real sobre su cara. El movimiento usa turquesa, el ataque rubí y el daño ámbar. **Reducir movimiento** omite el giro. Para atacar, elegí objetivo y habilidad (básico si no seleccionás otra), tocá el dado D20 y esperá su resultado. Si impacta en combate, se habilita el dado D6 a su lado para calcular el daño final. Al abrir desde sigilo, un acierto aplica ×1,50 sin tirar D6. Si se acaba el turno con un D20 acertado y el D6 pendiente, el servidor tira ese D6 automáticamente una sola vez antes de avanzar. Después se reproduce el ataque, aparece el daño y cambia la barra de vida. Si falla, se muestra el fallo tras el D20 y no se tira D6. Los ataques enemigos conservan su presentación actual. Un fallo no reduce vida.
+En **Posición**, elegí un destino a un máximo de cuatro pasos. Cuidado con las trampas ocultas. En **Ataque**, elegí habilidad y blanco, tocá **Confirmar ataque** y, cuando se ejecute tu orden, frená la aguja en el verde con **Detener**. El D20 rubí y el D6 ámbar determinan el daño si acertás. Cuando te ataque un enemigo, frená en **verde** para esquivar o en el **azul del centro** para esquivar y contraatacar. El azul aparece solo cuando podés responder. Tenés 5,5 segundos por intento. La mesa muestra una miniatura de la ruleta. En los mapas abiertos se conservan las tiradas por separado y el crítico de sigilo.
 
-Cuando un jugador o enemigo recibe daño positivo, su figura se vuelve roja durante un segundo, retrocede levemente en sentido opuesto al atacante y desprende partículas rojas, sin cambiar de casilla. Los fallos y los golpes de daño cero no activan estos efectos visuales; la opción de movimiento reducido los omite. La mesa reproduce un sonido de impacto distinto de los de inventario y curación.
+En la mesa, quien recibe daño se tiñe de rojo, desprende partículas y retrocede dentro de su casilla. El impacto tiene un sonido propio. Cuando tu héroe asesta un crítico, el golpe y el retroceso se ven en cámara lenta sin alargar el ataque. Si rematás a un enemigo con un golpe directo o un contraataque, un corte parte un sello en su casilla y saltan brasas. **Reducir movimiento** omite estos efectos visuales. La [música de combate](docs/combate-dungeon.md#música-durante-la-pelea) sigue la salud del grupo. Después de la pelea, buscá los [comentarios del Anfitrión](docs/eventos-botin.md#la-voz-del-anfitrión) al cerrar el Consejo y el [recuento animado](docs/demo.md#balance-de-la-expedición) al ganar la expedición.
 
 Cada clase tiene su propio conjunto y solo puede recibir equipo compatible. Al empezar recibís botas, pechera y un arma común de tu clase (escudo, espada, bastón o arco). En mapa abierto, desde el nivel 2, abrí **Inventario** en tu turno para [reclamar una pieza por nivel](docs/demo.md#recompensas-de-equipo). La entrega conserva tu acción. Si la bolsa está llena, la recompensa queda pendiente. Equipá dos piezas del conjunto para activar la primera bonificación y cuatro para sumar la segunda. Las piezas comunes quedan fuera del conjunto.
 
-Tocá una pieza de la bolsa para equipar o descartar, o una poción de Personaje para usar o descartar. Después pulsá **Confirmar**. Tocá una pieza equipada para desequiparla si tenés espacio en la bolsa. Si equipás otra pieza en su lugar, la anterior vuelve al mismo espacio de bolsa de la nueva. Equipar, desequipar, consumir y descartar gastan la acción del turno. **Cancelar** o Escape conservan el estado. Descartar elimina el objeto definitivamente y muestra ese aviso antes de confirmar.
+Tocá una pieza de la bolsa para equipar o descartar, o una poción de Personaje para usar o descartar. Después pulsá **Confirmar**. Tocá una pieza equipada para desequiparla si tenés espacio en la bolsa. Si equipás otra pieza en su lugar, la anterior vuelve al mismo espacio de bolsa de la nueva. En las expediciones nuevas, antes de confirmar tu posición podés gestionar el equipo y consumir una poción por ronda sin gastar el ataque. En un turno individual esas acciones gastan la acción del turno. **Cancelar** o Escape conservan el estado. Descartar elimina el objeto definitivamente y muestra ese aviso antes de confirmar.
 
 Al equipar aparecen partículas y un brillo claro que se desvanece en un segundo. Consumir una poción produce el mismo efecto en verde. Equipar, desequipar y curarse tienen sonidos distintos en la mesa. Beber de la fuente comparte el sonido de curación, sin brillo verde. Desequipar tampoco produce brillo.
 
@@ -121,7 +165,7 @@ En mapa abierto, el grupo comparte la experiencia de cada enemigo derrotado y ca
 
 La ficha móvil muestra ocho atributos con símbolos en dos columnas. Son precisión, esquive, agilidad, defensa física, resistencia mágica, alcance y daños físico y mágico. La barra de vida muestra los puntos actuales y máximos. Cada clase crece a un ritmo distinto. El límite de 10 corresponde a los atributos base y el equipo puede aumentarlos por encima de 10. La caminata lateral del guerrero reproduce 32 cuadros de perfil en dos segundos por casilla.
 
-Quedan pendientes el balance definitivo de estadísticas, habilidades, progresión, percepción, alarmas y sigilo, las orientaciones definitivas de animaciones, las transferencias, las reglas definitivas de resurrección y la revelación final.
+Quedan pendientes el balance definitivo de estadísticas, habilidades, progresión, percepción, alarmas y sigilo, las orientaciones definitivas de animaciones, las transferencias y las reglas definitivas de resurrección.
 
 ## Nivel 2 · Santuario de la Luna Sumergida
 
@@ -183,7 +227,7 @@ Puede cambiarse la conexión mediante `TEST_DATABASE_URL`. Las pruebas eliminan 
 - `packages/core`: reglas independientes y aleatoriedad inyectada.
 - `packages/protocol`: contratos y validación de comandos.
 - `packages/content`: catálogo público y preset exclusivo del servidor.
-- `assets/{paladin,guerrero,mago,arquera,druida,bardo,enemigos,mapas,maestro,dados,fuentes,audio}`: recursos por categoría; derivados dentro de `generated` cuando corresponde.
+- `assets/{paladin,guerrero,mago,arquera,druida,bardo,nigromante,enemigos,mapas,maestro,dados,fuentes,audio}`: recursos por categoría; derivados dentro de `generated` cuando corresponde.
 - `infra`, `scripts`, `tests/e2e`: contenedores, herramientas y pruebas.
 
 | Documento                                                                                                               | Contenido                                                 |
@@ -197,6 +241,7 @@ Puede cambiarse la conexión mediante `TEST_DATABASE_URL`. Las pruebas eliminan 
 | [Flujo de trabajo con subagentes](docs/flujo-trabajo-agentes.md)                                                       | Delegación, revisión y reconstrucción de la demo.         |
 | [Demo](docs/demo.md)                                                                                                    | Contratos implementados, fixtures y límites.              |
 | [Estado del MVP](docs/estado-mvp.md)                                                                                    | Evidencia, resultados y casos no comprobados.             |
+| [El Abismo Eterno](docs/abismo-eterno.md)                                                                               | Oleadas, campamento, maldiciones y récords.                |
 | [Assets](docs/assets.md)                                                                                                | Inventario, recursos integrados y faltantes.              |
 | [ADR inicial](docs/decisiones/0001-base-arquitectonica.md) / [ADR de la demo](docs/decisiones/0002-demo-persistente.md) | Decisiones y consecuencias.                               |
 | [AGENTS](AGENTS.md)                                                                                                     | Instrucciones del repositorio.                            |

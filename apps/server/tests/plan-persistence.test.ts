@@ -1,0 +1,323 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import {
+  commandSchema,
+  gameViewSchema,
+  planDurationMs,
+  type Session,
+} from "@umbral/protocol";
+
+process.env.DATABASE_URL =
+  process.env.TEST_DATABASE_URL ??
+  "postgres://umbral:umbral_local@127.0.0.1:5434/umbral_test";
+if (!new URL(process.env.DATABASE_URL).pathname.endsWith("_test"))
+  throw new Error("La base de pruebas debe terminar en _test");
+const { pool, validateSave } = await import("../src/persistence/database");
+const { migrate } = await import("../src/persistence/migrate");
+const api = await import("../src/application/campaigns");
+const created: string[] = [];
+beforeAll(migrate);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+afterAll(async () => {
+  for (const table of [
+    "command_receipts",
+    "campaign_events",
+    "sessions",
+    "campaign_players",
+    "campaigns",
+  ]) {
+    const id = table === "campaigns" ? "id" : "campaign_id";
+    await pool.query(`DELETE FROM ${table} WHERE ${id}=ANY($1::uuid[])`, [
+      created,
+    ]);
+  }
+  await pool.end();
+});
+
+const request = (expectedRevision: number, action: object) => ({
+  commandId: randomUUID(),
+  expectedRevision,
+  action,
+});
+const move = ({ x, y }: { x: number; y: number }) => ({
+  type: "PLAN_MOVE",
+  x,
+  y,
+});
+const pass = { type: "PLAN_ATTACK", order: { kind: "pass" } };
+const start = 123000;
+
+async function table() {
+  const host = (await api.createCampaign({ dungeon: true, tactical: true }))
+    .session;
+  const { campaignId, code } = host;
+  created.push(campaignId);
+  const a = (await api.joinCampaign({ code, classId: "archer", name: "Sol" }))
+    .session;
+  const b = (await api.joinCampaign({ code, classId: "mage", name: "Luna" }))
+    .session;
+  const players = [a.playerId!, b.playerId!];
+  const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+  const read = () => api.readGame(campaignId);
+  const send = (s: Session, cmd: ReturnType<typeof request>) =>
+    api.execute(s.token, cmd, players);
+  const tick = () => api.tickTurn(campaignId);
+  const view = async (s: Session) =>
+    gameViewSchema.parse(
+      api.projectView(
+        await read(),
+        await api.authenticate(s.token),
+        players,
+        "goblin",
+      ),
+    );
+  expect((await view(host)).tactical).toBe(true);
+  await send(host, request(2, { type: "START" }));
+  return { host, a, b, read, clock, tick, view, send };
+}
+
+it("reserva los pasajes hasta cerrar el Consejo y confirma cada reliquia una vez", async () => {
+  const { host, a, b, read, view, send } = await table();
+  const game = await read();
+  // Fixture de tesoro en una campaña exclusiva de la base de prueba.
+  delete game.plan;
+  game.activePlayerId = null;
+  game.turnDeadlineAt = null;
+  game.turnRemainingMs = 0;
+  game.dungeon!.treasure = true;
+  for (const enemy of game.enemies) enemy.hp = 0;
+  game.roadStop = { kind: "merchant", deals: [], discovery: "crypt" };
+  validateSave(game);
+  await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+    JSON.stringify(game),
+    game.id,
+  ]);
+  const open = { type: "OPEN_TREASURE", potion: null };
+  const vote = { type: "ROAD_VOTE", accept: false };
+  for (const s of [a, b]) {
+    await send(s, request((await read()).revision, open));
+    for (const viewer of [a, b, host])
+      expect((await view(viewer)).roadStop).not.toHaveProperty("discovery");
+    await send(s, request((await read()).revision, vote));
+  }
+  const current = await view(host);
+  expect(current.roadStop?.discovery).toBe("crypt");
+  const cmd = request(current.revision, { type: "TAKE_CHARM", kind: "stride" });
+  expect(commandSchema.parse(cmd)).toEqual(cmd);
+  expect(
+    commandSchema.safeParse(
+      request(current.revision, { ...cmd.action, playerId: b.playerId }),
+    ).success,
+  ).toBe(false);
+  await expect(send(host, cmd)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  const [receipt] = await Promise.all([
+    send(a, cmd),
+    send(b, request(current.revision, { type: "TAKE_CHARM", kind: "bastion" })),
+  ]);
+  const after = await read();
+  expect(after.players.map((p) => p.charm?.kind)).toEqual([
+    "stride",
+    "bastion",
+  ]);
+  expect((await view(a)).players[0].charm).toEqual({ kind: "stride", room: 1 });
+  expect(await send(a, cmd)).toEqual(receipt);
+  await expect(
+    send(a, request(after.revision, cmd.action)),
+  ).rejects.toMatchObject({ code: "INVALID_CHARM" });
+  expect(await read()).toEqual(after);
+  after.players[0].charm!.room = 2;
+  expect(() => validateSave(after)).toThrow();
+});
+
+it("preserva el plazo, el secreto de las trampas y las órdenes al confirmar en paralelo", async () => {
+  const { host, a, b, read, clock, tick, view, send } = await table();
+  const initial = await read();
+  expect(initial.turnDeadlineAt).toBe(start + planDurationMs);
+  expect(initial.plan!.traps.length).toBeGreaterThan(0);
+  for (const s of [a, b, host]) {
+    const v = await view(s);
+    expect(v.dangerTiles).toEqual([]);
+    expect(v.plan).not.toHaveProperty("traps");
+    expect(v.plan).not.toHaveProperty("orders");
+    expect(v.selectedTarget).toBeNull();
+  }
+  const [one, two] = initial.players;
+  const m = request(initial.revision, move(one));
+  clock.mockReturnValue(start + 3100);
+  const receipt = await send(a, m);
+  const partial = await read();
+  expect(partial.turnDeadlineAt).toBe(initial.turnDeadlineAt);
+  expect(partial.plan!.traps).toEqual(initial.plan!.traps);
+  await expect(
+    send(a, request(initial.revision, move(one))),
+  ).rejects.toMatchObject({ code: "ALREADY_PLANNED" });
+  await expect(
+    send(b, request(initial.revision - 1, move(two))),
+  ).rejects.toMatchObject({ code: "STALE_REVISION" });
+  await send(b, request(initial.revision, move(two)));
+  const attack = await read();
+  expect(attack.plan!.step).toBe("attack");
+  expect(attack.turnDeadlineAt).toBe(start + 3100 + planDurationMs);
+  expect(await send(a, m)).toEqual(receipt);
+  await expect(send(a, request(partial.revision, pass))).rejects.toMatchObject({
+    code: "STALE_REVISION",
+  });
+  await expect(
+    send(host, request(attack.revision, pass)),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(
+    commandSchema.safeParse(request(attack.revision, { type: "ADVANCE_PLAN" }))
+      .success,
+  ).toBe(false);
+  const order = {
+    kind: "attack",
+    ability: "basic",
+    targetId: attack.enemies[0].id,
+  };
+  const fire = request(attack.revision, { type: "PLAN_ATTACK", order });
+  const first = await send(a, fire);
+  expect((await view(a)).plan!.order).toEqual(order);
+  for (const s of [host, b])
+    expect((await view(s)).plan).not.toHaveProperty("order");
+  const finish = request(attack.revision, pass);
+  const [left, right] = await Promise.all([send(b, finish), send(b, finish)]);
+  expect(left).toEqual(right);
+  const queued = await read();
+  expect(queued.revision).toBe(attack.revision + 2);
+  expect(queued.plan!.step).toBe("resolve");
+  await Promise.all([tick(), tick()]);
+  const opened = await read();
+  expect(opened.revision).toBe(queued.revision + 1);
+  expect(opened.wheel).toMatchObject({
+    kind: "attack",
+    playerId: a.playerId,
+    enemyId: order.targetId,
+  });
+  expect(await send(a, fire)).toEqual(first);
+  expect(await read()).toEqual(opened);
+  const forged = structuredClone(opened);
+  forged.plan!.since = forged.revision + 1;
+  expect(() => validateSave(forged)).toThrow();
+  clock.mockReturnValue(opened.wheel!.endsAt);
+  await tick();
+  const strike = await read();
+  expect(strike.wheel).toBeUndefined();
+  expect(strike.animationPending).toBe(true);
+  expect(strike.turnDeadlineAt).toBeNull();
+  clock.mockReturnValue(strike.animationUntil! - 1);
+  expect(await tick()).toBe(false);
+  clock.mockReturnValue(strike.animationUntil!);
+  expect(await tick()).toBe(true);
+  expect((await read()).revision).toBe(strike.revision + 1);
+});
+
+it("derriba una sola vez, conserva el frente y mantiene la elección privada", async () => {
+  const { host, a, b, send, read, view, tick, clock } = await table();
+  const g = await read();
+  const wall = { x: 4, y: 0 };
+  const order = { kind: "break", ...wall };
+  const initial = await view(host);
+  expect(initial.field?.threats).toHaveLength(g.enemies.length);
+  expect(initial.plan).not.toHaveProperty("front");
+  await send(a, request(g.revision, move({ x: 3, y: 1 })));
+  expect((await view(b)).field).toEqual(initial.field);
+  await send(b, request(g.revision, move(g.players[1])));
+  const moved = await read();
+  if (moved.animationUntil) {
+    clock.mockReturnValue(moved.animationUntil);
+    await tick();
+  }
+  const current = await view(a);
+  expect(
+    current.field!.options.find((o) => o.playerId === a.playerId)?.walls,
+  ).toContainEqual(wall);
+  const cmd = request(current.revision, { type: "PLAN_ATTACK", order });
+  expect(commandSchema.parse(cmd)).toEqual(cmd);
+  expect(
+    commandSchema.safeParse(
+      request(current.revision, {
+        type: "PLAN_ATTACK",
+        order: { ...order, playerId: b.playerId },
+      }),
+    ).success,
+  ).toBe(false);
+  await expect(
+    send(b, request(current.revision, { type: "PLAN_ATTACK", order })),
+  ).rejects.toMatchObject({ code: "INVALID_TARGET" });
+  const receipt = await send(a, cmd);
+  expect((await view(a)).plan?.order).toEqual(order);
+  expect((await view(host)).plan?.order).toBeUndefined();
+  expect((await view(b)).field).toEqual(current.field);
+  await send(b, request(current.revision, pass));
+  await tick();
+  const changed = await read();
+  expect(changed.plan?.front).toEqual(g.plan?.front);
+  expect(changed.animationPending).toBe(true);
+  expect(changed.map.walls).not.toContainEqual(wall);
+  expect(changed.dungeon?.broken).toEqual([wall]);
+  expect((await view(host)).field?.rubble).toEqual([wall]);
+  expect(changed.events.filter((e) => e.kind === "WALL_BREAK")).toMatchObject([
+    { actorId: a.playerId, path: [wall] },
+  ]);
+  expect(await send(a, cmd)).toEqual(receipt);
+  expect(await read()).toEqual(changed);
+  const forged = structuredClone(changed);
+  forged.dungeon!.broken = [{ x: 1, y: 1 }];
+  expect(() => validateSave(forged)).toThrow();
+  const missing = structuredClone(changed);
+  missing.plan!.front!.pop();
+  expect(() => validateSave(missing)).toThrow();
+});
+
+it("dos conexiones no pueden reservar la misma casilla ni alterar una reserva confirmada", async () => {
+  const { a, b, send, read, view } = await table();
+  const g = await read();
+  const options = (await view(b)).plan!.options;
+  const cell = (await view(a)).plan!.options.find((p) =>
+    options.some((q) => q.x === p.x && q.y === p.y),
+  );
+  expect(cell).toBeDefined();
+  const claims = await Promise.allSettled(
+    [a, b].map((s) => send(s, request(g.revision, move(cell!)))),
+  );
+  expect(claims.filter((c) => c.status === "fulfilled")).toHaveLength(1);
+  expect(claims.find((c) => c.status === "rejected")).toMatchObject({
+    reason: { code: "BLOCKED_PATH" },
+  });
+  const reserved = await read();
+  expect(reserved.plan!.moves).toHaveLength(1);
+  expect(reserved.revision).toBe(g.revision + 1);
+});
+
+it("la pausa conserva el saldo de etapa y los vencimientos desbloquean la mesa sin los teléfonos", async () => {
+  const { host, send, read, tick, clock } = await table();
+  clock.mockReturnValue(start + 4000);
+  await send(host, request((await read()).revision, { type: "PAUSE" }));
+  const paused = await read();
+  expect(paused.turnRemainingMs).toBe(planDurationMs - 4000);
+  clock.mockReturnValue(start + 90000);
+  expect(await tick()).toBe(false);
+  await send(host, request(paused.revision, { type: "RESUME" }));
+  const resumed = await read();
+  expect(resumed.turnDeadlineAt).toBe(start + 90000 + planDurationMs - 4000);
+  clock.mockReturnValue(resumed.turnDeadlineAt!);
+  await tick();
+  const attack = await read();
+  expect(attack.plan!.step).toBe("attack");
+  expect(attack.turnDeadlineAt).toBe(resumed.turnDeadlineAt! + planDurationMs);
+  clock.mockReturnValue(attack.turnDeadlineAt!);
+  await tick();
+  let g = await read();
+  expect(g.plan!.step).toBe("resolve");
+  for (let i = 0; i < 30 && (g.round === 1 || !g.turnDeadlineAt); i++) {
+    clock.mockReturnValue(g.turnDeadlineAt ?? g.animationUntil!);
+    await tick();
+    g = await read();
+  }
+  expect(g.round).toBe(2);
+  expect(g.plan!.step).toBe("position");
+  expect(g.turnRemainingMs).toBe(planDurationMs);
+  expect(g.turnDeadlineAt).toBe(Date.now() + planDurationMs);
+});

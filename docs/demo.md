@@ -1,6 +1,6 @@
 # Demo implementada: contrato y políticas de prueba
 
-Revisión: 18 de diciembre de 2026. Versión de aplicación 0.1.0, reglas de demo `0.5-demo`, contenido `prototype-content-0.3.0`, formato de guardado `2`. Ver [arranque](../README.md) y [evidencia](estado-mvp.md).
+Revisión: 20 de diciembre de 2026. Versión de aplicación 0.1.0, reglas de demo `0.5-demo`, contenido `prototype-content-0.3.0`, formato de guardado `2`. Ver [arranque](../README.md) y [evidencia](estado-mvp.md).
 
 ## Flujo disponible
 
@@ -8,21 +8,29 @@ Revisión: 18 de diciembre de 2026. Versión de aplicación 0.1.0, reglas de dem
 
 Al crear una partida local u online desde la web, el grupo entra en la primera fase del patio. Para empezar en el Santuario con personajes de nivel 1, usá **Explorar el nivel 2 → Jugar nivel 2** o [el acceso directo](http://localhost:8088/#/santuario). Los mapas abiertos siguen disponibles en guardados previos. La vista previa de mapas funciona por separado.
 
-| Fase | Patio | Santuario | Forjas del Abismo | Equipo al superar la fase, en orden de nivel |
+Cada sala cuenta con [tanques, pícaros, tiradores y apoyos](combate-dungeon.md#cómo-leer-la-formación). La tabla identifica el núcleo de cada formación. El resto de las tropas completa el grupo hasta alcanzar tres enemigos por viajero. Los refuerzos de dificultad se suman al final.
+
+| Fase | Núcleo del patio | Núcleo del Santuario | Núcleo de las Forjas del Abismo | Equipo al superar la fase, en orden de nivel |
 | --- | --- | --- | --- | --- |
 | 1 | Goblin y goblin arquero | Espectro lunar y sirena abisal | Minero de ceniza y diablillo de lava | Casco, pechera, guantes |
 | 2 | Centinela, Eco y goblin arquero | Guardián de cristal, sauce maldito y espectro lunar | Carcelero de hierro, herrero de las brasas y minero de ceniza | Botas, corona, grebas |
 | 3 | [Rey de los Goblins, dos guardias y un arquero](combate-dungeon.md#la-guardia-del-rey) | Selene | Varkhul, señor de las brasas | Arma legendaria de la clase, más potente en cada nivel |
 
-En cada sala el grupo empieza en combate con el equipo puesto. Tirás el D6 para moverte. Al eliminar al último enemigo, todos ganan la experiencia necesaria para subir un nivel de personaje hasta el máximo de 6. Una baja aislada no da experiencia. Si cae todo el grupo, termina la partida.
+En cada sala el grupo empieza en combate con el equipo puesto. En las [expediciones nuevas](combate-simultaneo.md) todos confirman primero la posición y después el ataque. Cada decisión tiene un límite común de 20 segundos. Elegí hasta cuatro pasos y cuidá la vida de tus aliados más frágiles. Hay trampas ocultas de un solo uso en los destinos. Las órdenes se ejecutan en el orden del lobby. Frená la [ruleta](combate-dungeon.md#ruleta-de-combate) en verde para acertar o esquivar.
 
-Las casillas rojas con una exclamación anuncian los golpes de zona que se resuelven al final de la ronda. Podés salir de ellas o neutralizar a quien las amenaza. Consultá los [patrones de cada jefe, flanqueo, sinergias, oportunidades y afinidades](combate-dungeon.md). La entrada de cada jefe dura 5,5 segundos antes de que empiece a correr el reloj del turno. Al llegar a la mitad de la vida, el jefe gana un efecto adicional.
+En las dos primeras fases, derrotá a todos los enemigos. En la tercera, [la caída del jefe](combate-dungeon.md#cómo-ganar-la-sala) mata a su escolta y termina el combate. Al superar cada fase, todos ganan la experiencia necesaria para subir un nivel de personaje hasta el máximo de 6. Una baja aislada no da experiencia. Si cae todo el grupo o hay una baja en muerte permanente, termina la partida.
+
+Para probar el [auxilio entre compañeros](combate-dungeon.md#auxiliar-a-un-compañero), acercate a la cruz de un aliado caído y elegilo desde **Auxiliar**. Verificá que los PV que muestra la mesa coincidan con los del control y que no puedas atacar después de ayudarlo. Al recargar, el héroe debe conservar la vida y la posición confirmadas. Con **Reducir movimiento**, la mesa muestra la cantidad recuperada sin el haz de luz.
+
+La [dificultad según el grupo](combate-dungeon.md#dificultad-según-el-grupo) se aplica en las nueve salas, también si empezás directamente en el Santuario, y en el duelo opcional del Anfitrión. Para comprobarlo, entrá en la primera sala del patio en **Normal**. Con dos viajeros deben aparecer seis enemigos y con seis viajeros, dieciocho. En **Difícil** deben aparecer siete y diecinueve respectivamente. Desconectá un control y volvé a entrar. La cantidad de enemigos, sus posiciones y el daño recibido deben mantenerse si no hubo acciones entre tanto. Si retomás una sala anterior al cambio, conserva su formación hasta la siguiente fase.
+
+Las casillas rojas con una exclamación anuncian los golpes de zona que se resuelven al final de la ronda. En las expediciones nuevas aparecen tras elegir posición. Tratá de neutralizar a quien las amenaza. Consultá los [patrones de cada jefe, flanqueo, sinergias, oportunidades y afinidades](combate-dungeon.md). La entrada de cada jefe dura 5,5 segundos antes de que empiece a correr el reloj del turno. Al llegar a la mitad de la vida, el jefe potencia el área, pasa al [golpe fuerte](combate-dungeon.md#ataques-de-los-jefes) y cambia su música.
 
 Después del último golpe, la pantalla principal muestra **¡Victoria!** durante 4,2 segundos. Los celulares muestran un aviso estático para mirar la mesa. El **Camino al jefe** marca la fase superada y las que faltan. En el patio se pasa de Las ruinas a La guardia y luego al Rey de los Goblins. En el Santuario se pasa de El umbral lunar a La arboleda y luego a Selene. En las Forjas del Abismo se recorren Las minas abandonadas y La fundición infernal antes de enfrentar a Varkhul. Si volvés a cargar una partida que ya llegó al tesoro, entrás directamente a la sala.
 
 En la **Sala del tesoro** cada héroe está frente a su propio cofre. No hay reloj ni orden de turno. Desde tu celular podés aprender talentos y abrir el cofre una vez, incluso si caíste. Elegí la poción antes de abrir. Con las cuatro casillas de poción ocupadas podés liberar una o abrir sin poción.
 
-La fase determina la ranura del equipo. Al abrir, el servidor sortea una de tres variantes de tu clase con igual probabilidad. La bonificación adicional puede ser precisión, agilidad o esquive. Solo la pantalla principal reproduce la apertura y sus sonidos. La escena dura 3 segundos. Tu héroe levanta la pieza a los 1,75 segundos. El control muestra un aviso mientras se abre el cofre y después ofrece **Ver atributos**, los talentos, la bolsa y el encuentro disponible. **Reducir movimiento** en la mesa muestra el resultado directamente.
+La fase determina la ranura del equipo. Al abrir, el servidor sortea una de tres variantes de tu clase con igual probabilidad. La bonificación adicional puede ser precisión, agilidad o esquive. Solo la pantalla principal reproduce la apertura y sus sonidos. La escena dura 3 segundos. Tu héroe levanta la pieza a los 1,75 segundos. Después de abrir, el control permite revisar la pieza y [votar en el Consejo](eventos-botin.md#desde-tu-celular) cuando hay otra fase. En **Preparate** podés elegir talentos y revisar la bolsa mientras el resto vota. **Reducir movimiento** en la mesa muestra el resultado directamente.
 
 La pieza se equipa al abrir y la anterior pasa a la bolsa. Si falta espacio, el cofre queda cerrado y el sorteo espera. Descartá una pieza guardada y volvé a intentarlo. El descarte es permanente. Reconectar después de abrir conserva la misma pieza.
 
@@ -41,11 +49,13 @@ En cada sala de tesoro salvo la última, el servidor sortea un encuentro común 
 | Encuentro | Elección desde tu control |
 | --- | --- |
 | Mercader errante | Comprá Furia por una moneda o equipo épico por dos. Dejá un espacio libre en el cinturón o la bolsa según la compra. |
-| Altar maldito | Aceptá el pacto para empezar la siguiente fase con el 75 % de la vida y sumar 4 de daño durante esa fase. |
+| Altar maldito | Aceptá el pacto para empezar la siguiente fase con el 60 % de la vida y sumar 4 de daño durante esa fase. |
 | Herrero | Por 1 moneda, grabá una runa en tu arma equipada (+2 de daño) o en la pechera equipada (+2 de armadura y resistencia mágica). Reemplaza la runa anterior y funciona mientras uses la pieza. |
 | Fogata | Ganá 2 de armadura y resistencia mágica durante la próxima fase. |
 | Santuario misterioso | Acuerden una bendición para la próxima fase. La primera elección otorga a todo el grupo 2 de daño adicional o 2 de esquive. |
-| Cofre mimético | Con espacio en la bolsa, tocá **Arriesgarme**. Tenés un 50 % de probabilidad de conseguir un arma legendaria de tu clase. Una mordida te deja con el 75 % de vida al entrar a la próxima fase. |
+| Cofre mimético | Con espacio en la bolsa, tocá **Arriesgarme**. Tenés un 50 % de probabilidad de conseguir un arma legendaria de tu clase. Una mordida te cuesta hasta dos monedas y te deja con el 45 % de vida al entrar a la próxima fase. |
+
+La tabla describe las expediciones nuevas. Los [pactos de grupo](eventos-botin.md) pueden reducir aún más tu vida. En guardados anteriores, el pacto personal y la mordida mantienen el 75 % de vida inicial y la mordida no quita monedas.
 
 Con el **Herrero**, revisá la pieza, el efecto y el precio antes de tocar **Grabar**. El saldo es personal y se conserva entre fases. Si abrís tu primer cofre y grabás una runa, te queda una moneda. La mejora requiere una pieza equipada que todavía no tenga tu runa. El servidor descuenta el precio al confirmar la mejora.
 
@@ -57,7 +67,26 @@ Para comprobarlo, abrí el cofre normal y desafiá al mimético cuando aparezca.
 
 ### Balance de la expedición
 
-Al ganar o perder podés comparar daño infligido y recibido, vida curada, bajas, críticos y piezas obtenidas. El [recuento](../apps/web/src/features/expedition-results.ts) reconoce a quienes lideran cada categoría con un valor positivo, salvo empate de todo el grupo. Para la figura de la expedición sumá un punto por daño infligido, dos por PV curado, cinco por baja y tres por crítico. Los empates se comparten. En guardados anteriores puede faltar información para calcular el total del grupo.
+Al ganar o perder, la mesa y los controles muestran el balance del grupo. Abrí **Crónica de los viajeros** para comparar las diez categorías y consultar el equipo de cada héroe. El [recuento](../apps/web/src/features/expedition-results.ts) reconoce a todos los viajeros empatados en el primer puesto de cada categoría con un valor positivo. El [puntaje de la figura de la expedición](combate-dungeon.md#figura-de-la-expedición) se calcula por separado.
+
+Después de una victoria, los totales suben mientras se llenan las barras y aparecen los sellos de las medallas. Cada color indica qué parte de esa cifra corresponde a un viajero. Buscá su banderín debajo del balance. Las cifras exactas de cada personaje están en la crónica. Podés abrirla, aceptar el duelo o volver al inicio sin esperar al recuento. Si activás **Reducir movimiento** en el juego o en el dispositivo, o si el grupo pierde, el resultado aparece fijo desde el primer momento.
+
+**Medallas personales** aparece cuando alguien alcanza una meta. Tocá el nombre del viajero para desplegar sus medallas y comparar cada resultado con el mínimo requerido. Dos compañeros pueden ganar la misma medalla aunque obtengan cifras distintas. Son distinciones de esta expedición y no modifican el botín, los atributos ni la próxima partida.
+
+| Medalla | Meta de la demo |
+| --- | --- |
+| Luz del umbral | Rescatar a un compañero caído |
+| Acero del desquite | Ejecutar 2 contraataques |
+| Abrecaminos | Derribar un muro |
+| Bálsamo de plata | Curar 20 PV |
+| Paso de sombra | Esquivar 5 golpes |
+| Golpe de fortuna | Lograr 3 críticos |
+| Azote de la mazmorra | Abatir 5 enemigos |
+| Furia de dragón | Infligir 100 de daño |
+| Muralla de hierro | Recibir 60 de daño |
+| Llave del tesoro | Encontrar 6 piezas de equipo |
+
+Los rescates, contraataques y muros se cuentan cuando se resuelven. Si dos viajeros eligen el mismo muro, el reconocimiento es de quien lo derriba. En partidas anteriores a la actualización, esas tres categorías solo registran las acciones nuevas. Un guion indica un dato ausente. Si faltan registros se omite la comparación afectada.
 
 ### Dados de la mesa y el control
 
@@ -129,13 +158,13 @@ El porcentaje se aplica a la suma de la base y el equipo de cada personaje. El i
 
 Al recuperar una partida anterior, una mejora que ya estaba activa conserva sus destinatarios y porcentajes originales hasta que venza. Los próximos lanzamientos usan los valores actuales.
 
-**Juicio del guardián** consume 300 de Fe y la acción. Afecta a los enemigos de las ocho casillas vecinas, incluidas las diagonales, sin dañar aliados ni elegir objetivo. Los objetivos se fijan al lanzar y comparten un D20 y, salvo al abrir desde sigilo, un D6 de daño. Cada enemigo aplica su defensa. Este ataque de área no realiza comprobación de impacto. El multiplicador de ulti sigue siendo 2,5. El tablero reproduce una sola animación y muestra los resultados de todos los objetivos al terminar.
+**Juicio del guardián** consume 300 de Fe y la acción. Afecta a los enemigos de las ocho casillas vecinas, incluidas las diagonales, sin dañar aliados ni elegir objetivo. Los objetivos se fijan al lanzar y comparten un D20 y, salvo al abrir desde sigilo, un D6 de daño. Cada enemigo aplica su defensa. En la expedición, una ruleta decide el impacto para todos los blancos. En mapa abierto el impacto de esta ulti es automático. El multiplicador de ulti sigue siendo 2,5. El tablero reproduce una sola animación y muestra los resultados de todos los objetivos al terminar.
 
 Estas dos habilidades sustituyen para el paladín el comportamiento genérico de daño aumentado descrito más abajo.
 
 ### Druida y bardo
 
-Ambos personajes usan daño mágico. Para lanzar una habilidad elegí un enemigo a tres pasos o menos con trayectoria libre. El apoyo se activa si el ataque inflige daño, incluso cuando derrota al enemigo. Los valores son de prueba.
+Ambos personajes usan daño mágico. Para lanzar una habilidad elegí un enemigo a dos pasos o menos con trayectoria libre. El apoyo se activa si el ataque inflige daño, incluso cuando derrota al enemigo. Los valores son de prueba.
 
 | Clase | Básico y pasiva | Especial · 100 | Ulti · 300 |
 | --- | --- | --- | --- |
@@ -146,23 +175,40 @@ En los empates de las pasivas tiene prioridad el primer personaje en el orden de
 
 Para probarlos, gastá recurso con un aliado herido. Revisá **Pasiva** desde el control de Elyra o del bardo, lanzá un básico contra un enemigo y compará el cambio de vida o recurso del destinatario con la previsión. Recargar debe conservar el valor aplicado una sola vez.
 
+### Nigromante
+
+El Nigromante es la séptima clase elegible para un grupo de hasta seis viajeros. Usa **Ánima** y ataca con magia a un enemigo vivo a una o dos casillas con trayectoria libre. Probalo en [Osario](laboratorio.md#osario) o abrí el [visor de animaciones](assets.md#nigromante). Los valores son de prueba.
+
+| Habilidad | Efecto |
+| --- | --- |
+| Dardo fúnebre · Básico | Daña al rival y genera 100 de Ánima incluso si falla. |
+| Alzar a los caídos · 100 | Golpea al rival y liga durante tres rondas el espíritu del cadáver disponible más cercano al blanco. |
+| Legión de ultratumba · 300 | Daña en cruz al blanco y a los enemigos en sus cuatro casillas vecinas. Liga por una ronda a todos los espíritus disponibles de la sala. |
+| Diezmo de almas · Pasiva | Al agotarse un vínculo tras el último golpe del espíritu, el Nigromante recupera hasta 2 PV. |
+
+El especial y la ulti infligen daño aunque aún no haya cadáveres. Para invocar, el ataque tiene que causar daño y debe quedar algún rival vivo. También sirven los cuerpos que acaba de dejar ese golpe. Los jefes, los cuerpos ya vinculados y los enemigos que un élite devolvió a la vida quedan excluidos. Un élite Nigromante tampoco puede robar un cuerpo usado por un viajero.
+
+Los [espíritus aliados](../packages/core/src/necromancy.ts) permanecen en su casilla sin bloquear el paso. Antes de los peligros y del primer ataque enemigo, cada espíritu golpea al enemigo vivo más cercano por 4 de daño fijo, incluso a través de muros. Se cuentan pasos horizontales y verticales. Los empates se resuelven por orden de formación. La ronda de invocación ya cuenta. Si el invocador cae, los vínculos pierden duración sin golpear ni curarlo. Al entrar en la sala del tesoro se disuelven.
+
+El servidor conserva el dueño y las rondas restantes en `bound` de cada enemigo caído. Un vínculo en cero marca un cadáver gastado. Al retomar una ruleta de esquive, la tanda de golpes ya resuelta se conserva. El laboratorio y el informe de la expedición atribuyen el daño efectivo al Nigromante.
+
 ### Mesa y controles
 
 Las partidas locales y online admiten de dos a seis jugadores. La pantalla compartida coordina la mesa sin ocupar plaza. Cada teléfono controla un personaje.
 
-En partidas nuevas, cada viajero elige una clase distinta entre paladín, guerrero, mago, arquera, druida y bardo. Todas están disponibles para el primer jugador. Si recuperás un guardado con clases repetidas se conservan los personajes y sus pertenencias.
+En partidas nuevas, cada viajero elige una clase distinta entre paladín, guerrero, mago, arquera, druida, bardo y nigromante. Todas están disponibles para el primer jugador. Si recuperás un guardado con clases repetidas se conservan los personajes y sus pertenencias.
 
 Al elegir clase, el servidor reserva la plaza durante 30 segundos y el formulario la renueva cada 10 segundos. La reserva se consume al unirse, se libera al volver o cambiar el código y vence si se abandona la página. El servidor procesa una solicitud por vez en cada mesa. Si la última plaza ya está reservada, el resto de los controles debe esperar a que se libere o venza la reserva.
 
 Al crear una mesa se elige `LOCAL` u `ONLINE`. `LOCAL` es el valor predeterminado y los guardados anteriores sin el campo `mode` se leen como locales. En online, el anfitrión comparte la mesa por videollamada y envía un enlace HTTPS para los controles remotos. El modo queda en el snapshot y se conserva al recuperar; no cambia las reglas, las identidades, los permisos ni el flujo de comandos. El enlace de invitación contiene solo el código público; los tokens y el código privado de recuperación no se incluyen.
 
-El control móvil tiene tres vistas. Solo el tablero compartido muestra posiciones y desplazamientos.
+En expediciones nuevas, el celular muestra el tablero táctico durante **Posición** y **Ataque**. En **Resolución**, seguí las jugadas en la mesa y usá el control para las ruletas. En los mapas abiertos y expediciones previas se conserva el control por turnos con tres vistas.
 
 - **Personaje** reúne salud, movimiento, dados y acciones. En **Tu acción** elegí **Básico**, **Especial** o **Ulti** por su ícono de clase. Empezás el turno con el básico seleccionado. Para volver a él, tocá su botón. La selección indica el nombre y el costo de la técnica. La tirada o la activación del paladín confirma la acción. Los cofres y zonas adyacentes muestran una acción contextual.
 - **Inventario** muestra el saldo, la bolsa, el equipo, las runas y las pociones. Tocá una pieza para ver sus detalles antes de decidir.
 - **Ficha** permite consultar los atributos de tu personaje, su nivel, vida, recurso, experiencia, estados, bonificaciones, pasiva, habilidades y talentos. En expedición también muestra sus resultados acumulados. El reloj sigue corriendo mientras leés.
 
-La composición móvil sigue `ui celular.jpeg` (referencia externa al repositorio). La ficha y el recurso aparecen arriba. Movimiento y Tu acción comparten una fila debajo. Las cuatro casillas de pociones ocupan un contenedor horizontal bajo esos paneles. La bolsa 2 × 2 y el equipo aparecen junto al personaje en la otra pestaña. Atacar, interactuar, usar un objeto o finalizar turno cierran el movimiento según la acción. La ficha muestra ocho atributos puntuados con símbolos en dos columnas. Son precisión, esquive, agilidad, defensa física, resistencia mágica, alcance y potencias física y mágica. La barra de vida muestra los puntos actuales y máximos. Los atributos base se representan en escala 0–10. El equipo se suma después del límite y puede superar 10. Las potencias y el crecimiento por clase son provisionales.
+En el modo por turnos, la composición móvil sigue `ui celular.jpeg` (referencia externa al repositorio). La ficha y el recurso aparecen arriba. Movimiento y Tu acción comparten una fila debajo. Las cuatro casillas de pociones ocupan un contenedor horizontal bajo esos paneles. La bolsa 2 × 2 y el equipo aparecen junto al personaje en la otra pestaña. Atacar, interactuar, usar un objeto o finalizar turno cierran el movimiento según la acción. La ficha muestra ocho atributos puntuados con símbolos en dos columnas. Son precisión, esquive, agilidad, defensa física, resistencia mágica, alcance y potencias física y mágica. La barra de vida muestra los puntos actuales y máximos. Los atributos base se representan en escala 0–10. El equipo se suma después del límite y puede superar 10. Las potencias y el crecimiento por clase son provisionales.
 
 La lista de ataque del control muestra únicamente enemigos vivos a seis casillas o menos, contando pasos horizontales y verticales desde el personaje. Se ordenan por cercanía y se recalcula al moverse o cuando cambia su vida. Si no hay ninguno, el control indica que no percibe enemigos cercanos. Esta lista no altera el alcance de las armas ni las comprobaciones de trayectoria que decide el servidor.
 
@@ -170,9 +216,9 @@ La bolsa tiene cuatro referencias de equipo y las pociones tienen cuatro casilla
 
 Al tocar una pieza de la bolsa o una poción de Personaje se abre una ventana con sus acciones y los botones **Cancelar** y **Confirmar**. Elegir **Descartar** cambia el aviso y exige **Confirmar descartar**: el objeto se elimina definitivamente de su casilla. Para desequipar se toca la ranura ocupada y se confirma; con bolsa llena la confirmación queda deshabilitada y se explica que hay que liberar espacio. Equipar una ranura ocupada muestra qué pieza volverá exactamente al espacio de la pieza nueva; funciona también con bolsa llena. Usar una poción también pide confirmación. Cancelar o presionar Escape no gasta la acción. Si cambia el estado o turno, se cierra la ventana para revisar la intención otra vez; la confirmación conserva la revisión revisada y no se envía contra un estado más reciente sin volver a revisar.
 
-Durante un turno, equipar, desequipar, consumir y descartar gastan la acción y cierran el movimiento al confirmarse. `DISCARD_ITEM` acepta un objeto propio presente en la bolsa o las casillas de pociones; una pieza equipada debe desequiparse primero. El servidor elimina la referencia y el objeto en la misma transacción que el recibo y el evento. Reintentar un descarte confirmado recupera su recibo; un fallo de guardado conserva el objeto y el espacio originales. Eliminar botín no reinicia el cofre ni el interactuable que lo generó.
+En las expediciones nuevas, durante **Posición** podés gestionar equipo y usar una poción por ronda antes de confirmar. Durante un turno individual, equipar, desequipar, consumir y descartar gastan la acción y cierran el movimiento al confirmarse. `DISCARD_ITEM` acepta un objeto propio presente en la bolsa o las casillas de pociones; una pieza equipada debe desequiparse primero. El servidor elimina la referencia y el objeto en la misma transacción que el recibo y el evento. Reintentar un descarte confirmado recupera su recibo; un fallo de guardado conserva el objeto y el espacio originales. Eliminar botín no reinicia el cofre ni el interactuable que lo generó.
 
-Todo equipo del [catálogo](../packages/content/src/items.ts) pertenece a una sola clase mediante `allowedClasses`. El servidor valida la posesión, el equipo inicial, reparto de cofres, recolección, equipar y desequipar. La apertura automática de un cofre entrega su objeto al primer vivo compatible con espacio en las casillas correspondientes; si no hay espacio o destinatario compatible, conserva el objeto junto al cofre con el mismo ID. Intentar recoger equipo de otra clase devuelve `ITEM_WRONG_CLASS` sin gastar la acción ni modificar el botín. Las pociones de demo son consumibles comunes, compatibles con las seis clases. Una bolsa llena no impide recibir pociones si hay una casilla de poción libre.
+Todo equipo del [catálogo](../packages/content/src/items.ts) pertenece a una sola clase mediante `allowedClasses`. El servidor valida la posesión, el equipo inicial, reparto de cofres, recolección, equipar y desequipar. La apertura automática de un cofre entrega su objeto al primer vivo compatible con espacio en las casillas correspondientes; si no hay espacio o destinatario compatible, conserva el objeto junto al cofre con el mismo ID. Intentar recoger equipo de otra clase devuelve `ITEM_WRONG_CLASS` sin gastar la acción ni modificar el botín. Las pociones de demo son consumibles comunes, compatibles con las siete clases. Una bolsa llena no impide recibir pociones si hay una casilla de poción libre.
 
 Los guardados incorporan `itemClassRulesVersion: 1`. Al iniciar el servidor, la actualización transaccional respalda cada snapshot anterior en `campaign_save_backups` con la etiqueta `class-items-v1` y convierte el equipo genérico antiguo en la variante de su propietario. Conserva identidades de ítems, referencias de bolsa/equipo, turno, revisión y recibos. La espada genérica antigua de un mago pasa a bastón, con el mismo bono numérico aplicado al atributo mágico. La actualización es idempotente y revierte tanto el respaldo como los cambios si falla el guardado. Un snapshot moderno que contenga equipo de otra clase es rechazado.
 
@@ -208,8 +254,9 @@ Tocá una pieza en **Inventario** para consultar su rareza, el atributo extra y 
 | Arquera | Senda del tejo | +1 de esquive | +3 de daño físico |
 | Druida | Bosque primigenio | +1 de resistencia mágica | +3 de daño mágico |
 | Bardo | Corte del ruiseñor | +1 de esquive | +3 de daño mágico |
+| Nigromante | Vigilia del osario | +1 de resistencia mágica | +3 de daño mágico |
 
-Las armas del [catálogo de conjuntos](../packages/content/src/gear.ts) aportan +3 de daño si son raras, +4 si son épicas y +5 si son legendarias. El mago, la druida y el bardo suman daño mágico. El guerrero, el paladín y la arquera suman daño físico. Estos puntos y los de conjunto se aplican a los ataques y contraataques [antes de descontar la defensa y aplicar Marca](../rpg-cooperativo-reglas-v01.md#críticos-esquivas-y-contraataques-de-la-demo).
+Las armas del [catálogo de conjuntos](../packages/content/src/gear.ts) aportan +3 de daño si son raras, +4 si son épicas y +5 si son legendarias. El mago, la druida, el bardo y el nigromante suman daño mágico. El guerrero, el paladín y la arquera suman daño físico. Estos puntos y los de conjunto se aplican a los ataques y contraataques [antes de descontar la defensa y aplicar Marca](../rpg-cooperativo-reglas-v01.md#críticos-esquivas-y-contraataques-de-la-demo).
 
 ### Nivel y talentos
 
@@ -217,9 +264,9 @@ En mapa abierto, abrí **Personaje → Nivel**. En la expedición por fases, apr
 
 Tocá un talento para consultar su efecto y sus requisitos. Con tu personaje vivo y durante tu turno, elegí el primero de una rama y pulsá **Confirmar · 1 punto**. Si tenés pendiente el D6 de daño, resolvelo antes. Aprender un talento gasta un punto y deja disponible la acción si todavía la tenías. La elección se conserva toda la campaña. Al recargar, comprobá que el talento siga aprendido y que el punto se haya gastado una sola vez.
 
-Cada clase tiene dos ramas. La tabla muestra qué ofrece el último talento de cada una. El [catálogo de talentos](../packages/content/src/progression.ts) detalla los pasos intermedios.
+Cada clase tiene dos ramas de cuatro talentos. Al nivel máximo podés repartir tus cinco puntos entre ambas ramas de dos maneras. Si invertís cuatro en una, aprendés su **especialización** y aún podés tomar el primer talento de la otra. Si repartís tres y dos, combinás talentos de ambas ramas. Al elegir el segundo de una rama, el menú te advierte qué especialización descartás. En la ficha, una estrella identifica la especialización aprendida.
 
-| Clase | Rama | Último talento | Efecto |
+| Clase | Rama | Tercer talento | Efecto |
 | --- | --- | --- | --- |
 | Paladín | Bastión | Consuelo | Impacto consagrado cura hasta 6 de vida a cada personaje protegido. |
 | Paladín | Justicia | Veredicto | Juicio del guardián suma 5 de daño a cada blanco. |
@@ -233,6 +280,29 @@ Cada clase tiene dos ramas. La tabla muestra qué ofrece el último talento de c
 | Druida | Zarzal | Savia brava | Florecer eterno suma 6 de daño. |
 | Bardo | Trova | Bis | Himno de valor restaura hasta 100 puntos de recurso a cada compañero. |
 | Bardo | Tormenta sonora | Reverberación | Acorde de trueno suma 4 de daño por blanco. |
+| Nigromante | Tras el velo | Paso espectral | +1 de esquive. |
+
+#### Especializaciones
+
+Tocá la corona de cada rama para anticipar su efecto. Tras aprender el tercer talento, la corona se convierte en una opción de compra. Si ahorraste para esa rama, podés confirmarla con tu cuarto punto al llegar al nivel 5. El [catálogo de talentos](../packages/content/src/progression.ts) detalla los requisitos. Los bonos de vida y protección se calculan en el momento en que se resuelve el efecto.
+
+| Clase | Rama | Especialización | Efecto adicional |
+| --- | --- | --- | --- |
+| Paladín | Bastión | Hospitalario | Con la mitad de vida o menos, Impacto consagrado cura hasta 8 PV extra a cada héroe protegido. |
+| Paladín | Justicia | Justiciero | Mientras estés bajo Impacto consagrado, sumás 6 de daño al contraatacar. |
+| Guerrero | Acero | Berserker | Con la mitad de vida o menos, Corte de espada suma 6 de daño. |
+| Guerrero | Fragua | Forjador | Cada enemigo que entra en tu fisura recibe 9 de daño en vez de 6. |
+| Mago | Elementos | Alquimista | Una reacción elemental suma 5 de daño directo adicional. |
+| Mago | Tormenta | Heraldo del rayo | Cada salto de Sobrecarga arcana pasa de sumar 2 a sumar 3 de daño acumulativo. |
+| Arquera | Cacería | Halcón | Con más de la mitad de vida, Disparo triple suma 5 de daño total. |
+| Arquera | Acecho | Acechadora | Con la mitad de vida o menos, sumás 7 de daño al contraatacar. |
+| Druida | Arboleda | Guardabosques | Con la mitad de vida o menos, Florecer eterno cura hasta 7 PV extra a cada aliado, incluyéndote. |
+| Druida | Zarzal | Espina roja | Con más de la mitad de vida, Raíces ancestrales suma 6 de daño. |
+| Bardo | Trova | Trovador real | Himno de valor restaura hasta 25 de recurso extra a cada compañero. |
+| Bardo | Tormenta sonora | Voz del trueno | Acorde de trueno suma 5 de daño a cada blanco secundario. |
+| Nigromante | Tras el velo | Custodio del velo | Diezmo de almas cura hasta 4 PV por espíritu en vez de 2. |
+| Nigromante | Ritos funerarios | Señor del osario | Tus espíritus infligen 5 de daño en vez de 4. |
+| Nigromante | Ritos funerarios | Toque de difuntos | Legión de ultratumba suma 4 de daño directo por blanco. |
 
 El servidor valida la intención `LEARN_TALENT` y obtiene el personaje de la sesión. El mando solo elige el `talentId`. El guardado conserva la XP y los identificadores de los talentos aprendidos en `progress`. El [motor de progresión](../packages/core/src/progression.ts) calcula el nivel y los puntos disponibles a partir de esos datos.
 
@@ -246,21 +316,21 @@ Los [estados provisionales](../rpg-cooperativo-reglas-v01.md#estados-provisional
 
 ### Resultados de combate
 
-En **Personaje → Estados** podés consultar las [reglas provisionales de críticos, esquivas y contraataques](../rpg-cooperativo-reglas-v01.md#críticos-esquivas-y-contraataques-de-la-demo). La mesa y el mando distinguen el crítico del D6, la esquiva y el fallo común. Si el enemigo esquiva tu ataque, termina la acción sin pedir el D6.
+En **Personaje → Estados** podés consultar las [reglas provisionales de críticos, esquivas y contraataques](../rpg-cooperativo-reglas-v01.md#críticos-esquivas-y-contraataques-de-la-demo). La mesa y el mando distinguen el crítico del D6, la esquiva y el fallo común. En la expedición, el sector verde determina el acierto al atacar. En los mapas abiertos, si el enemigo esquiva tu ataque, termina la acción sin pedir el D6.
 
-Por ejemplo, con 65 % de acierto y evasión 4, el margen de esquiva es de 12 puntos. Un D100 de 66 a 77 indica esquiva y desde 78 indica fallo. **Un 100 siempre es un fallo simple**, incluso si el margen de esquiva llegara a cubrirlo.
+En un mapa abierto, con 65 % de acierto y evasión 4, el margen de esquiva es de 12 puntos. Un D100 de 66 a 77 indica esquiva y desde 78 indica fallo. **Un 100 siempre es un fallo simple**, incluso si el margen de esquiva llegara a cubrirlo.
 
-Si tu héroe esquiva a un enemigo a alcance básico y con línea libre, puede contraatacar automáticamente una vez por fase enemiga. La crónica y el pie del mando muestran la respuesta sin pedir una tirada ni consumir recurso.
+En la expedición, frená en **verde** para esquivar o en el **azul del centro** para esquivar y contraatacar. El azul aparece si el enemigo está a alcance básico, hay línea libre y aún no contraatacaste en esta fase enemiga. En los mapas abiertos el contraataque sigue siendo automático al esquivar bajo esas mismas condiciones. La crónica y el pie del mando muestran la respuesta sin pedir otra tirada ni consumir recurso.
 
 ### Habilidades dirigidas
 
-En **Personaje**, elegí un enemigo y tocá la ulti del guerrero, el mago, la arquera, la druida o el bardo. La ulti del guerrero y la de la arquera pueden llegar más lejos que su ataque básico. El porcentaje junto a cada blanco se actualiza para la habilidad elegida. Tocá el contador de enemigos en **Tu acción** para ver a quiénes alcanzaría antes de tirar el D20. El detalle solo identifica a los enemigos que percibís.
+En **Personaje**, elegí un enemigo y tocá la ulti del guerrero, el mago, la arquera, la druida, el bardo o el nigromante. La ulti del guerrero y la de la arquera pueden llegar más lejos que su ataque básico. El porcentaje junto a cada blanco se actualiza para la habilidad elegida. Tocá el contador de enemigos en **Tu acción** para ver a quiénes alcanzaría antes de tirar los dados. El detalle solo identifica a los enemigos que percibís.
 
 El mando consulta `GameView.targets[id].ultimate` del [protocolo](../packages/protocol/src/index.ts) para conocer la validez, el porcentaje, las casillas y los objetivos previstos. El servidor valida el ataque y resuelve el resultado. Las especiales cuestan 100 y las ultis 300. Consultá **Estados** para revisar los [efectos y duraciones de prueba](../rpg-cooperativo-reglas-v01.md#estados-provisionales-de-la-demo). Las [habilidades del paladín](#habilidades-del-paladín) siguen sin requerir un objetivo.
 
 ### Pasivas de clase
 
-En **Personaje**, tocá **Pasiva** junto a **Estados**. El panel muestra cómo se activa la habilidad y su valor actual. El paladín ve a quién protege y si ya usó la bonificación de Fe, el guerrero ve su daño adicional, la arquera puede comprobar si mantiene el enfoque y el mago ve las reacciones posibles contra enemigos visibles. Elyra y el bardo ven quién recibiría el próximo apoyo de su básico. Las pasivas se desactivan al caer.
+En **Personaje**, tocá **Pasiva** junto a **Estados**. El panel muestra cómo se activa la habilidad y su valor actual. El paladín ve a quién protege y si ya usó la bonificación de Fe, el guerrero ve su daño adicional, la arquera puede comprobar si mantiene el enfoque y el mago ve las reacciones posibles contra enemigos visibles. Elyra y el bardo ven quién recibiría el próximo apoyo de su básico. El Nigromante ve cuántos espíritus tiene activos. Las pasivas se desactivan al caer.
 
 Los valores siguen las [reglas provisionales](../rpg-cooperativo-reglas-v01.md#pasivas-provisionales-de-la-demo). El servidor los calcula con el [motor de pasivas](../packages/core/src/passives.ts) y los comunica mediante [`PlayerView.passive`](../packages/protocol/src/index.ts).
 
@@ -274,8 +344,9 @@ Fuente ejecutable: [prototype.ts](../packages/content/src/prototype.ts). No es b
 | Guerrero |   48 |         8 |       4 |        5 |       3 |           1 |       1 |
 | Mago     |   32 |         8 |       4 |        4 |       1 |           6 |       2 |
 | Arquera  |   34 |         9 |       6 |        7 |       1 |           2 |       3 |
-| Druida   |   36 |         8 |       4 |        4 |       2 |           5 |       3 |
-| Bardo    |   38 |         9 |       5 |        6 |       2 |           3 |       3 |
+| Druida   |   36 |         8 |       4 |        4 |       2 |           5 |       2 |
+| Bardo    |   38 |         9 |       5 |        6 |       2 |           3 |       2 |
+| Nigromante | 34 |         8 |       3 |        4 |       1 |           5 |       2 |
 
 El patio usa 58 × 70 casillas lógicas. Hay 41 enemigos, 11 cofres, una fuente y una salida. La silueta transitable provisional se genera desde el PNG. [collision.json](../assets/mapas/collision.json) registra la base de los muros y los troncos: solo esas casillas bloquean movimiento, visión y ataques; las piedras del piso y las escaleras quedan libres. Los cuadrados sólidos de prueba dejaron de dibujarse. Las copas se superponen a los personajes según la posición de sus pies. El eje vertical crece hacia abajo; las flechas envían pasos cardinales. `caminata_W.gif` muestra subida (−Y), `caminata_s.gif` bajada (+Y), y la caminata lateral se refleja a la izquierda.
 
@@ -304,7 +375,7 @@ El editor registra también cuatro apariciones, cofres con objeto de botín e in
 | Cofres             | Abrir un cofre cercano gasta una acción. El arma de clase, la poción y la serpiente tienen un tercio de probabilidad cada una. Al limpiar se abren los cofres pendientes con botín bueno. |
 | Salida | En campañas de mapa abierto con etapas cada superviviente cruza por separado tras derrotar al rey. En el Santuario gana el grupo que derrota a Selene. |
 | Enemigos           | La fase enemiga completa se confirma atómicamente con el fin del último turno. No existe un estado intermedio de enemigo persistido. |
-| Turno cronometrado | Cada jugador dispone de 45 segundos útiles. Las animaciones pausan la cuenta; su vencimiento avanza el turno en orden.             |
+| Turno cronometrado | 20 segundos compartidos por etapa en expediciones nuevas. 45 segundos útiles por jugador en turnos individuales.             |
 | Desconexión        | La cuenta continúa si se desconecta el control activo. El turno vence aunque no se reconecte.                                      |
 | Resultado terminal | Se conserva en PostgreSQL; sus comandos de juego quedan bloqueados. Se puede crear otra mesa desde inicio.                           |
 
@@ -324,7 +395,7 @@ La serpiente de un cofre y el Rey de los Goblins aparecen con la posición de qu
 ## Contratos ejecutables
 
 - [protocol](../packages/protocol/src/index.ts): comandos validados con Zod. Sobre `commandId + expectedRevision + action`. No acepta actor, daño, tirada ni posición elegidos por el cliente.
-- El protocolo acepta `START`, `ROLL_MOVEMENT`, `MOVE_STEP`, `FINISH_MOVEMENT`, `ATTACK`, `CAST_PALADIN`, `ROLL_ATTACK_D6`, `INTERACT`, `EQUIP`, `UNEQUIP`, `USE_ITEM`, `DISCARD_ITEM`, `LEARN_TALENT`, `CLAIM_GEAR`, `OPEN_TREASURE`, `READY_ROOM` y `END_TURN`.
+- El protocolo acepta `START`, `PLAN_MOVE`, `PLAN_ATTACK`, `ROLL_MOVEMENT`, `MOVE_STEP`, `FINISH_MOVEMENT`, `ATTACK`, `CAST_PALADIN`, `STOP_WHEEL`, `ROLL_ATTACK_D6`, `REVIVE`, `ROAD_DEAL`, `INTERACT`, `EQUIP`, `UNEQUIP`, `USE_ITEM`, `DISCARD_ITEM`, `LEARN_TALENT`, `CLAIM_GEAR`, `OPEN_TREASURE`, `READY_ROOM` y `END_TURN`.
 - Los eventos confirmados `EQUIP`, `UNEQUIP` y `HEAL` incluyen `actorId` para ubicar la presentación en la mesa. `HEAL` conserva su tipo y distingue `source: "POTION" | "FOUNTAIN"`; ambos orígenes comparten el sonido de curación, pero sólo la poción produce el efecto verde. El origen es opcional para leer eventos de guardados anteriores de formato 2. No se publica el ID privado del objeto consumido.
 - HTTP: POST `/api/campaigns`, `/api/join`, `/api/recover`, `/api/connect`, `/api/reclaim` y `/api/claim`. La creación acepta `{ "mode": "LOCAL" | "ONLINE" }`; si falta, usa `LOCAL`. La web incluye `"dungeon": true` para jugar por fases. Omitirlo conserva el mapa abierto. Agregá `"stage": 2` al crear para empezar en el Santuario. Si se omite la etapa, la campaña empieza en el patio. Las rutas de coordinación requieren token Bearer; los códigos privados van en el cuerpo, nunca en la URL.
 - Salud: `/health/live` y `/health/ready`. El segundo consulta PostgreSQL.
@@ -354,9 +425,9 @@ El Anfitrión es el guía visible. La decisión narrativa de que sea el villano 
 
 El mapa de la mesa ocupa toda la ventana. Una franja superpuesta arriba reúne las tarjetas de personajes con vida y recurso, el actor activo, la ronda, los segundos restantes y las casillas de movimiento. Las tarjetas se compactan al aumentar el grupo; si no caben con un tamaño legible, la franja permite desplazamiento horizontal. Abajo a la izquierda, la crónica deja visibles las dos acciones recientes en orden temporal, con texto ligeramente translúcido: omite avisos de incorporación, narración inicial y cambio de turno; el D20 pendiente aparece hasta que el ataque completo lo sustituye. Los pasos individuales no generan entradas. El menú compacto ofrece invitación, recuperación de controles, configuración, salida, revisión de guardado y leyenda. Las tiradas mantienen su tarjeta animada debajo de la franja superior. El móvil conserva la ficha sin tablero.
 
-Valores temporales aceptados por el responsable: capacidad 300, inicio 100, básico +100 incluso al fallar, poción +100 (tope 300), especial cuesta 100 y ulti 300 incluso al fallar. Un comando inválido no consume ni tira dados. Todos los ataques gastan la acción y respetan alcance y obstáculos. Multiplicadores de daño: paladín 0,65; guerrero 1; mago 1,35; arquera 1,2. Los multiplicadores de prueba de la druida y del bardo son 1,05 y 0,95 respectivamente. Especial multiplica por 1,5 y ulti por 2,5 antes del redondeo y defensa. Nombres y efectos no son habilidades definitivas.
+Valores temporales aceptados por el responsable: capacidad 300, inicio 100, básico +100 incluso al fallar, poción +100 (tope 300), especial cuesta 100 y ulti 300 incluso al fallar. Un comando inválido no consume ni tira dados. Todos los ataques gastan la acción y respetan alcance y obstáculos. Multiplicadores de daño: paladín 0,65; guerrero 1; mago 1,35; arquera 1,2. Los multiplicadores de prueba de la druida y del bardo son 1,05 y 0,95 respectivamente. El nigromante tiene un multiplicador base de 1. En rondas tácticas, tanto el mago como el nigromante aplican un factor de 0,85 al daño directo y reciben un 25 % adicional en los golpes y trampas. Especial multiplica por 1,5 y ulti por 2,5 antes del redondeo y defensa. Nombres y efectos no son habilidades definitivas.
 
-Las seis barras se dividen en tercios. El paladín usa Fe dorada, el guerrero Furia roja, el mago Maná celeste, la arquera Enfoque verde claro, la druida Savia turquesa y el bardo Inspiración ámbar.
+Las barras de recurso se dividen en tercios. El paladín usa Fe dorada, el guerrero Furia roja, el mago Maná celeste, la arquera Enfoque verde claro, la druida Savia turquesa, el bardo Inspiración ámbar y el nigromante Ánima violeta.
 
 La [migración 0003](../apps/server/migrations/0003-class-resources.sql) guarda el snapshot anterior en campaign_save_backups, actualiza las estadísticas de clase y añade recursos/consumibles. Conserva IDs, revisión, turnos, tiradas, recibos y equipo. Conserva vida absoluta limitada al nuevo máximo; no cura al aumentar máximos. Solo procesa guardados versión 1 una vez; recargar nunca reinicia la barra. El respaldo de migración no sustituye backups operativos.
 
@@ -366,7 +437,7 @@ Los comandos de tirada de movimiento, movimiento y ataque guardan animationUntil
 
 Son campos opcionales compatibles con los guardados anteriores versión 2. Al recargar/reconectar la mesa se reconstruye el último estado sin repetir eventos históricos, se confirma esa reconstrucción y se respeta el tiempo mínimo restante. Si la mesa queda cerrada, el servidor libera la espera al alcanzar `animationUntil` y reanuda el reloj del turno; el control desconectado no lo pausa. Con movimiento reducido, se omite reproducción pero se mantiene la espera común. La fase enemiga sigue resolviéndose atómicamente; sus desplazamientos duran 2 s y los ataques se presentan después, uno por uno. El próximo jugador espera la duración mínima de esa presentación.
 
-El servidor administra 45 segundos útiles por turno de jugador y pausa su consumo durante las animaciones. La desconexión del control no detiene la cuenta. Solo la mesa muestra los segundos restantes; el teléfono conserva sus controles según actor y fase. El vencimiento se guarda antes de difundir el siguiente turno y, cuando corresponde, la fase enemiga. Si un D20 acertado dejó el D6 de daño pendiente, el servidor lo resuelve automáticamente una sola vez antes de avanzar. Al recuperar una partida se conserva el vencimiento del turno o el saldo pausado durante la animación. Esto incluye los turnos iniciados con el límite anterior. La recuperación no repite tiradas.
+En turnos individuales cada viajero dispone de 45 segundos útiles. En [rondas simultáneas](combate-simultaneo.md), todos comparten hasta 20 segundos por etapa de elección. La mesa muestra la cuenta. Se pausa durante las animaciones y las ruletas, y sigue corriendo si se desconecta el control. Cada ruleta tiene su propio plazo. Una reconexión conserva el tiempo restante y los resultados confirmados. Al vencer el turno, el servidor guarda el avance antes de difundirlo. En un ataque de dos pasos pendiente, resuelve primero el D6 de daño una sola vez.
 
 La grilla se alinea con piedras de 16 px mediante el mapa ampliado; cuerpos de 1,5 casillas, paladín 1,6, colisión de una casilla. Inicio muestra maestro2.PNG y cambia a maestro.PNG con hover/foco en Crear o Unirse.
 
@@ -382,19 +453,21 @@ El catálogo y el editor incluyen `goblin-archer`, con 14 puntos de vida de prue
 
 La ventana compartida sigue el centro del grupo cercano al personaje activo; los pasos siguen siendo de una casilla y el servidor valida límites, silueta transitable, muros y ocupantes. El origen (0,0) corresponde al píxel (494,366) del PNG. La máscara de 58 × 70 es provisional: separa las ruinas del vacío exterior, pero árboles, escaleras y objetos pintados necesitan colisiones diseñadas a mano antes de una aventura definitiva. El goblin aparece inicialmente fuera de la vista, en (12,6), con reposo y ataque derivados de sus GIFs. Los otros enemigos conservan marcadores provisionales.
 
-La animación lateral, el reposo y el ataque miran a izquierda/derecha mediante reflejo horizontal. Las caminatas W suben y S bajan. Cada paso cardinal de las seis clases dura 2 s. El guerrero usa su caminata de perfil para los pasos laterales. Al atacar, primero termina el clip; entonces aparecen el daño o «Fallo» y la crónica. Tras 650 ms comienza a cambiar la barra de vida durante 450 ms, en el tablero y en las fichas. Un fallo conserva la vida. El servidor ya guarda el resultado autoritativo, pero espera estas fases visuales antes del próximo comando.
+La animación lateral, el reposo y el ataque miran a izquierda/derecha mediante reflejo horizontal. Las caminatas W suben y S bajan. Cada paso cardinal de las siete clases dura 2 s. El guerrero usa su caminata de perfil para los pasos laterales. Al atacar, primero termina el clip; entonces aparecen el daño o «Fallo» y la crónica. Tras 650 ms comienza a cambiar la barra de vida durante 450 ms, en el tablero y en las fichas. Un fallo conserva la vida. El servidor ya guarda el resultado autoritativo, pero espera estas fases visuales antes del próximo comando.
 
 Al mostrarse un impacto confirmado que inflige daño positivo, el objetivo —personaje o enemigo— se tiñe completamente de rojo durante 1 s, se desplaza unos píxeles en dirección opuesta al atacante y emite un breve estallido de partículas rojas, sin salir de su casilla visual. El movimiento vuelve a su punto de apoyo al terminar; no modifica la posición lógica, la colisión ni el daño confirmado. Fallos y ataques con daño final cero no producen estos efectos ni el sonido de daño. La opción de movimiento reducido omite la presentación visual. Los eventos históricos no se reproducen al reconstruir la mesa.
 
-Equipar una pieza confirmada emite partículas claras e ilumina al personaje con un desvanecimiento de 1 s. Consumir una poción usa partículas y brillo verdes con la misma duración. Desequipar y beber de la fuente no producen ese brillo. La mesa usa cuatro efectos en archivos individuales, 89 efectos en el banco de sonidos y 16 bucles musicales. Cada una de las nueve fases tiene música propia. Los jefes comparten un preludio y cada uno tiene un segundo tema a partir de media vida. También hay un tema de tesoro y dos para los mapas abiertos. Los archivos y el generador están en el [inventario de audio](../assets/audio/README.md). Los sonidos se disparan desde eventos confirmados. La presentación no modifica el turno, la vida ni la posición persistida.
+Equipar una pieza confirmada emite partículas claras e ilumina al personaje con un desvanecimiento de 1 s. Consumir una poción usa partículas y brillo verdes con la misma duración. Desequipar y beber de la fuente no producen ese brillo. La mesa usa cuatro efectos en archivos individuales, 89 efectos en el banco de sonidos y 16 bucles musicales. Cada una de las nueve fases tiene música propia. Tras el preludio común, el Rey de los Goblins entra con cuernos y redobles, Selene con coros y tresillos de cristal, y Varkhul con golpes de yunque. A media vida se acelera el tema del jefe y se suman instrumentos o notas. Si el navegador bloquea el audio, activalo desde la mesa. También hay un tema de tesoro y dos para los mapas abiertos. Los archivos y el generador están en el [inventario de audio](../assets/audio/README.md). Los sonidos se disparan desde eventos confirmados. La presentación no modifica el turno, la vida ni la posición persistida.
 
 El ajuste local `tableSound` controla el audio de la mesa y comienza activado. La preferencia `sound` habilita los clics y los golpes del herrero en los controles. Ambos ajustes usan el volumen local y se conservan en el dispositivo. Reducir movimiento omite partículas y brillos, pero no silencia el audio. Si el navegador bloquea la reproducción hasta un gesto, el anfitrión puede usar **Activar sonido de la mesa**; un fallo de audio no impide una acción confirmada.
 
-Los GIF originales D6 y D20 aparecen en una capa sobre Personaje durante cada tirada y en la mesa junto al actor. El botón D6 de movimiento se ubica sobre las flechas. Debajo de las habilidades están el D20 y el D6 de daño. En sigilo, el indicador **×1,50 · Sin D6** ocupa el lugar del segundo botón. El jugador selecciona objetivo y habilidad, tira D20 y ve el resultado; la comprobación porcentual de impacto sigue siendo independiente. Si falla, se muestra «Falló el ataque» y termina la acción. Si acierta desde sigilo, el servidor resuelve el daño directamente tras el D20. En un acierto en combate, el servidor guarda el D20 como base, habilita D6 tras la presentación de la primera tirada y calcula el daño con el segundo comando. Se muestra el resultado final del D6, luego se reproduce el clip de ataque y finalmente aparecen daño y cambio de vida. La capa móvil se cierra tras mostrar cada resultado. El estado `pendingAttack` conserva actor, objetivo, habilidad y D20 entre los comandos; el recibo impide repetir tiradas o gastos al reintentar. Las partidas anteriores sin este campo siguen siendo válidas. Los ataques enemigos continúan con su presentación anterior. El giro y el aterrizaje usan el intervalo de 1,6 s. Si falla la carga del GIF, gira la cara vectorial y se conserva el resultado.
+Las expediciones nuevas ejecutan las órdenes confirmadas durante **Ataque**. En los turnos individuales el D6 de movimiento queda sobre las flechas. En las expediciones anteriores, **Tirar D20 + D6** inicia el ataque en una sola pulsación. Después aparece la [ruleta](combate-dungeon.md#ruleta-de-combate). El servidor confirma el resultado y ambos dados al resolverla. Un acierto aplica el daño a cada blanco según sus defensas, un fallo consume la acción sin causar daño. El control muestra la ruleta completa y la mesa una versión reducida.
+
+En los mapas abiertos, el D20 inicia la acción y una comprobación de impacto independiente determina el acierto. Si falla, termina la acción. Si acierta desde sigilo se aplica ×1,50 sin tirar D6. En los demás aciertos el servidor guarda el D20 en `pendingAttack` hasta que se resuelva el D6. Esta vía permite también completar un ataque pendiente de un guardado anterior. El recibo del comando evita repetir tiradas y gastos.
 
 En teléfonos altos, el retrato crece en la vista Personaje hasta aprovechar el espacio que dejan los controles; Inventario coloca un retrato grande debajo del equipo. En teléfonos bajos conserva el tamaño necesario para que los botones y ranuras sigan en una sola pantalla.
 
-El mago usa `caminata_w.gif` al subir (−Y) y `caminata_s.gif` al bajar (+Y), según las vistas de espalda y frente observadas. Los GIF de caminata de paladín, mago, guerrero y arquera conservan todos los fotogramas y distribuyen sus retardos a 2 s por casilla. Los originales no se modifican. La [druida y el bardo](assets.md#druida-y-bardo) cuentan con secuencias propias de reposo, pasos y ataques.
+El mago usa `caminata_w.gif` al subir (−Y) y `caminata_s.gif` al bajar (+Y), según las vistas de espalda y frente observadas. Los GIF de caminata de paladín, mago, guerrero y arquera conservan todos los fotogramas y distribuyen sus retardos a 2 s por casilla. Los originales no se modifican. La [druida y el bardo](assets.md#druida-y-bardo) y el [nigromante](assets.md#nigromante) cuentan con secuencias propias de reposo, pasos y ataques.
 
 El reflejo horizontal también invierte el origen visual de cada clip (`1 − originX`), porque los GIF conservan márgenes transparentes asimétricos. El contenedor del actor, su casilla y su hitbox permanecen en la misma coordenada al mirar a la izquierda o cambiar entre reposo, desplazamiento y ataque.
 

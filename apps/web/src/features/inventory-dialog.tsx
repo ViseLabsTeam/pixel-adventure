@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Command, GameView } from "@umbral/protocol";
 import { GearDetails } from "./gear-info";
+import { GearComparison } from "./gear-comparison";
 
 type Slot = keyof GameView["players"][number]["equipment"];
 export type InventorySelection = {
@@ -28,6 +29,7 @@ export function InventoryDialog({
   bagPosition,
   hasSpace,
   enabled,
+  plan,
   onConfirm,
   onCancel,
 }: {
@@ -40,6 +42,7 @@ export function InventoryDialog({
   bagPosition: number;
   hasSpace: boolean;
   enabled: boolean;
+  plan?: GameView["plan"];
   onConfirm: (action: InventoryAction) => void;
   onCancel: () => void;
 }) {
@@ -59,22 +62,26 @@ export function InventoryDialog({
     cancel.current?.focus();
     return () => element?.close();
   }, []);
-  const blocked = operation === "UNEQUIP" && !hasSpace;
+  const blocked =
+    (operation === "UNEQUIP" && !hasSpace) ||
+    (operation === "USE_ITEM" && plan?.potionUsed);
   const description =
     operation === "DISCARD_ITEM"
       ? `El objeto se eliminará de ${selection.origin === "potion" ? "tus casillas de pociones" : "tu bolsa"} y no podrá recuperarse.`
       : operation === "USE_ITEM"
-        ? item.definitionId === "tonic"
-          ? "Recuperás 6 PV y ganás +3 de daño en tus dos próximos turnos."
-          : item.definitionId === "cleanse"
-            ? "Recuperás 8 PV y eliminás veneno y raíces."
-            : "Recuperás hasta 12 PV y 100 de recurso."
+        ? blocked
+          ? "Ya usaste una poción esta ronda."
+          : item.definitionId === "tonic"
+            ? "Recuperás 6 PV y ganás +3 de daño en tus dos próximos turnos."
+            : item.definitionId === "cleanse"
+              ? "Recuperás 8 PV y eliminás veneno y raíces."
+              : "Recuperás hasta 12 PV y 100 de recurso."
         : operation === "UNEQUIP"
           ? blocked
             ? "La bolsa está llena. Liberá un espacio antes de desequipar."
             : "La pieza pasará al primer espacio libre de tu bolsa."
           : replacedItem
-            ? `Se equipará ${item.name}. ${replacedItem.name} volverá al espacio ${bagPosition + 1} de tu bolsa, intercambiándose con la pieza nueva.`
+            ? `${replacedItem.name} volverá al espacio ${bagPosition + 1} de tu bolsa.`
             : `Se equipará ${item.name} y quedará libre el espacio ${bagPosition + 1} de tu bolsa.`;
   function confirm() {
     if (!enabled || blocked || sent.current) return;
@@ -95,21 +102,34 @@ export function InventoryDialog({
         onCancel();
       }}
     >
-      <span className="eyebrow">
-        {enabled ? "ACCIÓN DE INVENTARIO" : "DETALLE DEL OBJETO"}
-      </span>
-      <h2 id="inventory-dialog-title">{item.name}</h2>
-      {rune === item.id && (
-        <p>
-          ✦ Runa del herrero ·{" "}
-          {item.slot === "weapon"
-            ? "+2 de daño"
-            : "+2 de armadura y resistencia mágica"}{" "}
-          al equipar.
-        </p>
+      <h2 id="inventory-dialog-title">
+        {item.slot && operation !== "DISCARD_ITEM"
+          ? "Códice de equipo"
+          : item.name}
+      </h2>
+      {item.slot && operation !== "DISCARD_ITEM" && (
+        <GearComparison
+          item={item}
+          equipment={equipment}
+          items={items}
+          rune={rune}
+          removing={selection.origin === "equipment"}
+        />
       )}
       {item.slot && (
-        <GearDetails item={item} equipment={equipment} items={items} />
+        <details className="codex-more">
+          <summary>Atributos de {item.name}</summary>
+          {rune === item.id && (
+            <p>
+              ✦ Runa del herrero ·{" "}
+              {item.slot === "weapon"
+                ? "+2 de daño"
+                : "+2 de armadura y resistencia mágica"}{" "}
+              al equipar.
+            </p>
+          )}
+          <GearDetails item={item} equipment={equipment} items={items} />
+        </details>
       )}
       {enabled && selection.origin !== "equipment" && (
         <div
@@ -143,11 +163,15 @@ export function InventoryDialog({
       <p id="inventory-dialog-description">
         {enabled
           ? description
-          : "Podés modificar el equipo en tu turno si tenés una acción disponible."}
+          : plan
+            ? "Podés modificar el equipo antes de confirmar tu posición."
+            : "Podés modificar el equipo en tu turno si tenés una acción disponible."}
       </p>
       {enabled && !blocked && (
         <p className="inventory-dialog-cost">
-          Esta acción consume la acción de tu turno y cierra el movimiento.
+          {plan
+            ? "Una poción por ronda. Conservás tu ataque."
+            : "Gastás tu acción y cerrás el movimiento."}
         </p>
       )}
       <div className="inventory-dialog-buttons">

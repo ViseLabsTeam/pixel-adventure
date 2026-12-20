@@ -38,8 +38,10 @@ export function focused(game: Game, player: Player) {
     player.classId === "archer" &&
     player.hp > 0 &&
     game.status === "ACTIVE" &&
-    game.activePlayerId === player.id &&
-    spentSteps(game) === 0
+    (game.activePlayerId === player.id || game.plan?.step === "attack") &&
+    (game.plan
+      ? !game.plan.moves.some((m) => m.playerId === player.id && m.moved)
+      : spentSteps(game) === 0)
   );
 }
 
@@ -76,6 +78,13 @@ export function passiveState(game: Game, player: Player, resourceCap = 300) {
       return { kind, damagePercent: rage(player) };
     case "archer":
       return { kind, focused: focused(game, player) };
+    case "necromancer":
+      return {
+        kind,
+        spirits: game.enemies.filter(
+          (e) => e.bound?.sourceId === player.id && e.bound.rounds > 0,
+        ).length,
+      };
     case "druid":
     case "bard":
       return {

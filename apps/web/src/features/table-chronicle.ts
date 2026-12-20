@@ -12,6 +12,7 @@ export function actionIcon(event: GameEvent) {
 }
 
 const actionKinds = new Set([
+  "TRAP",
   "ALARM",
   "CROSS",
   "STAGE",
@@ -47,6 +48,10 @@ const actionKinds = new Set([
 export function recentActionEvents(events: readonly GameEvent[]): GameEvent[] {
   const actions: GameEvent[] = [];
   for (const event of events) {
+    if (event.kind === "ROOM_START") {
+      actions.length = 0;
+      continue;
+    }
     if (
       !actionKinds.has(event.kind) &&
       !(event.kind === "LOOT" && event.actorId)

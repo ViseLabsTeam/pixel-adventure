@@ -238,6 +238,7 @@ function Offer({
       <span>
         {block || (smith ? "Grabar" : "Comprar")}
         <small>{coins(price)}</small>
+        {!block && <small>Saldo · {-missing}</small>}
       </span>
     </button>
   );
@@ -257,23 +258,38 @@ export function RoadStop({
   const stop = game.roadStop;
   if (!stop) return null;
   const entry = stops[stop.kind];
+  const c = stop.council;
+  const pact =
+    c?.result === "passed" && (c.kind === "altar" || c.kind === "curse");
+  const hint =
+    game.tactical && stop.kind === "altar"
+      ? `+4 de daño durante la próxima fase. Entrás con el ${pact ? 36 : 60}% de vida.`
+      : game.tactical && stop.kind === "mimic"
+        ? `50% de ganar un arma legendaria. Una mordida te quita hasta 2 monedas y entrás con el ${pact ? 27 : 45}% de vida.`
+        : entry.hint;
   const result = stop.deals.find(
     (d) => d.playerId === player?.id || stop.kind === "shrine",
   );
-  const trading = stop.kind === "smith" || stop.kind === "merchant";
   const rune =
     stop.kind === "smith" && player?.rune ? game.items[player.rune] : undefined;
-  return (
-    <section className="road-stop" data-table={!player} data-kind={stop.kind}>
-      {(!player || trading) && <Sigil art={entry.art} />}
-      <div className="road-title">
+  const heading = (
+    <>
+      <Sigil art={entry.art} />
+      <span className="road-title">
         <small>{player ? "ENCUENTRO OPCIONAL" : "ENTRE FASES"}</small>
-        <h2>{entry.name}</h2>
-      </div>
-      {player && (
-        <span className="road-balance">{coins(player.coins ?? 0)}</span>
-      )}
-      {player ? (
+        <strong>{entry.name}</strong>
+      </span>
+    </>
+  );
+  if (player) {
+    return (
+      <details
+        className="road-stop road-visit"
+        data-table="false"
+        data-kind={stop.kind}
+        open={result ? true : undefined}
+      >
+        <summary>{heading}</summary>
         <div className="road-offer" aria-live="polite">
           {result ? (
             <strong data-bite={player.boon === "bite"}>
@@ -291,7 +307,21 @@ export function RoadStop({
             </strong>
           ) : (
             <>
-              <p>{entry.hint}</p>
+              {(stop.kind === "smith" || stop.kind === "merchant") && (
+                <span className="road-balance">{coins(player.coins ?? 0)}</span>
+              )}
+              <p>{hint}</p>
+              {game.tactical &&
+                c &&
+                !c.result &&
+                (c.kind === "altar" || c.kind === "curse") &&
+                (stop.kind === "mimic" || stop.kind === "altar") && (
+                  <p className="road-warning">
+                    Si gana el pacto grupal, el costo se acumula. Te queda un{" "}
+                    {stop.kind === "mimic" ? 27 : 36}% de vida si asumís ambos
+                    riesgos.
+                  </p>
+                )}
               {rune && (
                 <p className="road-warning">
                   La nueva runa reemplaza la de {rune.name}.
@@ -311,21 +341,25 @@ export function RoadStop({
             </>
           )}
         </div>
-      ) : (
-        <span>
-          {stop.kind === "mimic"
-            ? stop.deals.length === game.players.length
-              ? "Todo el grupo desafió al mimético."
-              : "Tocá «Arriesgarme» en tu control para desafiarlo."
-            : stop.kind === "smith"
-              ? "Runas grabadas · " +
-                stop.deals.length +
-                " de " +
-                game.players.length
-              : (result?.result ??
-                "Decidí desde tu celular después de abrir el cofre.")}
-        </span>
-      )}
+      </details>
+    );
+  }
+  return (
+    <section className="road-stop" data-table="true" data-kind={stop.kind}>
+      {heading}
+      <span className="road-status">
+        {stop.kind === "mimic"
+          ? stop.deals.length === game.players.length
+            ? "Todo el grupo desafió al mimético."
+            : "Tocá «Arriesgarme» en tu control para desafiarlo."
+          : stop.kind === "smith"
+            ? "Runas grabadas · " +
+              stop.deals.length +
+              " de " +
+              game.players.length
+            : (result?.result ??
+              "Decidí desde tu celular después de abrir el cofre.")}
+      </span>
     </section>
   );
 }

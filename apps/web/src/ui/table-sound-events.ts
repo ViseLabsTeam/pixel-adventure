@@ -1,8 +1,9 @@
 import { bardRelease, druidRelease } from "../animation/support-spells";
+import { necromancerRelease } from "../animation/necromancer-spells";
 import { useEffect, useRef } from "react";
 import type { GameView } from "@umbral/protocol";
 import type { Preferences } from "./shared";
-import { tableTheme } from "./table-sound-music";
+import { tableTheme, tableTension } from "./table-sound-music";
 import {
   configureTableSounds,
   setTableTheme,
@@ -21,6 +22,7 @@ const steps = {
   mage: "mageStep",
   druid: "druidStep",
   bard: "bardStep",
+  necromancer: "necromancerStep",
   paladin: "paladinStep",
 } satisfies Record<Hero, TableSoundKind>;
 export function stepSound(actor: string): TableSoundKind {
@@ -53,6 +55,11 @@ const attacks = {
     basic: ["bardBasic", bardRelease.basic],
     special: ["bardSpecial", bardRelease.special],
     ultimate: ["bardUltimate", bardRelease.ultimate],
+  },
+  necromancer: {
+    basic: ["necromancerBasic", necromancerRelease("basic")],
+    special: ["necromancerSpecial", necromancerRelease("special")],
+    ultimate: ["necromancerUltimate", necromancerRelease("ultimate")],
   },
   mage: {
     basic: ["mageBasic", 0.52],
@@ -93,6 +100,15 @@ export function attackAudio(
   reduced: boolean,
 ): { sound: TableSoundKind; at: number }[] {
   if (action === "counter") return [{ sound: "counter", at: 0 }];
+  if (actor === "host") {
+    const sound = action === "ultimate" ? "ailment" : "pull";
+    return reduced
+      ? [{ sound, at: 0 }]
+      : [
+          { sound: "spellDraw", at: 0 },
+          { sound, at: Math.min(duration, 410) },
+        ];
+  }
   if (Object.hasOwn(foes, actor)) {
     const sound = actor as keyof typeof foes;
     return [{ sound, at: reduced ? 0 : Math.round(duration * foes[sound]) }];
@@ -113,6 +129,7 @@ export function attackAudio(
           : actor === "mage" ||
               actor === "druid" ||
               actor === "bard" ||
+              actor === "necromancer" ||
               (actor === "paladin" && action !== "basic")
             ? "spellDraw"
             : "steelDraw",
@@ -138,14 +155,21 @@ const cues = new Map<string, TableSoundKind>([
   ["POTION_BUFF", "buff"],
   ["POTION_CLEANSE", "cleanse"],
   ["PILLAR", "pillar"],
+  ["WALL_BREAK", "pillar"],
+  ["SPIRIT_STRIKE", "spiritStrike"],
+  ["SPIRIT_TITHE", "spiritTithe"],
   ["BOSS_SUMMONED", "boss"],
   ["BLOCK", "guard"],
   ["OPPORTUNITY", "counter"],
   ["HAZARD", "reaction"],
+  ["TRAP", "reaction"],
   ["ALARM", "alarm"],
   ["CROSS", "gate"],
   ["STATUS_DAMAGE", "ailment"],
   ["TALENT_LEARNED", "talent"],
+  ["CHARM_TAKEN", "equip"],
+  ["ABYSS_BUY", "equip"],
+  ["ABYSS_VOTE", "ready"],
 ]);
 export function boardAudio(events: readonly Event[], game: GameView) {
   const sounds = new Set<TableSoundKind>();
@@ -205,11 +229,13 @@ export function transitionSound(
     next.bossIntroUntil > next.serverNow &&
     previous.bossIntroUntil !== next.bossIntroUntil
   )
-    return next.stage === 3
-      ? "anvil-call"
-      : next.stage === 2
-        ? "tide-call"
-        : "crown-call";
+    return next.dungeon?.finale
+      ? "boss"
+      : next.stage === 3
+        ? "anvil-call"
+        : next.stage === 2
+          ? "tide-call"
+          : "crown-call";
   for (const [kind, sound] of transitions) if (fresh.has(kind)) return sound;
   if (next.dungeon?.treasure)
     for (const kind of fresh) {
@@ -249,18 +275,31 @@ export function useTableSoundEvents(
     [id],
   );
   useEffect(() => {
+    if (finishing || !game) return;
+    const next = tableTheme(game);
+    if (
+      !game.animationPending ||
+      next === "omen" ||
+      last.current?.id !== game.id ||
+      game.status !== "ACTIVE" ||
+      game.paused
+    )
+      setTableTheme(next, tableTension(game, next));
+    // La presentación termina aunque aún no haya llegado otra revisión.
+    // El cambio de sala, pausa o desconexión cancela la transición pendiente.
+    const until = game.bossIntroUntil;
+    if (next !== "omen" || !until) return;
+    const timer = window.setTimeout(() => {
+      const theme = tableTheme({ ...game, serverNow: until });
+      setTableTheme(theme, tableTension(game, theme));
+    }, until - game.serverNow);
+    return () => window.clearTimeout(timer);
+  }, [game, finishing]);
+  useEffect(() => {
     if (finishing) return;
     const previous = last.current;
     last.current = game ?? undefined;
     if (!game) return;
-    if (
-      !game.animationPending ||
-      (game.bossIntroUntil ?? 0) > game.serverNow ||
-      !previous ||
-      game.status !== "ACTIVE" ||
-      game.paused
-    )
-      setTableTheme(tableTheme(game));
     const cue = transitionSound(previous, game);
     if (cue) playTableSound(cue, prefs);
   }, [game, prefs, finishing]);

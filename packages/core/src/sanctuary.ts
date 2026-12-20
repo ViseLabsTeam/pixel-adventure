@@ -1,6 +1,7 @@
 import type { Content, Game, Enemy, Player } from "./index";
 import { validateRoad } from "./road";
-import { validateDungeon } from "./dungeon";
+import { validateAbyss } from "./abyss";
+import { validateDungeon, suddenDeath } from "./dungeon";
 import { addEvent, damagePlayer, statusDamage } from "./combat";
 import { applyEffect } from "./status-effects";
 import { clearPath, distance, same } from "./targeting";
@@ -131,6 +132,7 @@ function validSites(game: Game, content: Content) {
 }
 
 export function validateStage(game: Game, content: Content) {
+  validateAbyss(game);
   validateRoad(game);
   requireRule(
     !!game.dungeon || game.stage !== 3,
@@ -248,6 +250,7 @@ export function moonImpact(
   if (!amount) return;
   const species = enemy.archetypeId;
   if (species === "selene") {
+    if (suddenDeath(game) && game.players.some((p) => !p.hp)) return;
     const radius = selenePhase(enemy) - 1;
     const splash = Math.floor(amount / 2);
     if (!radius || !splash) return;
@@ -257,14 +260,19 @@ export function moonImpact(
         onBoard(p) &&
         distance(p, target) <= radius &&
         clearPath(game, target, p)
-      )
+      ) {
         statusDamage(
           game,
           p,
           "Eclipse lunar",
-          damagePlayer(p, splash),
+          damagePlayer(p, splash, game, {
+            actorId: enemy.id,
+            kind: "Eclipse lunar",
+          }),
           enemy.id,
         );
+        if (!p.hp && suddenDeath(game)) return;
+      }
     return;
   }
   if (!target.hp) return;

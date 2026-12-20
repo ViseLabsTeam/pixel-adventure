@@ -18,16 +18,35 @@ describe("experiencia en la ficha", () => {
     });
   });
 
-  it.each(["paladin", "warrior", "mage", "archer"] as const)(
+  it.each([
+    "paladin",
+    "warrior",
+    "mage",
+    "archer",
+    "druid",
+    "bard",
+    "necromancer",
+  ] as const)(
     "respeta el orden de cada rama de %s y los puntos confirmados",
     (classId) => {
       const [first, second] = talentTrees[classId][0].nodes;
       const progress = { level: 3, xp: 125, points: 1, talents: [first.id] };
       const [left, right] = talentOptions(classId, progress);
-      expect(left.nodes.map((n) => n.available)).toEqual([false, true, false]);
+      expect(left.nodes.map((n) => n.available)).toEqual([
+        false,
+        true,
+        false,
+        false,
+      ]);
+      expect(left.nodes[1].rulesOut).toBe(right.nodes[3].name);
       expect(left.nodes[0].learned).toBe(true);
       expect(left.nodes[2].requires).toBe(second.name);
-      expect(right.nodes.map((n) => n.available)).toEqual([true, false, false]);
+      expect(right.nodes.map((n) => n.available)).toEqual([
+        true,
+        false,
+        false,
+        false,
+      ]);
       const spent = talentOptions(classId, {
         ...progress,
         points: 0,
@@ -37,6 +56,18 @@ describe("experiencia en la ficha", () => {
         spent.flatMap((branch) => branch.nodes).some((node) => node.available),
       ).toBe(false);
       expect(spent[0].nodes[2].requires).toBeNull();
+      expect(spent[1].nodes[3].excluded).toBe(true);
+      const ready = talentOptions(classId, {
+        level: 5,
+        xp: 350,
+        points: 1,
+        talents: left.nodes.slice(0, 3).map((n) => n.id),
+      });
+      expect(ready[0].nodes[3]).toMatchObject({
+        available: true,
+        specialization: true,
+        excluded: false,
+      });
       expect(progress.talents).toEqual([first.id]);
     },
   );

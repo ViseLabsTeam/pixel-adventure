@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { moonSanctuary, talentTrees } from "@umbral/content";
 import {
   classAvailabilitySchema,
+  commandSchema,
   gameViewSchema,
   type Session,
 } from "@umbral/protocol";
@@ -722,6 +723,355 @@ const command = (revision: number, type: string) => ({
   action: { type },
 });
 describe("PostgreSQL real: integridad y recuperación", () => {
+  it("reabre la victoria con el Anfitrión y preserva las sesiones en una revancha idempotente", async () => {
+    const { prototype } = await import("@umbral/content/prototype");
+    const { resolve } = await import("@umbral/core");
+    const host = (
+      await api.createCampaign({ dungeon: true, challenge: "normal" })
+    ).session;
+    const { campaignId, code } = host;
+    campaigns.push(campaignId);
+    const one = (await api.joinCampaign({ code, name: "Ana", classId: "mage" }))
+      .session;
+    const two = (
+      await api.joinCampaign({ code, name: "Leo", classId: "warrior" })
+    ).session;
+    const ids = [one.playerId!, two.playerId!];
+    const read = () => api.readGame(campaignId);
+    await api.execute(host.token, command(2, "START"), ids);
+    await expect(
+      api.execute(host.token, command(3, "REMATCH"), ids),
+    ).rejects.toMatchObject({ code: "WRONG_PHASE" });
+    const expireFirst = async () => {
+      await pool.query(
+        "UPDATE campaigns SET snapshot=jsonb_set(snapshot,'{turnDeadlineAt}','1') WHERE id=$1",
+        [campaignId],
+      );
+      await api.tickTurn(campaignId);
+      expect((await read()).activePlayerId).toBe(ids[1]);
+    };
+    await expireFirst();
+    let game = await read();
+    const dice = (n: number) => (n === 20 ? 20 : 1);
+    for (let i = 0; i < 9; i++) {
+      game.enemies.forEach((e) => {
+        e.hp = 0;
+        delete e.elite;
+      });
+      game = resolve(
+        game,
+        game.activePlayerId,
+        { type: "END_TURN" },
+        prototype,
+        dice,
+      );
+      for (const p of game.players) {
+        if (!p.inventory.includes(null))
+          game = resolve(
+            game,
+            p.id,
+            { type: "DISCARD_ITEM", itemId: p.inventory[0]! },
+            prototype,
+            dice,
+          );
+        game = resolve(
+          game,
+          p.id,
+          { type: "OPEN_TREASURE", potion: null },
+          prototype,
+          dice,
+        );
+        game = resolve(game, p.id, { type: "READY_ROOM" }, prototype, dice);
+      }
+    }
+    expect(game.status).toBe("WON");
+    await pool.query(
+      "UPDATE campaigns SET snapshot=$1,revision=$2 WHERE id=$3",
+      [JSON.stringify(game), game.revision, campaignId],
+    );
+    const challenge = command(game.revision, "HOST_DUEL");
+    await expect(api.execute(one.token, challenge, ids)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await expect(
+      api.execute(host.token, challenge, ids.slice(1)),
+    ).rejects.toMatchObject({ code: "PLAYER_OFFLINE" });
+    const result = await api.execute(host.token, challenge, ids);
+    const duel = await read();
+    expect(duel).toMatchObject({
+      status: "ACTIVE",
+      dungeon: { finale: true },
+      turnDeadlineAt: null,
+      turnRemainingMs: 45000,
+    });
+    expect(duel.bossIntroUntil).toBeGreaterThan(0);
+    expect(await api.execute(host.token, challenge, ids)).toEqual(result);
+    duel.status = "LOST";
+    duel.activePlayerId = null;
+    duel.players.forEach((p) => {
+      p.hp = 0;
+    });
+    delete duel.bossIntroUntil;
+    duel.animationUntil = 0;
+    duel.animationPending = true; // guardado anterior al desbloqueo del final
+    await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+      JSON.stringify(duel),
+      campaignId,
+    ]);
+    const again = command(duel.revision, "REMATCH");
+    await expect(api.execute(two.token, again, ids)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    const receipt = await api.execute(host.token, again, ids);
+    expect((await read()).status).toBe("LOBBY");
+    await api.execute(host.token, command(receipt.revision, "START"), ids);
+    expect(await api.execute(host.token, again, ids)).toEqual(receipt);
+    const restarted = await read();
+    expect(restarted.players.map((p) => p.id)).toEqual(ids);
+    expect(restarted.status).toBe("ACTIVE");
+    await expireFirst();
+    await api.execute(
+      two.token,
+      command((await read()).revision, "ROLL_MOVEMENT"),
+      ids,
+    );
+  });
+  it("conserva la dificultad, la sorpresa y las pausas de turno y ruleta al recuperar la mesa", async () => {
+    const host = (
+      await api.createCampaign({ dungeon: true, challenge: "tontin" })
+    ).session;
+    const { campaignId, code } = host;
+    campaigns.push(campaignId);
+    const one = (
+      await api.joinCampaign({ code, name: "Ana", classId: "archer" })
+    ).session;
+    const two = (await api.joinCampaign({ code, name: "Luz", classId: "mage" }))
+      .session;
+    const ids = [one.playerId!, two.playerId!];
+    const read = () => api.readGame(campaignId);
+    const play = (token: string, revision: number, type: string) =>
+      api.execute(token, command(revision, type), ids);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(100000);
+    try {
+      expect((await read()).enemies).toHaveLength(2);
+      await play(host.token, 2, "START");
+      const started = await read();
+      expect(started.enemies).toHaveLength(8);
+      expect(started).toMatchObject({
+        trickUntil: 106500,
+        turnDeadlineAt: null,
+        turnRemainingMs: 45000,
+        dungeon: { challenge: "tontin" },
+      });
+      await expect(play(one.token, 3, "END_TURN")).rejects.toMatchObject({
+        code: "ANIMATION_PLAYING",
+      });
+      clock.mockReturnValue(106500);
+      await api.tickTurn(campaignId);
+      expect((await read()).turnDeadlineAt).toBe(151500);
+      clock.mockReturnValue(116500);
+      await expect(play(one.token, 3, "PAUSE")).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+      const pause = command(3, "PAUSE");
+      const result = await api.execute(host.token, pause, ids);
+      const paused = await read();
+      expect(paused).toMatchObject({
+        turnRemainingMs: 35000,
+        turnDeadlineAt: null,
+        pausedAt: 116500,
+      });
+      clock.mockReturnValue(310000);
+      await api.tickTurn(campaignId);
+      await expect(play(one.token, 4, "END_TURN")).rejects.toMatchObject({
+        code: "PAUSED",
+      });
+      await expect(play(two.token, 4, "RESUME")).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+      expect(await read()).toEqual(paused);
+      await play(host.token, 4, "RESUME");
+      expect(await api.execute(host.token, pause, ids)).toEqual(result);
+      expect((await read()).turnDeadlineAt).toBe(345000);
+      await api.execute(
+        one.token,
+        {
+          ...command(5, "ATTACK"),
+          action: { type: "ATTACK", targetId: started.enemies[0].id },
+        },
+        ids,
+      );
+      const w = (await read()).wheel!;
+      clock.mockReturnValue(w.startsAt + 900);
+      await play(host.token, 6, "PAUSE");
+      clock.mockReturnValue(w.startsAt + 60900);
+      await api.tickTurn(campaignId);
+      expect((await read()).wheel).toEqual(w);
+      await expect(play(one.token, 7, "STOP_WHEEL")).rejects.toMatchObject({
+        code: "PAUSED",
+      });
+      await play(host.token, 7, "RESUME");
+      const live = await read();
+      expect(live.wheel).toEqual({
+        ...w,
+        startsAt: w.startsAt + 60000,
+        endsAt: w.endsAt + 60000,
+      });
+      expect(live.turnDeadlineAt).toBe(live.wheel!.endsAt);
+      await play(one.token, 8, "STOP_WHEEL");
+      expect((await read()).wheel).toBeUndefined();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+  it.each(["impacto", "vencimiento"])(
+    "confirma la ruleta una sola vez y pasa el turno tras la animación de %s",
+    async (mode) => {
+      const host = await api.createCampaign({ dungeon: true });
+      const { campaignId, code } = host.session;
+      campaigns.push(campaignId);
+      const actor = (
+        await api.joinCampaign({ code, name: "Ada", classId: "archer" })
+      ).session;
+      const other = (
+        await api.joinCampaign({ code, name: "Bea", classId: "mage" })
+      ).session;
+      const online = [actor.playerId!, other.playerId!];
+      await api.execute(host.session.token, command(2, "START"), online);
+      const game = await api.readGame(campaignId);
+      const attack = {
+        ...command(game.revision, "ATTACK"),
+        action: { type: "ATTACK", targetId: game.enemies[0].id },
+      };
+      const opened = await api.execute(actor.token, attack, online);
+      const pending = await api.readGame(campaignId);
+      expect(pending.wheel?.playerId).toBe(actor.playerId);
+      expect(await api.execute(actor.token, attack, online)).toEqual(opened);
+      expect(await api.readGame(campaignId)).toEqual(pending);
+      const wheel = pending.wheel!;
+      const stop = command(pending.revision, "STOP_WHEEL");
+      const clock = vi.spyOn(Date, "now").mockReturnValue(wheel.startsAt - 1);
+      try {
+        await expect(
+          api.execute(actor.token, stop, online),
+        ).rejects.toMatchObject({ code: "WHEEL_EARLY" });
+        expect(await api.readGame(campaignId)).toEqual(pending);
+        if (mode === "impacto") {
+          const toGreen = (1000 - wheel.offset + 50) % 1000;
+          clock.mockReturnValue(
+            wheel.startsAt + Math.round((wheel.periodMs * toGreen) / 1000),
+          );
+          await expect(
+            api.execute(other.token, stop, online),
+          ).rejects.toThrow();
+          const receipt = await api.execute(actor.token, stop, online);
+          expect(await api.execute(actor.token, stop, online)).toEqual(receipt);
+        } else {
+          clock.mockReturnValue(wheel.endsAt + 1);
+          await api.tickTurn(campaignId);
+        }
+        const result = await api.readGame(campaignId);
+        expect(result.wheel).toBeUndefined();
+        expect(result.revision).toBe(pending.revision + 1);
+        expect(result.actionUsed).toBe(true);
+        expect(result.activePlayerId).toBe(actor.playerId);
+        expect(result.animationPending).toBe(true);
+        expect(
+          result.events.filter(
+            (e) => e.kind === "ATTACK" || e.kind === "ATTACK_MISS_ROLL",
+          ),
+        ).toMatchObject([
+          {
+            kind: mode === "impacto" ? "ATTACK" : "ATTACK_MISS_ROLL",
+            actorId: actor.playerId,
+          },
+        ]);
+        clock.mockReturnValue(result.animationUntil! - 1);
+        await api.tickTurn(campaignId);
+        expect(await api.readGame(campaignId)).toEqual(result);
+        clock.mockReturnValue(result.animationUntil! + 1);
+        await api.tickTurn(campaignId);
+        const advanced = await api.readGame(campaignId);
+        expect(advanced.activePlayerId).toBe(other.playerId);
+        expect(advanced.actionUsed).toBe(false);
+        expect(advanced.revision).toBe(result.revision + 1);
+      } finally {
+        clock.mockRestore();
+      }
+    },
+  );
+
+  it("confirma un solo auxilio autorizado y recupera su recibo sin repetir la curación", async () => {
+    const host = await api.createCampaign({ dungeon: true });
+    const { campaignId, code } = host.session;
+    campaigns.push(campaignId);
+    const actor = (
+      await api.joinCampaign({ code, name: "Ada", classId: "warrior" })
+    ).session;
+    const target = (
+      await api.joinCampaign({ code, name: "Bea", classId: "mage" })
+    ).session;
+    const online = [actor.playerId!, target.playerId!];
+    await api.execute(host.session.token, command(2, "START"), online);
+    const game = await api.readGame(campaignId);
+    const fallen = game.players[1];
+    Object.assign(fallen, {
+      x: game.players[0].x + 1,
+      y: game.players[0].y,
+      hp: 0,
+    });
+    await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
+      JSON.stringify(game),
+      campaignId,
+    ]);
+    const request = {
+      ...command(game.revision, "REVIVE"),
+      action: { type: "REVIVE", targetId: fallen.id },
+    };
+    for (const override of [
+      { actorId: actor.playerId },
+      { amount: 999 },
+      { x: 0, y: 0 },
+    ])
+      expect(
+        commandSchema.safeParse({
+          ...request,
+          action: { ...request.action, ...override },
+        }).success,
+      ).toBe(false);
+    await expect(
+      api.execute(host.session.token, request, online),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      api.execute(target.token, request, online),
+    ).rejects.toMatchObject({ code: "NOT_YOUR_TURN" });
+    expect(await api.readGame(campaignId)).toEqual(game);
+    const receipt = await api.execute(actor.token, request, online);
+    const hp = Math.ceil(fallen.stats.maxHp * 0.3);
+    expect(receipt.events).toMatchObject([
+      {
+        kind: "REVIVE",
+        actorId: actor.playerId,
+        targetId: fallen.id,
+        amount: hp,
+      },
+    ]);
+    const saved = await api.readGame(campaignId);
+    expect(saved.players[1].hp).toBe(hp);
+    expect(saved.players[0].battleStats?.healing).toBe(hp);
+    expect(saved.actionUsed).toBe(true);
+    expect(saved.activePlayerId).toBe(actor.playerId);
+    expect(await api.execute(actor.token, request, [actor.playerId!])).toEqual(
+      receipt,
+    );
+    expect(await api.readGame(campaignId)).toEqual(saved);
+    const events = await pool.query(
+      "SELECT 1 FROM campaign_events WHERE campaign_id=$1 AND event->>'kind'='REVIVE'",
+      [campaignId],
+    );
+    expect(events.rowCount).toBe(1);
+  });
+
   async function enterTreasure() {
     const host = await api.createCampaign({ dungeon: true, stage: 2 });
     campaigns.push(host.session.campaignId);
@@ -739,7 +1089,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       y: game.players[0].y,
       hp: 1,
     });
-    game.enemies[1].hp = 0;
+    for (const enemy of game.enemies.slice(1)) enemy.hp = 0;
     game.phase = "ACTION";
     game.actionUsed = true;
     game.pendingAttack = {
@@ -1027,6 +1377,61 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       }
     },
   );
+  it("cierra una sola votación con votos simultáneos y devuelve los recibos al reintentar", async () => {
+    const { host, treasure, first, second, online } = await enterTreasure();
+    const clock = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(treasure.animationUntil! + 60_000);
+    try {
+      const actors = [first, second];
+      for (const [i, actor] of actors.entries())
+        await api.execute(
+          actor.token,
+          {
+            ...command(treasure.revision + i, "OPEN_TREASURE"),
+            action: { type: "OPEN_TREASURE", potion: null },
+          },
+          online,
+        );
+      const revealed = await api.readGame(treasure.id);
+      const vote = (revision: number) => ({
+        ...command(revision, "ROAD_VOTE"),
+        action: { type: "ROAD_VOTE", accept: true },
+      });
+      await expect(
+        api.execute(host.session.token, vote(revealed.revision), online),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(
+        api.execute(first.token, vote(revealed.revision - 1), online),
+      ).rejects.toMatchObject({ code: "STALE_REVISION" });
+      const requests = actors.map(() => vote(revealed.revision));
+      const send = () =>
+        Promise.all(
+          actors.map((p, i) => api.execute(p.token, requests[i], online)),
+        );
+      const before = combatRoll.drawsD2;
+      const receipts = await send();
+      const events = receipts.flatMap((r) => r.events);
+      expect(events.filter((e) => e.kind === "ROAD_VOTE")).toHaveLength(2);
+      expect(events.filter((e) => e.kind === "ROAD_RESULT")).toHaveLength(1);
+      const saved = await api.readGame(treasure.id);
+      const council = saved.roadStop!.council!;
+      expect(council.votes.map((v) => v.playerId).sort()).toEqual(
+        [...online].sort(),
+      );
+      expect(council.result).toMatch(/^(passed|won|lost)$/);
+      expect(await send()).toEqual(receipts);
+      await expect(
+        api.execute(first.token, vote(saved.revision), online),
+      ).rejects.toMatchObject({ code: "ALREADY_VOTED" });
+      expect(await api.readGame(treasure.id)).toEqual(saved);
+      expect(combatRoll.drawsD2 - before).toBe(
+        council.kind === "wager" ? 1 : 0,
+      );
+    } finally {
+      clock.mockRestore();
+    }
+  });
   it("admite aperturas y confirmaciones simultáneas entre viajeros sin conceder tiradas extra ni aceptar otra sala", async () => {
     const { game, treasure, first, second, online } = await enterTreasure();
     const clock = vi
@@ -1072,6 +1477,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       ).toHaveLength(1);
       const room = await api.readGame(game.id);
       expect(room.dungeon).toEqual({
+        formation: 2,
         room: 2,
         treasure: false,
         claimed: [],
@@ -1461,6 +1867,29 @@ describe("PostgreSQL real: integridad y recuperación", () => {
     });
     return { host, campaignId, code, players };
   }
+  it("permite reservar al nigromante y cierra la séptima opción al ocupar seis plazas", async () => {
+    const { code, campaignId } = await fourPlayers("LOCAL");
+    const request = {
+      code,
+      classId: "necromancer",
+      reservationToken: "e".repeat(64),
+    };
+    await api.reserveClass(request);
+    await expect(
+      api.joinCampaign({ code, classId: "necromancer", name: "Otro" }),
+    ).rejects.toMatchObject({ code: "CLASS_TAKEN" });
+    const { session } = await api.joinCampaign({ ...request, name: "Mortis" });
+    await api.joinCampaign({ code, classId: "druid", name: "Elyra" });
+    const saved = await api.readGame(campaignId);
+    expect(saved.players[4]).toMatchObject({
+      classId: "necromancer",
+      id: session.playerId,
+    });
+    expect((await api.classAvailability({ code })).occupied).toContain("bard");
+    await expect(
+      api.joinCampaign({ code, classId: "bard", name: "Acorde" }),
+    ).rejects.toMatchObject({ code: "LOBBY_FULL" });
+  });
   it("reserva un solo último asiento y conserva el turno al recuperar la sexta sesión", async () => {
     const { host, campaignId, code, players } = await fourPlayers("LOCAL");
     const druid = { code, classId: "druid", reservationToken: "f".repeat(64) };
@@ -1565,9 +1994,27 @@ describe("PostgreSQL real: integridad y recuperación", () => {
         (await api.joinCampaign({ code, name: classId, classId })).session,
       );
     const online = players.map((p) => p.playerId!);
-    await api.execute(host.session.token, command(6, "START"), online);
+    const start = command(6, "START");
+    const started = await api.execute(host.session.token, start, online);
     const game = await api.readGame(campaignId);
     const auth = await api.authenticate(players[0].token);
+    const difficulty = game.dungeon?.difficulty;
+    expect(difficulty).toMatchObject({ players: 6, enemyHpPercent: 220 });
+    const solo = gameViewSchema.parse(
+      api.projectView(game, auth, [online[0]], null),
+    );
+    expect(solo.dungeon?.difficulty).toEqual(difficulty);
+    expect(solo.dungeon?.formation).toBe(2);
+    expect(solo.enemies).toHaveLength(18);
+    expect(new Set(solo.enemies.map((e) => e.role))).toEqual(
+      new Set(["tank", "rogue", "ranged", "support"]),
+    );
+    expect(solo.enemies.some((e) => e.supportBonus === 1)).toBe(true);
+    expect(solo.enemies[0].maxHp).toBe(game.enemies[0].maxHp);
+    expect(await api.execute(host.session.token, start, [online[0]])).toEqual(
+      started,
+    );
+    expect(await api.readGame(campaignId)).toEqual(game);
     const view = () =>
       gameViewSchema.parse(api.projectView(game, auth, online, null));
     [
@@ -1586,7 +2033,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
     game.players[4].x = 1;
     game.players[4].y = 5;
     Object.assign(game.enemies[0], { x: 2, y: 3, hp: 1 });
-    game.enemies[1].hp = 0;
+    for (const enemy of game.enemies.slice(1)) enemy.hp = 0;
     game.phase = "ACTION";
     game.actionUsed = true;
     game.pendingAttack = {
@@ -1636,7 +2083,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       );
       const next = await api.readGame(campaignId);
       expect(next).toMatchObject({
-        dungeon: { room: 2, treasure: false },
+        dungeon: { room: 2, treasure: false, difficulty },
         activePlayerId: online[0],
         turnRemainingMs: 45_000,
       });

@@ -64,7 +64,8 @@ describe("equipo por clase", () => {
     expect(html).toContain("Rara");
     expect(html).toContain("Precisión");
     expect(html).toContain("Defensa física");
-    expect(html).toContain("Círculo astral · 2/4");
+    expect(html).toContain("Círculo astral · 2/6 equipadas");
+    expect(html).toContain("6 piezas");
     expect(html).toContain('data-active="true"');
     expect(html).toContain('data-active="false"');
     expect(html).not.toContain("Confirmar");

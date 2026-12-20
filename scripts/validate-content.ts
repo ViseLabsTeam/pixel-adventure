@@ -6,7 +6,7 @@ import {
 } from "../packages/content/src/public.js";
 import { readFile, stat } from "node:fs/promises";
 import assert from "node:assert/strict";
-assert.equal(Object.keys(classes).length, 6);
+assert.equal(Object.keys(classes).length, 7);
 for (const [id, item] of Object.entries(prototype.items)) {
   assert(
     item.allowedClasses.length > 0 &&
@@ -363,4 +363,6 @@ for (const object of prototype.interactables)
       `Interactuable inaccesible en el mapa de prueba: ${object.id}`,
     );
   }
-console.log("Contenido demo válido: 6 clases, mapa y recursos disponibles.");
+console.log(
+  `Contenido demo válido: ${Object.keys(classes).length} clases, mapa y recursos disponibles.`,
+);

@@ -1,0 +1,299 @@
+.attack-die.combined-attack {
+  order: 3;
+  grid-template-columns: repeat(2, minmax(0, 54px));
+  justify-content: center;
+  gap: 1px 6px;
+  margin-top: auto;
+  min-height: 72px;
+  padding: 3px;
+  border: 1px solid #b69155;
+  background: linear-gradient(#463421, #231d17);
+  box-shadow: inset 0 0 0 2px #191a12;
+}
+.combined-attack .die-button-icon {
+  height: 44px;
+  width: 100%;
+}
+.attack-die.combined-attack > span:last-child {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+.combined-attack:enabled:is(:hover, :focus-visible) {
+  border-color: #fff2bb;
+  background: #53412b;
+}
+
+.combat-wheel {
+  --diameter: min(68vw, 42dvh, 312px);
+  --trim: #dca956;
+  position: fixed;
+  width: min(92vw, 390px);
+  max-width: none;
+  max-height: 96dvh;
+  padding: clamp(14px, 3dvh, 24px) 18px;
+  margin: auto;
+  background:
+    radial-gradient(ellipse at 50% 42%, #27392d, transparent 74%), #101c19;
+  color: #fff4d9;
+  text-align: center;
+  border: 2px solid var(--trim);
+  outline: 3px solid #100e09;
+  box-shadow:
+    0 14px 50px #000b,
+    inset 0 0 0 4px #101713,
+    inset 0 0 0 5px #816437;
+}
+.combat-wheel::backdrop {
+  background: #03090ad9;
+}
+.combat-wheel::before,
+.combat-wheel::after {
+  content: "";
+  height: 8px;
+  position: absolute;
+  inset: 1px 1px auto;
+  border-inline: 8px solid #ffe5a2;
+  pointer-events: none;
+}
+.combat-wheel::after {
+  top: auto;
+  bottom: 1px;
+}
+.wheel-heading {
+  display: grid;
+  gap: 3px;
+  line-height: 1;
+}
+.wheel-heading strong {
+  font: 400 clamp(26px, 5dvh, 42px) / 1 var(--serif);
+  color: #ffe4a4;
+  text-shadow: 0 3px #52331c;
+}
+.wheel-heading span {
+  font-size: 15px;
+  color: #e8e3ca;
+}
+.wheel-dial,
+.training .training-score .practice-mark {
+  --wheel-sectors: conic-gradient(
+    #47f39f 0 var(--blue-start, var(--green-arc)),
+    #1b62ff 0 var(--blue-end, var(--green-arc)),
+    #47f39f 0 var(--green-arc),
+    #c03849 0
+  );
+}
+.training .training-score .practice-mark {
+  background-image:
+    radial-gradient(#101820 42%, transparent 44%), var(--wheel-sectors);
+}
+.wheel-dial {
+  position: relative;
+  width: var(--diameter);
+  aspect-ratio: 1;
+  margin: clamp(20px, 4dvh, 34px) auto;
+  border-radius: 50%;
+  /* La zona de acierto empieza a las doce. Las marcas se limitan al borde. */
+  background:
+    radial-gradient(circle, transparent 56%, #15050a50 70%),
+    var(--wheel-sectors);
+  box-shadow:
+    inset 0 0 0 2px #1a1111,
+    0 0 0 3px #e8bf75,
+    0 0 0 6px #4d391f,
+    0 0 0 8px #c49950,
+    0 0 0 11px #0e140f,
+    0 5px 25px #080909;
+}
+/* Las esquinas invisibles del puntero giratorio no deben desplazar el diálogo. */
+@supports (overflow-clip-margin: 26px) {
+  .wheel-dial {
+    overflow: clip;
+    overflow-clip-margin: 26px;
+  }
+}
+.wheel-dial::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    repeating-conic-gradient(#ffedbbcf 0 1deg, transparent 1deg 30deg),
+    repeating-conic-gradient(#180f1266 0 1deg, transparent 1deg 6deg);
+  mask: radial-gradient(
+    circle,
+    transparent 65%,
+    black 65% 69%,
+    transparent 69%
+  );
+}
+.wheel-center {
+  position: absolute;
+  inset: 17%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  border-radius: 50%;
+  background: radial-gradient(#20382f, #0b1513 65%);
+  box-shadow:
+    0 0 0 2px #deaf5b,
+    0 0 0 4px #281818,
+    inset 0 0 0 4px #101a14,
+    inset 0 0 0 5px #655136;
+  line-height: 1;
+}
+.wheel-center svg {
+  width: calc(var(--diameter) * 0.16);
+}
+.wheel-center strong {
+  font: 400 calc(var(--diameter) * 0.18) / 1 var(--serif);
+  color: #aeffcd;
+  text-shadow: 0 3px #153a25;
+}
+.wheel-center span {
+  font-size: calc(var(--diameter) * 0.061);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #eddaaf;
+}
+.wheel-pointer {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+  filter: drop-shadow(0 0 2px #180c15);
+}
+.wheel-counter,
+.wheel-counter-tip {
+  display: block;
+  color: #92c5ff;
+  line-height: 1.15;
+}
+.wheel-counter {
+  margin-top: 3%;
+  font: 700 max(10px, calc(var(--diameter) * 0.075)) / 1 var(--serif);
+  text-transform: uppercase;
+}
+.wheel-counter-tip {
+  margin-top: 4px;
+}
+.wheel-dial:has(.wheel-counter)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  width: max(7px, 4%);
+  aspect-ratio: 1;
+  background: #1b62ff;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  translate: -50% -50%;
+  transform-origin: 50% calc(var(--diameter) / 2 + 6px);
+  transform: rotate(var(--blue-center));
+}
+.wheel-dial .wheel-pointer {
+  z-index: 1;
+}
+.wheel-pointer::before,
+.wheel-pointer::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.wheel-pointer::before {
+  width: max(4px, 2%);
+  height: 21%;
+  top: -1%;
+  background: white;
+  box-shadow:
+    0 0 0 2px #1b1020,
+    0 0 10px #fff8dd;
+}
+.wheel-pointer::after {
+  top: -6%;
+  width: 13%;
+  height: 12%;
+  background: linear-gradient(90deg, #fffad8 50%, #ffce62 50%);
+  clip-path: polygon(0 0, 100% 0, 100% 36%, 50% 100%, 0 36%);
+}
+.wheel-timer {
+  height: 7px;
+  box-shadow: 0 0 0 1px #746138;
+  background: #0a0d0b;
+}
+.wheel-timer > div {
+  height: 100%;
+  transform-origin: left;
+  background: linear-gradient(#ffefb2 35%, #dba94e 35%);
+}
+.combat-wheel p {
+  margin: 14px 0;
+  font-size: 16px;
+}
+.combat-wheel p b {
+  display: block;
+  color: #ffad97;
+}
+.combat-wheel p em {
+  color: #89ffb5;
+  font-style: normal;
+}
+.wheel-stop {
+  width: 100%;
+  min-height: 58px;
+  font: 400 28px / 1 var(--serif);
+  color: #211702;
+  background: #f8d588;
+  border: 2px solid #a06d34;
+  box-shadow:
+    inset 0 3px #fff3c3,
+    inset 0 -4px #c38d49;
+  touch-action: manipulation;
+  user-select: none;
+}
+.wheel-stop:disabled {
+  opacity: 0.75;
+}
+.combat-wheel--mini {
+  --diameter: clamp(110px, min(16vw, 27dvh), 192px);
+  position: absolute;
+  top: calc(var(--table-hud-height, 100px) + 16px);
+  left: 16px;
+  z-index: 8;
+  width: calc(var(--diameter) + 64px);
+  padding: 15px;
+  pointer-events: none;
+}
+.combat-wheel--mini .wheel-heading strong {
+  font-size: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.combat-wheel--mini .wheel-heading span {
+  font-size: 13px;
+}
+.combat-wheel--mini .wheel-dial {
+  margin: 19px auto;
+}
+.combat-wheel--mini .wheel-center span {
+  font-size: max(10px, calc(var(--diameter) * 0.06));
+}
+@media (max-height: 520px) and (min-width: 480px) {
+  dialog.combat-wheel[open] {
+    --diameter: min(40vw, 68dvh, 260px);
+    display: grid;
+    width: min(94vw, 620px);
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+    align-items: center;
+  }
+  dialog.combat-wheel .wheel-dial {
+    grid-area: 1 / 1 / 5 / 2;
+  }
+  .combat-wheel--mini {
+    top: auto;
+    bottom: 12px;
+  }
+  .table-view:has(.combat-wheel--mini) .table-chronicle {
+    visibility: hidden;
+  }
+}

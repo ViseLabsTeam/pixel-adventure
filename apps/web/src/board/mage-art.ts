@@ -3,13 +3,15 @@ import { validTiming, type SheetClip } from "../animation/clip";
 import { drawMagePose, spells } from "../animation/mage";
 import { drawLightningChain, drawMageEffects } from "../animation/mage-effects";
 import { castGeometry } from "./cast-geometry";
+import { contactFrame } from "./camera-shots";
+import { criticalTime } from "./finishing-blow";
 import type { Clip } from "./pose-atlas";
 
 type Point = { x: number; y: number };
 let serial = 0;
 
 export type HeroArt = {
-  id: "mage" | "warrior" | "paladin" | "archer" | "druid" | "bard";
+  id: import("@umbral/content").ClassId;
   size: number;
   attacks: Record<string, string>;
   source: (action: string) => { name: string; count: number };
@@ -136,6 +138,7 @@ export function playHeroAttack(
   done: () => void,
   path?: Point[],
   revealFissure?: () => void,
+  critical = false,
 ) {
   const { id, size } = art;
   const { name, count } = art.source(action);
@@ -177,9 +180,10 @@ export function playHeroAttack(
   sprite.setVisible(false);
   const ctx = fx.getContext();
   const clock = { ms: 0 };
+  const contact = critical ? contactFrame(id, action) * duration : undefined;
   const update = () => {
     if (reducedMotion() || !pose.active) return effect.destroy();
-    const t = clock.ms / duration;
+    const t = criticalTime(clock.ms, duration, contact) / duration;
     ctx.clearRect(0, 0, width, height);
     art.render(body.getCanvas(), source, action, t, dx, dy, ctx, hit, route);
     if (hit && route.length && id === "warrior" && t >= 0.55 && revealFissure) {

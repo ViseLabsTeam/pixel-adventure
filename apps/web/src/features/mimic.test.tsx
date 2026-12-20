@@ -68,6 +68,35 @@ function screen(
 }
 
 describe("cofre mimético", () => {
+  it("presenta una sola decisión por paso y avisa el riesgo personal antes de confirmar", () => {
+    const game = hall(false);
+    game.tactical = true;
+    const room = game.dungeon!;
+    const council: NonNullable<NonNullable<GameView["roadStop"]>["council"]> = {
+      kind: "altar",
+      votes: [],
+    };
+    game.roadStop!.council = council;
+    room.claimed = [];
+    const control = () => screen(game, "PLAYER", "teo");
+    expect(control()).toContain("Abrir mi cofre");
+    expect(control()).not.toMatch(
+      /Votar a favor|Árbol de talentos|Arriesgarme/,
+    );
+    room.claimed.push("teo");
+    expect(control()).toContain("Votar a favor");
+    expect(control()).not.toMatch(/Estoy listo|Árbol de talentos|Arriesgarme/);
+    council.votes.push({ playerId: "teo", accept: true });
+    expect(control()).toContain("Árbol de talentos");
+    expect(control()).toContain("Falta cerrar la votación");
+    expect(control()).toContain("27%");
+    council.result = "passed";
+    game.players[1].boon = "bite";
+    expect(control()).toContain("Entrás con el 27% de vida");
+    room.ready.push("teo");
+    expect(control()).toContain("Falta Elyra");
+    expect(control()).not.toContain("Estoy listo");
+  });
   it("reserva la escena para la mesa durante todo el botín", () => {
     const game = hall(false);
     const controls = () => {
@@ -164,7 +193,15 @@ function drawing(hero: PlayerView["classId"], ms: number, item?: ItemView) {
   return JSON.stringify(commands);
 }
 
-it.each(["druid", "bard", "mage", "archer", "warrior", "paladin"] as const)(
+it.each([
+  "druid",
+  "bard",
+  "mage",
+  "archer",
+  "warrior",
+  "paladin",
+  "necromancer",
+] as const)(
   "%s no anticipa el desenlace antes de que se abran las fauces",
   (hero) => {
     const { snap, reveal, end } = mimicTiming;

@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import type { GameView } from "@umbral/protocol";
 import { BOARD_OFFSET, TILE_SIZE } from "./camera-geometry";
 import { foundry } from "./foundry";
+import { cardTable } from "./host-art";
 
 // A tile contains 32 painted pixels. All floor edges and columns are placed
 // from the authoritative collision grid, including on small portrait screens.
@@ -14,13 +15,14 @@ export function drawDungeon(scene: Phaser.Scene, game: GameView) {
     pad = 12 * T,
     W = width * T,
     H = height * T;
-  const texture = scene.textures.createCanvas(
-    "chamber",
-    W + pad * 2,
-    H + pad * 2,
-  )!;
+  // Reutilizar el mismo lienzo cuando se rompe un pilar. El paño del
+  // Anfitrión también pinta sus obstáculos directamente sobre el fondo.
+  const existing = scene.textures.exists("chamber");
+  const texture = existing
+    ? (scene.textures.get("chamber") as Phaser.Textures.CanvasTexture)
+    : scene.textures.createCanvas("chamber", W + pad * 2, H + pad * 2)!;
   const ctx = texture.context;
-  ctx.translate(pad, pad);
+  ctx.setTransform(1, 0, 0, 1, pad, pad);
   let seed = 1211 + room * 7 + (moon ? 911 : 0);
   function rand(n: number) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -184,13 +186,23 @@ export function drawDungeon(scene: Phaser.Scene, game: GameView) {
           for (const dy of [3, 27]) box(x + dx, y + dy, 2, 2, stone[3]);
       }
     }
+  // El derrumbe no cambia las llamas, el musgo ni las piedras vecinas.
+  const scenerySeed = seed;
   for (const wall of walls) {
+    seed = scenerySeed + wall.y * width + wall.x;
     const x = wall.x * T + 16,
       y = wall.y * T + 29;
     pillar(x, y, false);
     box(x - 5, y - 25, 10, 2, light);
     glow(x, y - 25, 14, moon ? "#3beaff44" : "#e8ac4944");
+    if (game.field) {
+      for (const [i, dx] of [2, 1, 0, -1, 0, 1, 0, -1, -2, -3].entries()) {
+        box(x + dx, y - 26 + i * 2, 2, 3, "#160f1d");
+        box(x + dx - 1, y - 26 + i * 2, 1, 2, light);
+      }
+    }
   }
+  seed = scenerySeed;
   for (const x of [-8, W + 8]) {
     for (const y of [5, 75, H - 49, H + 16]) {
       pillar(x, y, true);
@@ -246,6 +258,27 @@ export function drawDungeon(scene: Phaser.Scene, game: GameView) {
         );
     }
   }
+  if (game.dungeon?.finale) cardTable(ctx, W, H, walls, rand);
+  for (const point of game.field?.rubble ?? game.dungeon?.broken ?? []) {
+    const x = point.x * T,
+      y = point.y * T;
+    seed = 982 + point.y * width + point.x;
+    // Bordes bajos y centro despejado para que se vea el paso abierto.
+    for (let n = 0; n < 15; n++) {
+      const dx = x + (n % 2 ? 2 : 20) + rand(8),
+        dy = y + 4 + rand(23);
+      const size = rand(4) + 2;
+      box(dx - 1, dy, size + 1, 3, "#0c0b2077");
+      if (game.dungeon?.finale) {
+        box(dx, dy - 2, 3, 4, n % 3 ? "#e4c687" : "#822342");
+        box(dx + 1, dy - 1, 1, 2, "#ad2244");
+      } else {
+        box(dx, dy - 1, size, 3, stone[0]);
+        box(dx, dy - 1, size - 1, 2, stone[2]);
+        box(dx + 1, dy - 1, size - 1, 1, n % 3 ? stone[4] : light);
+      }
+    }
+  }
   const shade = ctx.createRadialGradient(
     mid,
     H / 2,
@@ -259,6 +292,7 @@ export function drawDungeon(scene: Phaser.Scene, game: GameView) {
   ctx.fillStyle = shade;
   ctx.fillRect(-pad, -pad, W + pad * 2, H + pad * 2);
   texture.refresh();
+  if (existing) return;
   const scale = TILE_SIZE / T;
   scene.add
     .image(BOARD_OFFSET - pad * scale, BOARD_OFFSET - pad * scale, "chamber")

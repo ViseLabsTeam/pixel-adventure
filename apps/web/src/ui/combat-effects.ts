@@ -1,7 +1,12 @@
-import type { EnemyView, PlayerView } from "@umbral/protocol";
+import type { EliteView, EnemyView, PlayerView } from "@umbral/protocol";
 
 export type Combatant = EnemyView | PlayerView;
-type Kind = NonNullable<Combatant["effects"]>[number]["kind"] | "ward";
+type Kind =
+  | NonNullable<Combatant["effects"]>[number]["kind"]
+  | "ward"
+  | EliteView
+  | "melody"
+  | "raised";
 type EffectSymbol = {
   name: string;
   color: string;
@@ -11,6 +16,50 @@ type EffectSymbol = {
 
 // A shared 20 × 20 outline for the board and the handheld controls.
 export const effectSymbols: Record<Kind, EffectSymbol> = {
+  vampiric: {
+    name: "Vampírico",
+    color: "#ff758d",
+    path: "M3 3L8 6H12L17 3L14 12L12 7H8L6 12ZM10 11L7 16L10 19L13 16Z",
+    detail: "Roba la mitad de la vida que quita con sus ataques.",
+  },
+  explosive: {
+    name: "Explosivo",
+    color: "#ffae64",
+    path: "M2 5L7 7L8 2L12 6L17 3L15 9L19 12L14 13L14 18L9 15L5 18L6 12L1 11L5 9ZM10 9V11",
+    detail:
+      "Al morir causa 6 de daño a los viajeros a una casilla, incluso en diagonal.",
+  },
+  berserker: {
+    name: "Berserker",
+    color: "#ff8161",
+    path: "M2 2L8 5L6 7L17 18M18 2L12 5L14 7L3 18M2 2L4 9L8 5M18 2L16 9L12 5M12 17L16 13M4 13L8 17",
+    detail: "Suma 2 de daño por cada cuarto de vida perdido.",
+  },
+  armored: {
+    name: "Acorazado",
+    color: "#a3d6ff",
+    path: "M3 14V7L6 3H14L17 7V14L12 18V11L15 9H5L8 11V18ZM10 3V7",
+    detail: "Tiene 4 de armadura extra frente a los ataques físicos.",
+  },
+  necromancer: {
+    name: "Nigromante",
+    color: "#d8a1ff",
+    path: "M3 12V6L6 3H14L17 6V12L14 13V17H6V13ZM6 8L8 10M14 8L12 10M10 14V17",
+    detail:
+      "Gasta una acción en devolver a un aliado caído con un tercio de su vida. Una vez por sala.",
+  },
+  raised: {
+    name: "Reanimado",
+    color: "#bab1d8",
+    path: "M4 17V8L10 2L16 8V17ZM7 10H13M10 7V14",
+    detail: "No puede volver a levantarse ni otorgar otra baja.",
+  },
+  melody: {
+    name: "Melodía sagrada",
+    color: "#ffe074",
+    path: "M10 2L17 5V10L14 15L10 18L6 15L3 10V5ZM11 12V6L14 8M11 12L8 11L7 13L10 14Z",
+    detail: "Absorbe daño hasta agotarse o avanzar de sala.",
+  },
   root: {
     name: "Raíces",
     color: "#b7df78",
@@ -123,5 +172,29 @@ export function combatBadges(entity: Combatant): Badge[] {
       description: `Impacto consagrado · +${value} de armadura y resistencia mágica. ${effectSymbols.ward.detail}`,
     });
   }
+  if ("elite" in entity && entity.elite) {
+    const symbol = effectSymbols[entity.elite];
+    list.unshift({
+      kind: entity.elite,
+      value: "★",
+      description: "Élite " + symbol.name + " · " + symbol.detail,
+    });
+  }
+  if ("revived" in entity && entity.revived)
+    list.unshift({
+      kind: "raised",
+      value: "",
+      description: "Reanimado · " + effectSymbols.raised.detail,
+    });
+  if ("comboShield" in entity && entity.comboShield)
+    list.unshift({
+      kind: "melody",
+      value: String(entity.comboShield),
+      description:
+        "Melodía sagrada · Escudo de " +
+        entity.comboShield +
+        " puntos. " +
+        effectSymbols.melody.detail,
+    });
   return list;
 }

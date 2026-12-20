@@ -234,18 +234,29 @@
 .treasure-room[data-player="true"] {
   max-width: 540px;
   margin: auto;
+  background: radial-gradient(ellipse at 50% 0%, #24425866, transparent 78%);
+  min-height: 75dvh;
+  overflow-wrap: anywhere;
 }
 .vault-controls-heading {
-  text-align: center;
-  padding: 14px 10px 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 6px;
+  padding: 14px 14px 6px;
 }
 .vault-purse {
+  grid-column: 2;
+  grid-row: 1 / 3;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   color: var(--vault-gold);
-  font-size: 17px;
-  margin-top: 8px;
+  font-size: 16px;
+  padding: 7px 8px;
+  border: 1px solid var(--vault-rim);
+  box-shadow: inset 0 -3px #120e17;
+  background: #251e24;
 }
 .vault-purse i {
   width: 13px;
@@ -275,28 +286,39 @@
     20% 14%
   );
 }
-.vault-purse span {
-  color: var(--vault-sky);
-  padding-left: 8px;
-  border-left: 1px solid #78633b;
-}
 .vault-controls-heading p {
+  margin: 0;
+  grid-column: 1;
   font-size: 16px;
   color: var(--vault-sky);
   overflow-wrap: anywhere;
 }
 .vault-controls-heading h1 {
-  font-size: clamp(26px, 7.5vw, 36px);
+  grid-column: 1;
+  font-size: clamp(25px, 7.5vw, 34px);
   line-height: 1.05;
   color: var(--vault-gold);
-  margin-top: 4px;
+  margin: 0;
+  text-shadow: 0 2px #653727;
 }
-.treasure-offer summary {
-  cursor: pointer;
-  color: var(--vault-gold);
-  text-align: center;
-  font-size: 16px;
-  padding: 5px;
+.vault-waiting {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 25px 12px;
+  border-block: 2px solid var(--vault-rim);
+  margin: 20px 12px;
+}
+.vault-waiting span {
+  font: bold 32px/1 var(--serif);
+  padding: 8px 12px;
+  color: #8bffca;
+  border: 2px solid currentColor;
+  background: #163d34;
+}
+.vault-waiting small {
+  color: var(--vault-sky);
+  font-size: 17px;
 }
 .vault-revealing {
   border-block: 1px solid var(--vault-rim);
@@ -406,27 +428,237 @@
   margin: auto;
   padding: 12px 14px 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
-.vault-control > section,
-.treasure-bag {
-  background: linear-gradient(145deg, #172431, #101825);
-  border: 1px solid #445369;
-  box-shadow: inset 0 0 0 3px #101624;
-  padding: 12px 14px;
+.vault-control > * {
   min-width: 0;
 }
-.vault-control .treasure-potions {
+.vault-control :is(button, summary):focus-visible {
+  outline: 2px solid #ffeaaf;
+  outline-offset: 2px;
+}
+.vault-cost {
+  color: #ffac91;
+  margin-bottom: 5px;
+  font-size: 17px;
+}
+.vault-control .treasure-hero[data-unspent="true"] {
+  border-color: var(--vault-gold);
+}
+.vault-control .treasure-hero .level-button {
+  min-height: 46px;
+  min-width: 95px;
+  padding: 5px 9px;
+}
+.vault-control .party-council {
+  padding: 16px 12px;
+  gap: 13px;
+}
+.vault-control .party-council p {
+  font-size: 18px;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+.vault-control .council-count {
+  border-block: 1px solid #a0937344;
+  padding-block: 8px;
+}
+.vault-control .council-votes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.vault-control .council-votes .button {
+  font-size: 17px;
+  line-height: 1;
+  min-height: 50px;
+  padding: 6px 3px;
+  white-space: normal;
+}
+.vault-control .council-votes .button:not(.gold) {
+  color: #ffd8cd;
+  background: #42202a;
+  border: 2px solid #b37061;
+  box-shadow: inset 0 -4px #27151a;
+}
+.vault-control > section,
+.vault-control .treasure-offer,
+.treasure-bag {
+  background: linear-gradient(120deg, #1d2d38, #101820);
+  border: 2px solid #655139;
+  box-shadow:
+    inset 0 0 0 2px #101624,
+    inset 0 0 0 3px #aa864335;
+  padding: 7px 12px;
+  min-width: 0;
+}
+.vault-control .treasure-offer,
+.vault-control .treasure-bag {
+  padding-block: 3px;
+}
+.vault-control summary {
+  cursor: pointer;
+  min-height: 44px;
+  list-style: none;
+}
+.vault-control summary::-webkit-details-marker {
+  display: none;
+}
+.vault-control summary::after {
+  content: "";
+  width: 12px;
+  height: 8px;
+  flex-shrink: 0;
+  background: var(--vault-gold);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 33%,
+    75% 33%,
+    75% 66%,
+    60% 66%,
+    60% 100%,
+    40% 100%,
+    40% 66%,
+    25% 66%,
+    25% 33%,
+    0 33%
+  );
+}
+.vault-control details[open] > summary::after {
+  transform: rotate(180deg);
+}
+.vault-control .treasure-offer summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 9px;
+  align-items: center;
+  padding-block: 4px;
+  color: var(--vault-gold);
+  overflow-wrap: anywhere;
+}
+.treasure-offer summary svg {
+  grid-area: 1/1/3;
+}
+.treasure-offer summary::after {
+  grid-area: 1/3/3;
+}
+.treasure-offer summary small {
+  margin-top: 0;
+}
+.vault-steps {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  margin: 8px 0 0;
+  padding: 9px 0;
+  border-block: 1px solid #77644488;
+  list-style: none;
+  color: #b6c5ce;
+  font-size: 16px;
+}
+.vault-steps li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.vault-steps li + li::before {
+  content: "";
+  width: clamp(5px, 3vw, 28px);
+  height: 2px;
+  margin-inline-start: 5px;
+  background: var(--vault-rim);
+}
+.vault-steps b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  background: #233141;
+  border: 2px solid var(--vault-rim);
+}
+.vault-steps [aria-current] {
+  color: var(--vault-gold);
+  font-weight: bold;
+}
+.vault-steps [aria-current] b {
+  background: var(--vault-gold);
+  color: var(--vault-ink);
+}
+.vault-steps [data-complete="true"] {
+  color: #77e0ad;
+}
+.vault-decision {
+  position: sticky;
+  display: grid;
+  z-index: 2;
+  margin-top: auto;
+  bottom: 0;
+  padding: 6px 0 max(8px, env(safe-area-inset-bottom));
+  background: var(--vault-ink);
+  border-top: 2px solid var(--vault-rim);
   text-align: center;
 }
-.treasure-potions h2,
-.treasure-offer h2 {
-  font-size: 22px;
+.vault-control .vault-decision small {
+  margin: 0 0 6px;
+}
+/* En una pantalla corta, la acción fija taparía la bolsa y sus avisos. */
+@media (max-height: 680px) {
+  .vault-decision {
+    position: static;
+  }
+}
+.vault-control:has(details[open]) .vault-decision {
+  position: static;
+}
+.vault-control :is(button, summary) {
+  scroll-margin-bottom: 110px;
+}
+.vault-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2vw;
+  padding: 8px 2vw 3px;
+}
+.vault-table-footer .vault-progress {
+  padding: 0;
+}
+.vault-table-footer .road-stop {
+  max-width: 50%;
+}
+@media (min-width: 951px) {
+  .vault-scene {
+    height: clamp(425px, calc(100svh - 207px), 62vw);
+  }
+  .vault-actor {
+    max-width: max(168px, calc((100svh - 494px) * 0.9));
+  }
+  .vault-table-footer .road-status {
+    font-size: clamp(16px, 1.3vw, 21px);
+    text-wrap: balance;
+  }
+}
+@media (max-width: 950px) {
+  .vault-table-footer {
+    flex-direction: column;
+  }
+  .vault-table-footer .road-stop {
+    max-width: 100%;
+  }
+}
+.vault-control .treasure-potions {
+  text-align: left;
+  padding: 12px;
+  border-color: var(--vault-rim);
+}
+.treasure-potions h2 {
+  font-size: 24px;
+  margin: 0 0 10px;
   color: var(--vault-gold);
   line-height: 1.03;
 }
-.treasure-potions p,
-.treasure-offer p {
+.treasure-potions p {
   font-size: 16px;
   margin: 6px auto;
   color: var(--vault-sky);
@@ -436,22 +668,43 @@
 }
 .vault-choices {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin: 10px 0 6px;
-  gap: 6px;
+  gap: 7px;
 }
 .vault-choices button {
   cursor: pointer;
-  display: flex;
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) 18px;
+  text-align: left;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid #394967;
-  background: #0b111f;
+  gap: 9px;
+  border: 2px solid #344554;
+  background: linear-gradient(95deg, #14212c, #0c151e);
   color: #e2eafb;
-  padding: 6px 1px;
+  padding: 8px 10px;
+  font-size: 18px;
+  min-height: 63px;
+  line-height: 1.05;
+}
+.vault-choices button b {
+  display: grid;
+  place-content: center;
+  border: 2px solid #5a6976;
+  height: 18px;
+}
+.vault-choices button[aria-pressed="true"] b {
+  border-color: var(--vault-gold);
+  background: var(--vault-gold);
+  color: #1f1b1a;
+}
+.vault-choices .pixel-vial {
+  justify-self: center;
+  scale: 1.4;
+}
+.vault-control .vault-choices small {
+  line-height: 1.12;
   font-size: 16px;
-  min-height: 46px;
+  font-weight: 400;
+  color: #c9dbe1;
 }
 .vault-choices button[aria-pressed="true"] {
   color: #ffe9b3;
@@ -542,9 +795,6 @@
 .treasure-ready:hover {
   filter: brightness(1.11);
 }
-.vault-control .button.gold:active {
-  transform: translateY(2px);
-}
 .treasure-hero,
 .treasure-bag > div {
   display: flex;
@@ -567,16 +817,25 @@
   border-radius: 0;
 }
 .treasure-bag summary {
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   color: var(--vault-gold);
   font-size: 16px;
 }
 .treasure-bag > div {
-  margin-top: 8px;
+  flex-wrap: wrap;
+  padding-block: 6px;
+  border-top: 1px solid var(--vault-rim);
+}
+.vault-compare {
+  order: 1;
+  width: 100%;
 }
 .treasure-bag .button {
   padding: 6px;
-  min-height: 38px;
+  min-width: 44px;
+  min-height: 44px;
   flex-shrink: 0;
 }
 .treasure-offer .gear-details {
@@ -716,8 +975,26 @@
 }
 @media (max-width: 370px) {
   .vault-choices button {
+    padding: 8px;
+    gap: 6px;
+  }
+  .vault-steps {
+    font-size: 15px;
+  }
+  .vault-control .vault-choices small {
+    font-size: 15px;
+  }
+  .vault-controls-heading p {
     font-size: 14px;
-    gap: 3px;
+  }
+  .vault-purse {
+    font-size: 14px;
+  }
+  .vault-control .council-votes {
+    grid-template-columns: 1fr;
+  }
+  .vault-control .council-votes .button {
+    min-height: 46px;
   }
   .vault-control > section {
     padding-inline: 7px;

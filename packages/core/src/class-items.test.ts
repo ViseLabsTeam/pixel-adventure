@@ -10,7 +10,7 @@ import {
   type Game,
 } from "./index";
 
-function party() {
+function party(last: ClassId = "bard") {
   let game = createGame("class-items", "ABC234", prototype);
   for (const classId of [
     "paladin",
@@ -18,7 +18,7 @@ function party() {
     "warrior",
     "archer",
     "druid",
-    "bard",
+    last,
   ] as const)
     game = addPlayer(game, classId, classId, classId, prototype);
   return resolve(game, null, { type: "START" }, prototype, () => 1);
@@ -52,7 +52,7 @@ describe("objetos restringidos por clase", () => {
   it.each(Object.keys(prototype.classes) as ClassId[])(
     "impide que %s tenga equipo de cualquiera de las otras clases",
     (classId) => {
-      const game = party();
+      const game = party(classId === "necromancer" ? classId : "bard");
       const player = game.players.find((p) => p.classId === classId)!;
       freeBag(game, player.id);
       game.activePlayerId = player.id;

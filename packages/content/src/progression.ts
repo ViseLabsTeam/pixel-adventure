@@ -11,7 +11,86 @@ function talent<K extends string>(
   return { id, name, description, effect, value };
 }
 
+function specialization<K extends string>(
+  id: string,
+  name: string,
+  description: string,
+  effect: K,
+  value: number,
+  condition: "healthy" | "wounded" | "protected" | "always" = "always",
+) {
+  return { ...talent(id, name, description, effect, value), condition };
+}
+
 export const talentTrees = {
+  necromancer: [
+    {
+      name: "Tras el velo",
+      nodes: [
+        talent(
+          "osario",
+          "Osario",
+          "+6 de vida máxima y recuperás 6 de vida.",
+          "maxHp",
+          6,
+        ),
+        talent(
+          "mortaja",
+          "Mortaja",
+          "+2 de resistencia mágica.",
+          "resistance",
+          2,
+        ),
+        talent(
+          "paso-espectral",
+          "Paso espectral",
+          "+1 de esquive.",
+          "dodge",
+          1,
+        ),
+        specialization(
+          "custodio-del-velo",
+          "Custodio del velo",
+          "Diezmo de almas cura hasta 4 PV por espíritu en vez de 2.",
+          "tithe",
+          2,
+        ),
+      ],
+    },
+    {
+      name: "Ritos funerarios",
+      nodes: [
+        talent(
+          "esquirla",
+          "Esquirla",
+          "+2 de daño con Dardo fúnebre.",
+          "basic",
+          2,
+        ),
+        talent(
+          "exhumacion",
+          "Exhumación",
+          "+4 de daño con Alzar a los caídos.",
+          "special",
+          4,
+        ),
+        talent(
+          "toque-de-difuntos",
+          "Toque de difuntos",
+          "+4 de daño con Legión de ultratumba.",
+          "ultimate",
+          4,
+        ),
+        specialization(
+          "senor-del-osario",
+          "Señor del osario",
+          "Tus espíritus infligen 5 de daño en vez de 4.",
+          "spirit",
+          1,
+        ),
+      ],
+    },
+  ],
   druid: [
     {
       name: "Arboleda",
@@ -36,6 +115,14 @@ export const talentTrees = {
           "Florecer eterno restaura hasta 5 de vida extra por personaje.",
           "support",
           5,
+        ),
+        specialization(
+          "guardabosques",
+          "Guardabosques",
+          "Con la mitad de vida o menos, Florecer eterno cura hasta 7 PV extra a cada aliado, incluyéndote.",
+          "support",
+          7,
+          "wounded",
         ),
       ],
     },
@@ -63,6 +150,14 @@ export const talentTrees = {
           "ultimate",
           6,
         ),
+        specialization(
+          "espina-roja",
+          "Espina roja",
+          "Con más de la mitad de vida, Raíces ancestrales suma 6 de daño.",
+          "special",
+          6,
+          "healthy",
+        ),
       ],
     },
   ],
@@ -82,6 +177,13 @@ export const talentTrees = {
           "bis",
           "Bis",
           "Himno de valor otorga 25 de recurso extra a cada aliado.",
+          "support",
+          25,
+        ),
+        specialization(
+          "trovador-real",
+          "Trovador real",
+          "Himno de valor restaura hasta 25 de recurso extra a cada compañero.",
           "support",
           25,
         ),
@@ -111,6 +213,13 @@ export const talentTrees = {
           "ultimate",
           4,
         ),
+        specialization(
+          "voz-del-trueno",
+          "Voz del trueno",
+          "Acorde de trueno suma 5 de daño a cada blanco secundario.",
+          "secondary",
+          5,
+        ),
       ],
     },
   ],
@@ -139,6 +248,14 @@ export const talentTrees = {
           "wardHealing",
           6,
         ),
+        specialization(
+          "hospitalario",
+          "Hospitalario",
+          "Con la mitad de vida o menos, Impacto consagrado cura hasta 8 PV extra a cada héroe protegido.",
+          "wardHealing",
+          8,
+          "wounded",
+        ),
       ],
     },
     {
@@ -164,6 +281,14 @@ export const talentTrees = {
           "+5 de daño a cada enemigo alcanzado por Juicio del guardián.",
           "ultimate",
           5,
+        ),
+        specialization(
+          "justiciero",
+          "Justiciero",
+          "Mientras estés bajo Impacto consagrado, sumás 6 de daño al contraatacar.",
+          "counter",
+          6,
+          "protected",
         ),
       ],
     },
@@ -193,6 +318,14 @@ export const talentTrees = {
           "special",
           6,
         ),
+        specialization(
+          "berserker",
+          "Berserker",
+          "Con la mitad de vida o menos, Corte de espada suma 6 de daño.",
+          "basic",
+          6,
+          "wounded",
+        ),
       ],
     },
     {
@@ -210,6 +343,13 @@ export const talentTrees = {
           "magma",
           "Magma",
           "Los enemigos que entran en tu fisura reciben 6 de daño en vez de 3.",
+          "fissure",
+          3,
+        ),
+        specialization(
+          "forjador",
+          "Forjador",
+          "Cada enemigo que entra en tu fisura recibe 9 de daño en vez de 6.",
           "fissure",
           3,
         ),
@@ -235,6 +375,13 @@ export const talentTrees = {
           "reaction",
           4,
         ),
+        specialization(
+          "alquimista",
+          "Alquimista",
+          "Una reacción elemental suma 5 de daño directo adicional.",
+          "reaction",
+          5,
+        ),
       ],
     },
     {
@@ -254,6 +401,13 @@ export const talentTrees = {
           "Cada salto de Sobrecarga arcana suma 2 de daño acumulativo. El primer salto suma 2, el segundo 4 y el tercero 6.",
           "jump",
           2,
+        ),
+        specialization(
+          "tormentario",
+          "Heraldo del rayo",
+          "Cada salto de Sobrecarga arcana pasa de sumar 2 a sumar 3 de daño acumulativo.",
+          "jump",
+          1,
         ),
       ],
     },
@@ -283,6 +437,14 @@ export const talentTrees = {
           "secondary",
           5,
         ),
+        specialization(
+          "halcon",
+          "Halcón",
+          "Con más de la mitad de vida, Disparo triple suma 5 de daño total.",
+          "special",
+          5,
+          "healthy",
+        ),
       ],
     },
     {
@@ -302,6 +464,14 @@ export const talentTrees = {
           "+5 de daño al contraatacar.",
           "counter",
           5,
+        ),
+        specialization(
+          "acechadora",
+          "Acechadora",
+          "Con la mitad de vida o menos, sumás 7 de daño al contraatacar.",
+          "counter",
+          7,
+          "wounded",
         ),
       ],
     },

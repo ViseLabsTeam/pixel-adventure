@@ -10,6 +10,16 @@ const event = (id: string, kind: string): GameEvent => ({
 });
 
 describe("recentActionEvents", () => {
+  it("no arrastra descartes del tesoro al siguiente combate", () => {
+    const attack = event("golpe", "ATTACK");
+    expect(
+      recentActionEvents([
+        event("pieza", "DISCARD"),
+        event("paño", "ROOM_START"),
+        attack,
+      ]),
+    ).toEqual([attack]);
+  });
   it("incluye la apertura manual y el obelisco sin desplazar acciones por botín automático", () => {
     const loot = { ...event("lunar", "LOOT"), actorId: "player" };
     const obelisk = event("marea", "OBELISK");

@@ -1,4 +1,5 @@
 import { movementStepMs } from "@umbral/content";
+import { drawHost } from "./host-art";
 import { designs as oldDesigns } from "../animation/enemy-designs";
 
 type Kind =
@@ -378,6 +379,7 @@ export function forgeActor(kind: Kind) {
 }
 export const designs = {
   ...oldDesigns,
+  host: { range: 3, draw: drawHost },
   "ash-miner": { range: 1, draw: forgeActor("ash-miner") },
   "iron-warden": { range: 1, draw: forgeActor("iron-warden") },
   "ember-smith": { range: 2, draw: forgeActor("ember-smith") },

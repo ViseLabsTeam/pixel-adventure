@@ -1,8 +1,21 @@
 import type { ClassId } from "./public";
 
 export const magicWeapon = (id: ClassId) =>
-  id === "mage" || id === "druid" || id === "bard";
+  id === "mage" || id === "druid" || id === "bard" || id === "necromancer";
 const sets = {
+  necromancer: {
+    name: "Vigilia del osario",
+    pieces: [
+      "Capucha de luto",
+      "Botas del sepulturero",
+      "Sudario de medianoche",
+      "Vara de hueso",
+      "Cetro del osario",
+      "Réquiem",
+    ],
+    two: { stat: "resistance", value: 1 },
+    four: { stat: "magicDamage", value: 3 },
+  },
   druid: {
     name: "Bosque primigenio",
     pieces: [

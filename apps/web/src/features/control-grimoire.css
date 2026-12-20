@@ -1,0 +1,424 @@
+/* Una sola acción iluminada. Los colores de cada dado y clase se conservan. */
+.app .controller.grimoire {
+  --ink: #101820;
+  --gold: #f1c76b;
+  --edge: #755d3f;
+  --plate: linear-gradient(120deg, #222e35, var(--ink));
+  --inlay: inset 0 2px #fff4db0e, inset 0 -2px #040910b3;
+  background: repeating-linear-gradient(
+    0deg,
+    #1a1514 0 2px,
+    #211a16 2px 5px,
+    #191411 5px 9px
+  );
+  color: #f4e6bf;
+}
+.app .grimoire .controller-tabs button {
+  min-height: 44px;
+  font-size: 14px;
+}
+.app .grimoire .controller-tabs button[aria-selected="true"] {
+  color: #ffe5a7;
+  background: linear-gradient(#604128, #35271d);
+  box-shadow:
+    inset 0 2px #a67741,
+    inset 0 -2px #e4b368;
+}
+.grimoire .turn-banner > div:first-of-type {
+  margin-right: auto;
+}
+.app .grimoire .turn-banner > button {
+  min-height: 44px;
+  font-size: 13px;
+  border-radius: 1px;
+}
+.app .grimoire .character-screen .character-card {
+  border-radius: 1px;
+  border-color: #b7925e;
+  background:
+    radial-gradient(
+      ellipse 37% 100% at 85% 72%,
+      color-mix(in srgb, var(--hero-light) 24%, transparent),
+      transparent
+    ),
+    linear-gradient(125deg, #202f39, #101820);
+  box-shadow:
+    inset 0 0 0 2px #0a1119,
+    inset 0 0 0 3px #93744754;
+}
+.grimoire .character-card::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 2px;
+  background:
+    linear-gradient(#efc77a 0 0) top left,
+    linear-gradient(#efc77a 0 0) top right,
+    linear-gradient(#efc77a 0 0) bottom left,
+    linear-gradient(#efc77a 0 0) bottom right;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+}
+.grimoire .turn-advice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 9px;
+  gap: 6px;
+  background: #17252c;
+  border-block: 1px solid #756245;
+  color: #d8e5e0;
+  line-height: 1.05;
+  font-size: 17px;
+}
+.grimoire .turn-advice[data-active="true"] {
+  background: linear-gradient(95deg, #4e3520, #241e1d);
+  color: #ffe7a7;
+  border-color: #c4904d;
+}
+.grimoire .turn-advice[data-danger="true"] {
+  background: #511e22;
+  border-color: #fa7264;
+  color: #ffdbc3;
+}
+.app .grimoire [role="timer"] {
+  flex: none;
+  font-size: 19px;
+  color: #f4e6bf;
+}
+.app .grimoire [role="timer"][data-urgent="true"] {
+  color: #ff8778;
+}
+.app .grimoire .control-columns > .panel {
+  background: var(--plate);
+  border-color: #615243;
+  border-radius: 1px;
+}
+.app .grimoire .control-columns > .panel[data-ready="true"] {
+  border-color: #ac8657;
+  box-shadow: var(--inlay);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.reduced-motion)
+    .grimoire
+    .control-columns
+    button:not(.button):enabled:active {
+    transform: translateY(2px);
+  }
+}
+.grimoire
+  .control-columns
+  :is(
+    .dpad[data-recommended="true"] button,
+    button[data-recommended="true"],
+    .attack-dice-pair button:enabled
+  ) {
+  border: 1px solid var(--gold);
+  border-radius: 1px;
+  background: linear-gradient(#634220, #3d2819);
+  box-shadow:
+    inset 0 2px #ffe79457,
+    inset 0 -3px #150b06;
+}
+.grimoire .control-columns .attack-panel button:disabled {
+  opacity: 0.68;
+}
+.grimoire .control-columns .attack-panel .target-list button {
+  font-size: 14px;
+  min-height: 44px;
+  line-height: 1;
+  border-radius: 1px;
+}
+.grimoire .control-columns .attack-panel .target-list button :is(small, b) {
+  font-size: 12px;
+}
+.grimoire .control-columns .attack-panel .skill-key {
+  min-height: 48px;
+  font-size: 12px;
+  border-radius: 1px;
+}
+.grimoire .skill-caption {
+  font-size: 13px;
+}
+.grimoire .control-columns .skill-key svg {
+  width: 22px;
+  height: 22px;
+}
+.app .grimoire .controller-footer {
+  background: #101820;
+  height: auto;
+  min-height: 44px;
+  padding: 0 0 0 6px;
+}
+.app .grimoire .controller-footer > span {
+  font-size: 13px;
+}
+.app .grimoire .controller-footer > button {
+  min-height: 44px;
+  border-radius: 1px;
+}
+.app .grimoire .controller-footer .end-turn {
+  background: linear-gradient(#3c4850, #202932);
+  border-color: #77828a;
+  box-shadow: var(--inlay);
+  color: #e5ebed;
+  font-size: 13px;
+}
+.grimoire .watch-panel {
+  grid-area: 2 / 2 / 4 / 3;
+  flex: 1 0 auto;
+  padding: 16px 10px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  text-align: center;
+  border: 1px solid var(--edge);
+  box-shadow:
+    inset 0 0 0 3px #0a1119,
+    inset 0 0 0 4px #75624570;
+  background: radial-gradient(ellipse at 50% 25%, #233b43, #101820 80%);
+}
+.grimoire .watch-panel :is(h2, strong) {
+  font-size: 22px;
+  color: #f1c76b;
+}
+.grimoire .watch-panel p {
+  max-width: 34ch;
+  margin: 0;
+  font-size: 16px;
+}
+.grimoire .watch-panel ol {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.grimoire .watch-panel li {
+  display: grid;
+  gap: 4px;
+  flex: 0 1 92px;
+  min-width: 0;
+  border: 1px solid #85724a;
+  background: #101820;
+  padding: 5px 0;
+}
+.grimoire .watch-panel li[aria-current="step"] {
+  background: #47331f;
+  box-shadow: inset 0 -3px #f1c76b;
+  border-color: #f1c76b;
+}
+.grimoire .watch-panel li[data-fallen="true"] {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.grimoire .watch-panel img {
+  width: 100%;
+  min-width: 0;
+  height: 88px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.grimoire .watch-panel .combo-hint summary {
+  font-size: 17px;
+  min-height: 44px;
+  padding: 10px;
+  border: 1px solid #755d3f;
+  background: #2e241a;
+}
+@media (max-width: 700px) {
+  .app .grimoire .character-screen .character-card {
+    flex: 0 0 clamp(102px, 16dvh, 146px);
+    min-height: 102px;
+    padding: 6px 10px;
+  }
+  .grimoire .character-screen .character-card .character-copy,
+  .grimoire .character-screen .character-card .resource-bar {
+    width: 70%;
+  }
+  .grimoire .character-screen .character-card > img {
+    height: calc(100% - 10px);
+    max-width: 26%;
+    right: 2%;
+    bottom: 5px;
+  }
+  .grimoire .character-card::before {
+    width: 19%;
+    top: 50%;
+  }
+  .grimoire .character-card .hero-identity .level-button {
+    min-height: 44px;
+    font-size: 13px;
+    width: 82px;
+  }
+  .grimoire .character-card .level-button small,
+  .grimoire .character-card .health-wrap > span,
+  .grimoire .character-card .health-wrap strong,
+  .grimoire .character-card .resource-caption {
+    font-size: 11px;
+  }
+  .grimoire .character-card .eyebrow {
+    font-size: 10px;
+  }
+  .app .grimoire .turn-banner {
+    padding: 2px 4px;
+    gap: 3px;
+  }
+  .app .grimoire .turn-banner > div > strong {
+    font-size: 15px;
+  }
+  .app .grimoire .turn-banner > div > small {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  .grimoire .turn-banner .status-toggle {
+    max-width: 22%;
+  }
+  .grimoire .turn-banner .status-toggle .status-badges {
+    max-height: 2.5em;
+    overflow: auto;
+  }
+  .grimoire .turn-advice {
+    font-size: 15px;
+  }
+  .grimoire .character-screen .control-columns {
+    flex: 1 0 240px;
+    min-height: 240px;
+    grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
+  }
+  .grimoire .control-columns .panel-heading h2 {
+    font-size: 15px;
+  }
+  .grimoire .control-columns .panel-heading > span {
+    font-size: 10px;
+  }
+  .app .grimoire .control-columns > .panel {
+    padding: 5px;
+  }
+  .grimoire .control-columns .movement-panel .dice-button {
+    width: 100%;
+    min-height: 56px;
+    margin: auto;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    gap: 4px;
+  }
+  .grimoire .control-columns .movement-panel .dice-button .die-button-icon {
+    width: 48px;
+    height: 48px;
+    margin: 0;
+  }
+  .grimoire .control-columns .die-button-label {
+    font-size: 15px;
+  }
+  .grimoire .control-columns .attack-die .die-button-icon {
+    height: 40px;
+  }
+  .grimoire .control-columns .attack-die > span:last-child {
+    font-size: 13px;
+  }
+  .grimoire .control-columns .movement-panel .dpad {
+    grid-template: repeat(3, 44px) / repeat(3, 44px);
+    gap: 2px;
+  }
+  .grimoire .control-columns .movement-panel .dpad button {
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: 1px;
+  }
+  .grimoire .control-columns .attack-panel .target-list {
+    max-height: none;
+    min-height: 44px;
+  }
+  .grimoire .control-columns .attack-panel .combo-hint {
+    flex: none;
+    margin: 0;
+  }
+  .grimoire .control-columns .attack-panel {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .grimoire .control-columns .combo-hint[open] {
+    padding: 5px;
+    background: #15232a;
+    border-bottom: 2px solid var(--gold);
+    font-size: 14px;
+  }
+  .grimoire .control-columns .combo-hint summary {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .grimoire .character-screen .potion-panel {
+    padding: 3px 4px;
+  }
+  .grimoire .potion-panel[data-tonic="false"] .panel-heading {
+    display: none;
+  }
+  .grimoire .potion-panel .quick-items button {
+    min-height: 44px;
+  }
+  .grimoire .potion-panel .quick-items button span {
+    font-size: 11px;
+    white-space: normal;
+    line-height: 1;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 700px) and (max-height: 735px) {
+  .grimoire .control-columns .attack-panel .combined-attack {
+    grid-template-columns: 30px 30px minmax(0, 1fr);
+    align-items: center;
+    min-height: 44px;
+    gap: 3px;
+  }
+  .grimoire .control-columns .combined-attack .die-button-icon {
+    height: 32px;
+  }
+  .grimoire .control-columns .combined-attack > span:last-child {
+    grid-column: auto;
+    line-height: 1;
+  }
+  .grimoire
+    .control-columns
+    .attack-panel:has(.combo-hint)
+    .panel-heading:has(> span:only-of-type):not(:has(button)) {
+    display: none;
+  }
+}
+@media (max-width: 700px) and (max-height: 690px) {
+  .app .grimoire .character-screen {
+    gap: 3px;
+  }
+  .grimoire .character-screen .control-columns {
+    flex-basis: 224px;
+    min-height: 224px;
+  }
+  .app .grimoire .control-columns > .panel {
+    padding-block: 3px;
+  }
+  .app .grimoire .control-columns .panel-heading {
+    margin-bottom: 2px;
+  }
+  .grimoire .control-columns .movement-panel .dice-button {
+    min-height: 50px;
+  }
+}
+@media (max-width: 344px) {
+  .app .grimoire .controller-tabs button {
+    font-size: 12px;
+  }
+  .grimoire .character-screen .control-columns {
+    grid-template-columns: 146px minmax(0, 1fr);
+  }
+  .app .grimoire .turn-banner > button {
+    font-size: 11px;
+    padding-inline: 2px;
+  }
+  .app .grimoire .control-columns > .panel {
+    padding-inline: 3px;
+  }
+}

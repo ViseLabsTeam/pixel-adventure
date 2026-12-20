@@ -1,5 +1,10 @@
 import type { Preferences } from "./shared";
-import { playScore, stopScore, type Theme } from "./table-sound-music";
+import {
+  playScore,
+  stopScore,
+  type Theme,
+  type Tension,
+} from "./table-sound-music";
 import ranges from "../../../../assets/audio/generated/actions.json";
 
 type Individual = "damage" | "equip" | "unequip" | "heal";
@@ -34,13 +39,20 @@ let enabled = true;
 let volume = 0.3;
 let playbackGeneration = 0;
 let theme: Theme | undefined;
+let tension: Tension = "steady";
 const buffers = new Map<Bank, Promise<AudioBuffer | null>>();
 const voices = new Map<AudioBufferSourceNode, GainNode>();
 
 function audioContext(): AudioContext | undefined {
-  if (context) return context;
+  if (context && context.state !== "closed") return context;
   try {
-    context = new AudioContext();
+    const audio = new AudioContext();
+    context = audio;
+    audio.onstatechange = () => {
+      if (context !== audio) return;
+      if (audio.state === "running") syncTheme();
+      if (audio.state === "closed") silence();
+    };
   } catch {
     return undefined;
   }
@@ -68,20 +80,29 @@ export function preloadTableSounds() {
   if (!enabled || volume === 0) return;
   const audio = audioContext();
   if (!audio) return;
+  syncTheme();
   for (const kind of kinds) void loadBuffer(kind, audio);
 }
 
 export function tableSoundReady() {
   return context?.state === "running";
 }
-export function setTableTheme(next: Theme | undefined) {
+export function setTableTheme(
+  next: Theme | undefined,
+  intensity: Tension = "steady",
+) {
   theme = next;
+  tension = intensity;
+  syncTheme();
+}
+
+function syncTheme() {
   if (!enabled || !volume || !theme) return stopScore();
-  if (context?.state === "running") playScore(context, theme, volume);
+  if (context?.state === "running") playScore(context, theme, volume, tension);
 }
 
 export async function unlockTableSound() {
-  if (!enabled) return false;
+  if (!enabled || !volume) return false;
   const audio = audioContext();
   if (!audio) return false;
   try {
@@ -91,13 +112,18 @@ export async function unlockTableSound() {
   }
   if (audio.state !== "running") return false;
   preloadTableSounds();
-  setTableTheme(theme);
   return true;
 }
 
 export function stopTableSounds() {
-  playbackGeneration++;
   theme = undefined;
+  tension = "steady";
+  silence();
+}
+
+// El silencio temporal conserva el tema solicitado, salir de la mesa lo olvida.
+function silence() {
+  playbackGeneration++;
   stopScore();
   for (const [source, gain] of voices) {
     source.onended = null;
@@ -117,8 +143,9 @@ export function configureTableSounds(preferences: Preferences) {
   volume = Number.isFinite(preferences.volume)
     ? Math.max(0, Math.min(1, preferences.volume))
     : 0;
-  if (!enabled || volume === 0) stopTableSounds();
-  else for (const gain of voices.values()) gain.gain.value = volume * 0.5;
+  if (!enabled || volume === 0) return silence();
+  syncTheme();
+  for (const gain of voices.values()) gain.gain.value = volume * 0.5;
 }
 
 function inAtlas(kind: TableSoundKind): kind is keyof typeof ranges {

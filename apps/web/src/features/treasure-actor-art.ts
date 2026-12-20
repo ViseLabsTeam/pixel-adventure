@@ -312,6 +312,23 @@ const loot = {
     "kAgk",
     ".kk",
   ],
+  necromancer: [
+    ".........kzk",
+    ".......kkzmzkk",
+    "......kiwjzjwik",
+    "......kwiiwiwik",
+    "......kikkiikkk",
+    "......kilikilik",
+    ".......kikikik",
+    "......kcgkkk",
+    "......kqck",
+    ".....kcgk",
+    "....kqck",
+    "...kcgk",
+    "..kqck",
+    ".kcgk",
+    ".kk",
+  ],
   druid: [
     "......k.....kk",
     ".....kUk.A.kLk",
@@ -380,6 +397,7 @@ const trims = {
   paladin: { l: "h", b: "g", s: "o" },
   druid: { l: "U", b: "L", s: "G" },
   bard: { l: "h", b: "v", s: "p" },
+  necromancer: { l: "j", b: "p", s: "d" },
   mage: { l: "z", b: "j", s: "p" },
   archer: { l: "u", b: "a", s: "t" },
 };
@@ -393,12 +411,24 @@ function prizeArt(hero: Traveler, item: Reward) {
         row.replace(/z/g, "U").replace(/j/g, "L").replace(/p/g, "G"),
       );
     if (hero === "bard") return loot.hat;
+    if (hero === "necromancer")
+      return loot.hood.map((row) =>
+        row
+          .replace(/t/g, "p")
+          .replace(/a/g, "j")
+          .replace(/n/g, "d")
+          .replace(/u/g, "z"),
+      );
     if (hero === "archer") return loot.hood;
     if (hero === "warrior") return loot.helmet;
   }
   if (item.slot === "chest" && hero === "druid")
     return loot.robe.map((row) =>
       row.replace(/j/g, "L").replace(/p/g, "G").replace(/z/g, "U"),
+    );
+  if (item.slot === "chest" && hero === "necromancer")
+    return loot.robe.map((row) =>
+      row.replace(/p/g, "d").replace(/j/g, "p").replace(/z/g, "j"),
     );
   if (item.slot === "chest" && hero === "mage") return loot.robe;
   return loot[item.slot ?? "potion"].map((row) =>

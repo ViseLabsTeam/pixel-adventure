@@ -17,7 +17,7 @@ function start() {
   g = addPlayer(g, "war", "Sol", "warrior", prototype);
   g = addPlayer(g, "mag", "Luz", "mage", prototype);
   g = resolve(g, null, { type: "START" }, prototype, () => 1);
-  g.enemies[1].hp = 0;
+  for (const enemy of g.enemies.slice(1)) enemy.hp = 0;
   g.activePlayerId = "mag";
   return g;
 }

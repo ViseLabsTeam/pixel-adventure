@@ -13,7 +13,7 @@ export function dungeonKey(game: GameView | null) {
 // Socket refreshes and other players' commands must not restart the timer.
 export function useRoomVictory(game: GameView | null) {
   const key = dungeonKey(game);
-  const cleared = !!game?.dungeon?.treasure;
+  const cleared = !!game?.dungeon?.treasure && !game.abyss;
   const [fought, setFought] = useState<string | null>(null);
   const visible = !!key && fought === key && cleared && !game?.animationPending;
   useEffect(() => {

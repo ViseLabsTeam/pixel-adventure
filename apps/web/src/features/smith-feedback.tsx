@@ -19,7 +19,10 @@ import "./smith-feedback.css";
 
 export const smithStrikes = [120, 560, 1000] as const;
 
-export function newEngravings(previous: GameView | undefined, game: GameView) {
+export function newEngravings(
+  previous: GameView | undefined,
+  game: GameView,
+): { playerId: string; choice: string }[] {
   if (
     !previous ||
     previous.id !== game.id ||
@@ -27,10 +30,17 @@ export function newEngravings(previous: GameView | undefined, game: GameView) {
     !game.dungeon?.treasure ||
     !previous.dungeon?.treasure ||
     previous.dungeon.room !== game.dungeon.room ||
-    previous.roadStop?.kind !== "smith" ||
-    game.roadStop?.kind !== "smith" ||
     previous.revision >= game.revision
   )
+    return [];
+  if (game.abyss && previous.abyss?.wave === game.abyss.wave) {
+    const past = previous.abyss.purchases;
+    return game.abyss.purchases
+      .slice(past.length)
+      .filter((b) => b.service === "weapon" || b.service === "chest")
+      .map(({ playerId, service }) => ({ playerId, choice: service }));
+  }
+  if (previous.roadStop?.kind !== "smith" || game.roadStop?.kind !== "smith")
     return [];
   const seen = new Set(previous.roadStop.deals.map((d) => d.playerId));
   return game.roadStop.deals.filter(
@@ -179,8 +189,14 @@ export function SmithFeedback({
       <div>
         <b>{travelerName(player, game.players.length)}</b>
         <span>
-          {active.choice === "weapon" ? "Arma" : "Pecho"} · Runa grabada
+          {active.choice === "weapon" ? "Arma" : "Pecho"} ·{" "}
+          {hit === smithStrikes.length ? "Runa grabada" : "Grabando runa"}
         </span>
+        <div className="smith-notches" aria-hidden>
+          {smithStrikes.map((ms, i) => (
+            <i key={ms} data-lit={hit > i} />
+          ))}
+        </div>
       </div>
     </div>
   );

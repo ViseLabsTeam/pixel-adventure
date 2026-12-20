@@ -573,6 +573,54 @@ cue(
   tone(0.003, 0.31, 2997, 2996, 0.24, 1.32, 0.001),
   tone(0.003, 0.29, 3011, 3010, 0.16, 1.57, 0.001),
 );
+// Pasos de tela y hueso. Las voces desafinadas suben antes de la descarga.
+const choir = (at, hz, length) =>
+  [0.994, 1.006, 1.5, 2].map((ratio, i) =>
+    tone(
+      at + i * 0.027,
+      length,
+      hz * 0.7 * ratio,
+      hz * ratio,
+      0.22 - i * 0.027,
+      1.7,
+      0.09,
+      2,
+    ),
+  );
+cue(
+  "necromancerStep",
+  thump(0, 134, 0.32),
+  air(0.01, 0.16, 900, 0.16),
+  ...click(0.068, 640),
+);
+cue(
+  "necromancerBasic",
+  air(0, 0.16, 3600, 0.27),
+  tone(0, 0.41, 930, 148, 0.38, 2),
+  bell(0.12, 415, 0.47, 0.15),
+);
+cue(
+  "necromancerSpecial",
+  ...choir(0, 196, 0.83),
+  ...click(0.11, 488),
+  ...click(0.18, 610),
+  bell(0.32, 831, 0.61, 0.19),
+);
+cue(
+  "necromancerUltimate",
+  ...choir(0, 123, 1.36),
+  ...choir(0.22, 185, 1.12),
+  ...rumble(0.46),
+  bell(0.62, 740, 1, 0.18),
+  bell(0.79, 987, 0.75, 0.14),
+);
+cue(
+  "spiritStrike",
+  air(0, 0.24, 2200, 0.24),
+  tone(0.025, 0.28, 739, 329, 0.29, 1.55),
+  thump(0.16, 137, 0.34),
+);
+cue("spiritTithe", bell(0, 494, 0.36, 0.17), bell(0.09, 740, 0.44, 0.18));
 const atlas = wave(cursor / sampleRate, () => 0);
 Buffer.concat(bank).copy(atlas, 44);
 await writeFile(resolve(output, "actions.wav"), atlas);

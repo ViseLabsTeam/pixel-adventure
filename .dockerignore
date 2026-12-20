@@ -10,3 +10,4 @@ playwright-report
 .tools
 artifacts
 tmp
+.umbral-lan

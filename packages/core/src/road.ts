@@ -1,6 +1,8 @@
 import type { Content, Dice, Game, Player } from "./index";
 import { requireRule } from "./rule-error";
 import { addEvent } from "./combat";
+import { validateCouncil, type Council } from "./council";
+import { discover, validateDiscovery, type Discovery } from "./secret-room";
 
 const stops = [
   "merchant",
@@ -21,9 +23,12 @@ const choices = {
 type Kind = (typeof stops)[number];
 export type RoadChoice = (typeof choices)[Kind][number];
 export interface RoadStop {
+  discovery?: Discovery;
   kind: Kind;
+  council?: Council;
   deals: { playerId: string; choice: RoadChoice; result: string }[];
 }
+export const stopIndex = (stop: RoadStop) => stops.indexOf(stop.kind);
 
 function checkRoll(dice: Dice, sides: number) {
   const value = dice(sides);
@@ -37,16 +42,29 @@ function checkRoll(dice: Dice, sides: number) {
 
 // Draw once in the same transaction as the last enemy's defeat.
 export function beginStop(game: Game, dice: Dice) {
+  if (game.dungeon) delete game.dungeon.bloodPact;
   for (const p of game.players) delete p.boon;
   if (game.stage === 3 && game.dungeon?.room === 3) return;
   game.roadStop = { kind: stops[checkRoll(dice, stops.length) - 1], deals: [] };
+  discover(game, dice);
 }
 
 export function leaveStop(game: Game) {
+  const c = game.roadStop?.council;
+  const pact =
+    c?.result === "passed" && (c.kind === "curse" || c.kind === "altar");
+  if (pact && c.kind === "altar") game.dungeon!.bloodPact = true;
   delete game.roadStop;
   for (const p of game.players) {
-    if (p.boon === "bite" || p.boon === "fury")
-      p.hp = Math.max(1, Math.floor(p.hp * 0.75));
+    const personal = p.boon === "bite" ? 45 : p.boon === "fury" ? 60 : 100;
+    // Un único redondeo sobre la vida ya restaurada. Los pactos anteriores
+    // al combate táctico mantienen el coste con el que se aceptaron.
+    const percent = game.tactical
+      ? (personal * (pact ? 60 : 100)) / 100
+      : pact || personal < 100
+        ? 75
+        : 100;
+    p.hp = Math.max(1, Math.floor((p.hp * percent) / 100));
   }
 }
 
@@ -76,7 +94,9 @@ function rewardId(
 }
 
 export function validateRoad(game: Game) {
+  validateDiscovery(game);
   const stop = game.roadStop;
+  validateCouncil(game, stop ? stopIndex(stop) : -1);
   const d = game.dungeon;
   const check = (valid: boolean) =>
     requireRule(
@@ -218,7 +238,9 @@ export function makeDeal(
     }
     case "sacrifice":
       player.boon = "fury";
-      result = "Pacto · 75% de vida inicial y +4 de daño";
+      result = game.tactical
+        ? "Pacto · −40% de vida inicial y +4 de daño"
+        : "Pacto · 75% de vida inicial y +4 de daño";
       break;
     case "weapon":
     case "chest": {
@@ -255,7 +277,11 @@ export function makeDeal(
         result = "Botín legendario · " + game.items[id].name;
       } else {
         player.boon = "bite";
-        result = "Mordida · 75% de vida inicial";
+        if (game.tactical) {
+          const loss = Math.min(player.coins ?? 0, 2);
+          player.coins = (player.coins ?? 0) - loss;
+          result = `Mordida · −55% de vida inicial · −${loss} ${loss === 1 ? "moneda" : "monedas"}`;
+        } else result = "Mordida · 75% de vida inicial";
       }
       break;
   }
@@ -274,8 +300,28 @@ export function recordResults(input: Game, game: Game) {
     if (!s) continue;
     const prev = input.players.find((v) => v.id === p.id)!;
     const mine = events.filter((e) => e.actorId === p.id);
+    // Solo cuentan las acciones resueltas, nunca las órdenes reservadas.
+    for (const event of mine) {
+      if (event.kind === "COUNTER") s.counters = (s.counters ?? 0) + 1;
+      if (event.kind === "WALL_BREAK") s.wallsBroken = (s.wallsBroken ?? 0) + 1;
+      if (
+        event.kind === "REVIVE" &&
+        event.targetId !== p.id &&
+        game.players.some((ally) => ally.id === event.targetId)
+      )
+        s.revives = (s.revives ?? 0) + 1;
+    }
+    const dodges = events.filter(
+      (e) => e.kind === "MISS" && e.targetId === p.id && e.outcome === "dodge",
+    ).length;
+    if (dodges) s.dodges = (s.dodges ?? 0) + dodges;
     const healed = mine
-      .filter((e) => e.kind === "HEAL" && !e.source)
+      .filter(
+        (e) =>
+          (e.kind === "HEAL" && !e.source) ||
+          e.kind === "REVIVE" ||
+          e.kind === "SPIRIT_TITHE",
+      )
       .reduce((n, e) => n + (e.amount ?? 0), 0);
     const personal = mine.some(
       (e) => e.source === "POTION" || e.source === "FOUNTAIN",

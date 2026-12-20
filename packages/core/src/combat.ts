@@ -1,5 +1,7 @@
 import type { Event, Game, Enemy, Player } from "./index";
+import { recordImpact, type Impact } from "./lab-damage";
 import { armor, markedDamage } from "./status-effects";
+import { strikePower } from "./tactical-balance";
 import { clearPath, distance } from "./targeting";
 
 type Defender = { dodge: number; agility: number };
@@ -31,6 +33,19 @@ export function isCritical(d6: number, amount: number) {
   return d6 === 6 && amount > 0;
 }
 
+export function canCounterattack(
+  game: Game,
+  hero: Player,
+  enemy: Enemy,
+  counters: ReadonlySet<string>,
+) {
+  return (
+    !counters.has(hero.id) &&
+    distance(hero, enemy) <= hero.stats.range &&
+    clearPath(game, hero, enemy)
+  );
+}
+
 export function counterattack(
   game: Game,
   hero: Player,
@@ -38,26 +53,21 @@ export function counterattack(
   counters: Set<string>,
   bonus: number,
 ) {
-  if (
-    counters.has(hero.id) ||
-    distance(hero, enemy) > hero.stats.range ||
-    !clearPath(game, hero, enemy)
-  )
-    return;
+  if (!canCounterattack(game, hero, enemy, counters)) return;
   counters.add(hero.id);
   const defense =
     hero.stats.damageType === "magic" ? enemy.resistance : armor(enemy);
-  const amount = markedDamage(
-    enemy,
-    damage(
-      8,
-      1,
-      defense + royalProtection(game, enemy) - bonus,
-      false,
-      hero.stats.damageMultiplier,
-    ),
-  );
-  const lost = damageEnemy(hero, enemy, amount);
+  const guard = defense + royalProtection(game, enemy);
+  const power = strikePower(game, hero);
+  const raw = damage(8, 1, guard - bonus, false, power);
+  const amount = markedDamage(enemy, raw);
+  const lost = damageEnemy(hero, enemy, amount, game, {
+    kind: "Contraataque",
+    defense: guard,
+    flat: bonus,
+    power,
+    note: amount > raw ? "Base fija 8 · Marca ×1,25" : "Base fija 8",
+  });
   reflectCrystal(game, hero, enemy, lost);
   addEvent(
     game,
@@ -108,9 +118,23 @@ export function addEvent(
     ...detail,
   });
 }
-export function damagePlayer(player: Player, amount: number) {
+export function damagePlayer(
+  player: Player,
+  amount: number,
+  game?: Game,
+  detail?: Impact,
+) {
+  const incoming = amount;
+  if (player.comboShield) {
+    const absorbed = Math.min(player.comboShield, amount);
+    amount -= absorbed;
+    player.comboShield -= absorbed;
+    if (!player.comboShield) delete player.comboShield;
+  }
   const lostHp = Math.min(player.hp, amount);
   player.hp -= lostHp;
+  if (game?.labDamage && detail)
+    recordImpact(game, player, lostHp, incoming, detail, incoming - amount);
   if (player.battleStats) player.battleStats.damageTaken += lostHp;
   if (!player.hp) {
     delete player.effects;
@@ -134,7 +158,10 @@ export function reflectCrystal(
       game,
       player,
       "Reflejo de cristal",
-      damagePlayer(player, Math.ceil(lost / 4)),
+      damagePlayer(player, Math.ceil(lost / 4), game, {
+        actorId: enemy.id,
+        kind: "Reflejo de cristal",
+      }),
       enemy.id,
     );
 }
@@ -142,13 +169,35 @@ export function damageEnemy(
   player: Player | undefined,
   enemy: Enemy,
   amount: number,
+  game?: Game,
+  detail?: Impact,
 ) {
   const lostHp = Math.min(enemy.hp, amount);
   enemy.hp -= lostHp;
+  if (game?.labDamage && detail)
+    recordImpact(game, enemy, lostHp, amount, {
+      actorId: player?.id,
+      ...detail,
+    });
   if (!enemy.hp) delete enemy.effects;
-  if (player?.battleStats) {
-    player.battleStats.damageDealt += lostHp;
-    if (lostHp > 0 && enemy.hp === 0) player.battleStats.kills++;
+  if (player) {
+    if (player.battleStats) player.battleStats.damageDealt += lostHp;
+    if (lostHp > 0 && enemy.hp === 0 && !enemy.revived) {
+      if (player.battleStats) player.battleStats.kills++;
+      if (game && player.hp > 0 && player.charm?.kind === "chalice") {
+        const heal = Math.min(3, player.stats.maxHp - player.hp);
+        if (heal > 0) {
+          player.hp += heal;
+          addEvent(
+            game,
+            "HEAL",
+            player.name + " · Cáliz de sangre +" + heal + " PV.",
+            undefined,
+            { actorId: player.id, targetId: player.id, amount: heal },
+          );
+        }
+      }
+    }
   }
   return lostHp;
 }

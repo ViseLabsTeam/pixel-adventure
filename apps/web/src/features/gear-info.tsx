@@ -1,6 +1,5 @@
 import { useRef } from "react";
 import { Gift, Gem, Check } from "lucide-react";
-import { equipmentSlots } from "@umbral/content";
 import type { GameView, ItemView, PlayerView } from "@umbral/protocol";
 import "./gear-info.css";
 
@@ -13,7 +12,7 @@ const rarities = {
   epic: "Épica",
   legendary: "Legendaria",
 };
-const attributes = {
+export const attributes = {
   accuracy: "Precisión",
   agility: "Agilidad",
   dodge: "Esquive",
@@ -24,14 +23,26 @@ const attributes = {
 };
 
 export function rarityName(gear?: Gear) {
+  if (gear?.cursed) return "Legendaria maldita";
   return rarities[gear?.rarity ?? "common"];
 }
 
+export const relicPowers = {
+  accuracy:
+    "Primer filo · +4 de daño a blancos con más de la mitad de su vida.",
+  agility: "Eco veloz · Si tu especial hace daño, recuperás 50 de recurso.",
+  dodge:
+    "Sed de luna · Si hacés daño con un ataque, recuperás hasta 4 PV una vez.",
+};
+
+export function setBonus(set: Gear["set"], required: 2 | 4 | 6) {
+  if (required === 6) return "Si la ulti hace daño, recuperás 50 de recurso.";
+  const bonus = required === 2 ? set.two : set.four;
+  return `+${bonus.value} ${attributes[bonus.stat]}`;
+}
+
 export function equippedCount(equipment: Equipment, items: Items, gear: Gear) {
-  return (
-    Object.keys(equipmentSlots) as (keyof typeof equipmentSlots)[]
-  ).filter((slot) => {
-    const id = equipment[slot];
+  return Object.values(equipment).filter((id) => {
     return id && items[id]?.gear?.set.id === gear.set.id;
   }).length;
 }
@@ -79,19 +90,26 @@ export function GearDetails({
           <div>
             {attributes[gear.affix.stat]} <b>+{gear.affix.value}</b>
           </div>
+          {gear.cursed && (
+            <p className="curse-cost">
+              Maldita · +3 de daño, −2 de armadura y −2 de resistencia mágica
+              mientras esté equipada.
+            </p>
+          )}
+          {gear.rarity === "legendary" &&
+            (!("slot" in item) || item.slot === "weapon") && (
+              <p className="legend-power">{relicPowers[gear.affix.stat]}</p>
+            )}
           <section>
             <h3>
-              {gear.set.name} · {count}/4 equipadas
+              {gear.set.name} · {count}/6 equipadas
             </h3>
-            {([2, 4] as const).map((required) => {
-              const bonus = required === 2 ? gear.set.two : gear.set.four;
-              return (
-                <div key={required} data-active={count >= required}>
-                  {count >= required && <Check aria-label="Activo" size={14} />}
-                  {required} piezas · +{bonus.value} {attributes[bonus.stat]}
-                </div>
-              );
-            })}
+            {([2, 4, 6] as const).map((required) => (
+              <div key={required} data-active={count >= required}>
+                {count >= required && <Check aria-label="Activo" size={14} />}
+                {required} piezas · {setBonus(gear.set, required)}
+              </div>
+            ))}
           </section>
         </>
       )}

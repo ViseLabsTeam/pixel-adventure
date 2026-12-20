@@ -10,10 +10,18 @@ type Effect =
   | "reaction"
   | "counter"
   | "wardHealing"
+  | "spirit"
+  | "tithe"
   | "fissure"
   | "jump"
   | "secondary";
-type Talent = { id: string; name: string; effect: Effect; value: number };
+type Talent = {
+  id: string;
+  name: string;
+  effect: Effect;
+  value: number;
+  condition?: "healthy" | "wounded" | "protected" | "always";
+};
 type Branch = { nodes: readonly Talent[] };
 export interface Progression {
   levelThresholds: readonly number[];
@@ -69,11 +77,27 @@ export function validProgress(player: Player, content: Content) {
   return true;
 }
 
+// Una especialización usa los PV o la protección al resolver el efecto.
+// No se copian bonos al guardado ni se vuelven a sumar al recargar.
+function active(player: Player, condition: Talent["condition"]) {
+  switch (condition) {
+    case "healthy":
+      return player.hp * 2 > player.stats.maxHp;
+    case "wounded":
+      return player.hp > 0 && player.hp * 2 <= player.stats.maxHp;
+    case "protected":
+      return !!player.consecratedBuff;
+    default:
+      return true;
+  }
+}
+
 export function talentBonus(player: Player, content: Content, effect: Effect) {
   let total = 0;
   for (const id of player.progress?.talents ?? []) {
     const node = findTalent(player, content, id)?.node;
-    if (node?.effect === effect) total += node.value;
+    if (node?.effect === effect && active(player, node.condition))
+      total += node.value;
   }
   return total;
 }

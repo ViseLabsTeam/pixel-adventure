@@ -1,6 +1,15 @@
 import { travelerName } from "../ui/party";
+import { chosenPath } from "./talent-menu";
 import { useRef } from "react";
-import { ShieldPlus, Flame, Crosshair, Orbit, Leaf, Music } from "lucide-react";
+import {
+  ShieldPlus,
+  Flame,
+  Crosshair,
+  Orbit,
+  Leaf,
+  Music,
+  Skull,
+} from "lucide-react";
 import type { EnemyView, PlayerView } from "@umbral/protocol";
 import "./status-guide.css";
 
@@ -32,9 +41,9 @@ export const passives = {
     name: "Ojo de halcón",
     Icon: Crosshair,
     color: "#b6ed89",
-    trigger: "Atacá antes de dar el primer paso de tu turno.",
+    trigger: "Atacá sin haberte movido. En Posición elegí «Quedarme aquí».",
     effect:
-      "Ganás 15 puntos porcentuales de acierto, hasta un máximo del 95%, y hacés un 20% más de daño.",
+      "Ganás 6 puntos de zona verde en la ruleta (máximo 38%) y hacés un 20% más de daño.",
   },
   druid: {
     name: "Brote vital",
@@ -51,6 +60,15 @@ export const passives = {
     trigger: "Infligí daño con tu ataque básico.",
     effect:
       "El aliado con menos recurso en el tablero recupera hasta 25 puntos. No podés recibir tu propia bonificación. Los empates se resuelven por orden de turnos.",
+  },
+  necromancer: {
+    name: "Diezmo de almas",
+    Icon: Skull,
+    color: "#d69aff",
+    trigger:
+      "Invocá espíritus con el especial o la ulti. Se sacrifican al terminar su última ronda.",
+    effect:
+      "Recuperás hasta 2 PV por cada espíritu sacrificado, o 4 PV con Custodio del velo. Si caés, los espíritus pierden rondas sin atacar ni curarte.",
   },
   mage: {
     name: "Resonancia elemental",
@@ -89,6 +107,22 @@ export function LivePassive({ player, players, enemies }: GuideProps) {
   if (player.hp <= 0) return <p>Inactiva. Tu personaje ha caído.</p>;
   if (!passive) return <p>Sin datos de la pasiva en esta partida.</p>;
   switch (passive.kind) {
+    case "necromancer":
+      return (
+        <>
+          <p>Espíritus aliados · {passive.spirits}</p>
+          {enemies.map((e) =>
+            e.bound?.sourceId === player.id && e.bound.rounds > 0 ? (
+              <p key={e.id}>
+                {e.name} ·{" "}
+                {e.bound.rounds === 1
+                  ? "Última ronda"
+                  : e.bound.rounds + " rondas"}
+              </p>
+            ) : null,
+          )}
+        </>
+      );
     case "paladin": {
       const allies = players.filter((p) => passive.allyIds.includes(p.id));
       return (
@@ -119,7 +153,7 @@ export function LivePassive({ player, players, enemies }: GuideProps) {
       return (
         <p>
           {passive.focused
-            ? "Activa · +15 puntos de acierto y +20% de daño."
+            ? "Activa · +6 puntos de zona verde y +20% de daño."
             : "Inactiva · Sin bonificación de acierto ni daño."}
         </p>
       );
@@ -168,6 +202,7 @@ export function LivePassive({ player, players, enemies }: GuideProps) {
 export function PassiveGuide(props: GuideProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { name, Icon, color, trigger, effect } = passives[props.player.classId];
+  const path = chosenPath(props.player);
   return (
     <>
       <button
@@ -200,9 +235,15 @@ export function PassiveGuide(props: GuideProps) {
         <section>
           <h3>Cómo se activa</h3>
           <p>{trigger}</p>
-          <h3>Efecto</h3>
+          <h3>Efecto base</h3>
           <p>{effect}</p>
         </section>
+        {path && (
+          <section>
+            <h3>✦ Especialización · {path.name}</h3>
+            <p>{path.description}</p>
+          </section>
+        )}
         {props.player.classId === "mage" &&
           reactions.map(([title, detail]) => (
             <section key={title}>

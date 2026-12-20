@@ -75,6 +75,20 @@ const stamps: Record<
     special: ["M0 2l4 3 4-4 4 4 4-3-3 10H3zM3 13h10v2H3z", "M8 5l2 3-2 2-2-2z"],
     ultimate: [star, bolt],
   },
+  necromancer: {
+    basic: [
+      "M15 1l-2 7-2-2-7 7H1v-3l7-7-1-1z",
+      "M14 2l-4 4-1-2zM2 5h3v2H2zM8 11h2v3H8z",
+    ],
+    special: [
+      "M3 1h10v2h2v7h-3v4H4v-4H1V3h2z",
+      "M3 5h4v4H3zM9 5h4v4H9zM7 9h2v2H7zM5 12h1v3H5zM8 12h1v3H8zM11 12h1v3h-1z",
+    ],
+    ultimate: [
+      "M6 1h4v2h2v11l-2-2-2 3-2-3-2 2V3h2zM0 6h3v8l-3-3zM13 6h3v5l-3 3z",
+      "M5 5h2v3H5zM9 5h2v3H9zM1 3h2v2H1zM13 3h2v2h-2z",
+    ],
+  },
 };
 export function SkillBar({
   player,

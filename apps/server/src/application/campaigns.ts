@@ -8,10 +8,16 @@ import {
   partyLimit,
   type ClassId,
   createGame,
+  enableAbyss,
   enablePerception,
   enableSanctuary,
   enableDungeon,
+  planView,
+  battlefield,
+  dungeonTurnComplete,
   dangerTiles,
+  enemyRole,
+  supportBonus,
   treasureSlot,
   selenePhase,
   isStealth,
@@ -31,11 +37,13 @@ import { prototype } from "@umbral/content/prototype";
 import { animationGraceMs } from "@umbral/content";
 import {
   createCampaignSchema,
+  abyssRankingSchema,
   commandSchema,
   joinSchema,
   availabilitySchema,
   classSchema,
   turnDurationMs,
+  planDurationMs,
   reserveClassSchema,
   type Command,
   type Session,
@@ -55,28 +63,56 @@ export const updates = new EventEmitter();
 updates.setMaxListeners(1000);
 
 function settleTurnClock(game: Game, now: number): Game {
-  if (game.status !== "ACTIVE") return game;
+  if (game.pausedAt !== undefined) return game;
+  // Los finales anteriores podían guardar una animación sin acuse.
+  // Se respeta animationUntil, pero la mesa final ya no emite ese acuse.
+  if (game.status !== "ACTIVE")
+    return game.animationPending ? { ...game, animationPending: false } : game;
+  if (game.wheel) {
+    const animationPending =
+      !!game.animationPending && (game.animationUntil ?? 0) > now;
+    return game.turnDeadlineAt === game.wheel.endsAt &&
+      !!game.animationPending === animationPending
+      ? game
+      : { ...game, animationPending, turnDeadlineAt: game.wheel.endsAt };
+  }
   if (game.dungeon?.treasure) {
     return game.animationPending && (game.animationUntil ?? 0) <= now
       ? { ...game, animationPending: false }
       : game;
   }
   let next = game;
+  if (
+    game.dungeon &&
+    (game.plan ? game.plan.step === "resolve" : game.actionUsed) &&
+    !game.pendingAttack &&
+    (game.animationUntil ?? 0) <= now
+  ) {
+    return {
+      ...game,
+      animationPending: false,
+      turnDeadlineAt: now,
+      turnRemainingMs: 0,
+    };
+  }
   if (next.turnRemainingMs === undefined || next.turnDeadlineAt === undefined) {
+    const limit = next.plan ? planDurationMs : turnDurationMs;
     next = {
       ...next,
-      turnRemainingMs: turnDurationMs,
+      turnRemainingMs: limit,
       turnDeadlineAt:
         next.animationPending || (next.animationUntil ?? 0) > now
           ? null
-          : now + turnDurationMs,
+          : now + limit,
     };
   }
   if (next.turnDeadlineAt === null && (next.animationUntil ?? 0) <= now) {
     next = {
       ...next,
       animationPending: false,
-      turnDeadlineAt: now + (next.turnRemainingMs ?? turnDurationMs),
+      turnDeadlineAt:
+        now +
+        (next.turnRemainingMs ?? (next.plan ? planDurationMs : turnDurationMs)),
     };
   }
   return next;
@@ -91,6 +127,35 @@ function clockAfterAction(
   if (next.status !== "ACTIVE" || next.dungeon?.treasure) {
     next.turnRemainingMs = 0;
     next.turnDeadlineAt = null;
+    return;
+  }
+  if (next.wheel) {
+    const wait = duration ? duration + animationGraceMs : 0;
+    next.wheel.startsAt += wait;
+    next.wheel.endsAt += wait;
+    next.turnRemainingMs = next.wheel.endsAt - next.wheel.startsAt;
+    next.turnDeadlineAt = next.wheel.endsAt;
+    return;
+  }
+  if (next.plan) {
+    // Las intenciones de los demás no renuevan el plazo. La resolución
+    // avanza por el mismo temporizador persistente que vence las ruletas.
+    const sameStep =
+      previous.plan?.step === next.plan.step &&
+      previous.plan.since === next.plan.since;
+    const remaining =
+      next.plan.step === "resolve"
+        ? 0
+        : sameStep
+          ? Math.max(0, (previous.turnDeadlineAt ?? now) - now)
+          : planDurationMs;
+    next.turnRemainingMs = remaining;
+    next.turnDeadlineAt = duration ? null : now + remaining;
+    return;
+  }
+  if (dungeonTurnComplete(next, prototype)) {
+    next.turnRemainingMs = 0;
+    next.turnDeadlineAt = duration ? null : now;
     return;
   }
   const newTurn =
@@ -113,24 +178,46 @@ async function expireTurnLocked(
   current: Game,
   now: number,
 ) {
-  const actorId = current.activePlayerId;
-  if (!actorId) return current;
-  const action = current.pendingAttack
-    ? ({ type: "ROLL_ATTACK_D6" } as const)
-    : ({ type: "END_TURN" } as const);
-  const next = resolve(current, actorId, action, prototype, (sides) =>
-    randomInt(1, sides + 1),
+  const automatic = current.plan && !current.wheel;
+  const actorId = automatic ? null : current.activePlayerId;
+  if (!actorId && !automatic) return current;
+  const action = current.wheel
+    ? ({ type: "STOP_WHEEL" } as const)
+    : automatic
+      ? ({ type: "ADVANCE_PLAN" } as const)
+      : current.pendingAttack
+        ? ({ type: "ROLL_ATTACK_D6" } as const)
+        : ({ type: "END_TURN" } as const);
+  const next = resolve(
+    current,
+    actorId,
+    action,
+    prototype,
+    (sides) => randomInt(1, sides + 1),
+    now,
   );
-  const duration = animationDuration(current, next, action, actorId);
+  const duration = animationDuration(
+    current,
+    next,
+    action,
+    current.activePlayerId,
+  );
   next.animationUntil = duration ? now + duration + animationGraceMs : 0;
-  next.animationPending = duration > 0;
+  next.animationPending = duration > 0 && next.status === "ACTIVE";
   clockAfterAction(current, next, now, duration);
-  const suffix = current.pendingAttack ? "damage" : "turn";
+  const suffix = current.wheel
+    ? "wheel"
+    : automatic
+      ? "plan"
+      : current.pendingAttack
+        ? "damage"
+        : "turn";
   const roomKey = current.dungeon
     ? `:${current.stage}:${current.dungeon.room}`
     : "";
+  // Una revancha o el duelo final pueden repetir sala, ronda y actor.
   const digest = hash(
-    `${current.id}${roomKey}:${current.round}:${actorId}:timeout:${suffix}`,
+    `${current.id}${roomKey}:${current.round}:${actorId}:timeout:${suffix}:${current.revision}`,
   );
   const variant = "89ab"[parseInt(digest[16], 16) % 4];
   const commandId = `${digest.slice(0, 8)}-${digest.slice(8, 12)}-8${digest.slice(13, 16)}-${variant}${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
@@ -210,20 +297,49 @@ export async function authenticate(credential: string): Promise<Auth> {
     tokenHash: hash(credential),
   };
 }
+// La clasificación y el récord leen el mismo corte de la base. El token
+// debe seguir vigente y pertenecer a una mesa del Abismo al leer los datos.
+export async function abyssRanking(credential: string) {
+  const auth = await authenticate(credential);
+  const result = await pool.query(
+    `SELECT
+       COALESCE((SELECT max(cleared) FROM abyss_results WHERE campaign_id=s.campaign_id),0) AS best,
+       ARRAY(
+         SELECT json_build_object('wave',cleared,'challenge',challenge,
+             'classes',classes,'mine',campaign_id=s.campaign_id)
+         FROM abyss_results
+         ORDER BY cleared DESC, finished_at, campaign_id, revision
+         LIMIT 10
+       ) AS entries
+     FROM sessions s JOIN campaigns c ON c.id=s.campaign_id
+     WHERE s.token_hash=$1 AND c.id=$2 AND c.snapshot ? 'abyss'`,
+    [auth.tokenHash, auth.campaignId],
+  );
+  if (!result.rowCount)
+    throw new RuleError(
+      "FORBIDDEN",
+      "La clasificación es para las mesas del Abismo.",
+    );
+  return abyssRankingSchema.parse(result.rows[0]);
+}
+
 export async function createCampaign(input: unknown = {}) {
-  const { mode, stage, dungeon } = createCampaignSchema.parse(input);
+  const { mode, stage, dungeon, challenge, tactical, abyss } =
+    createCampaignSchema.parse(input);
   const id = randomUUID(),
     credential = token(),
     recoveryCode = token(),
     joinCode = code(),
     game = createGame(id, joinCode, prototype);
-  if (dungeon) enableDungeon(game, prototype, stage ?? 1);
+  if (dungeon) enableDungeon(game, prototype, stage ?? 1, challenge);
   else if (stage === 2) enableSanctuary(game, prototype);
   else {
     game.stage = 1;
     enablePerception(game);
   }
   game.mode = mode;
+  if (tactical) game.tactical = true;
+  if (abyss) enableAbyss(game);
   await transaction(async (client) => {
     await client.query(
       "INSERT INTO campaigns(id,code,recovery_hash,revision,snapshot) VALUES($1,$2,$3,0,$4)",
@@ -504,40 +620,81 @@ function concurrentTreasure(game: Game, auth: Auth, command: Command) {
   const stop = game.roadStop;
   const personalDeal =
     type === "ROAD_DEAL" && (stop?.kind === "smith" || stop?.kind === "mimic");
+  const council = stop?.council;
+  const voting = type === "ROAD_VOTE" && !!council && !council.result;
+  const charm = type === "TAKE_CHARM" && !!stop?.discovery && !!council?.result;
   const gap = game.revision - command.expectedRevision;
+  const abyss = game.abyss;
+  const camp =
+    !!abyss &&
+    (type === "ABYSS_VOTE" || type === "ABYSS_BUY" || type === "READY_ROOM");
   if (
     !room?.treasure ||
     game.status !== "ACTIVE" ||
     auth.role !== "PLAYER" ||
     !auth.playerId ||
-    (type !== "OPEN_TREASURE" && type !== "READY_ROOM" && !personalDeal) ||
+    (type !== "OPEN_TREASURE" &&
+      type !== "READY_ROOM" &&
+      !camp &&
+      !charm &&
+      !personalDeal &&
+      !voting) ||
     gap < 1 ||
-    gap >= game.players.length
+    gap > (game.players.length - 1) * (camp ? 4 : 1)
   )
     return false;
   const opening = type === "OPEN_TREASURE";
-  const kind = opening ? "CHEST_OPEN" : personalDeal ? "ROAD_DEAL" : "READY";
-  const actors = opening
-    ? room.claimed
-    : personalDeal
-      ? stop.deals.map((deal) => deal.playerId)
-      : room.ready;
+  const kind = charm
+    ? "CHARM_TAKEN"
+    : voting
+      ? "ROAD_VOTE"
+      : opening
+        ? "CHEST_OPEN"
+        : personalDeal
+          ? "ROAD_DEAL"
+          : "READY";
+  const actors = charm
+    ? game.players
+        .filter((p) => p.charm?.room === (game.stage! - 1) * 3 + room.room)
+        .map((p) => p.id)
+    : voting
+      ? council.votes.map((v) => v.playerId)
+      : opening
+        ? room.claimed
+        : personalDeal
+          ? stop.deals.map((deal) => deal.playerId)
+          : room.ready;
   const recent = game.events.slice(-gap);
   if (
     recent.length !== gap ||
-    new Set(recent.map((e) => e.actorId)).size !== gap
+    (!camp && new Set(recent.map((e) => e.actorId)).size !== gap)
   )
     return false;
   return recent.every((event, i) => {
     const revision = command.expectedRevision + i + 1;
     const prefix = `${game.id}:${revision}:`;
+    const id = event.actorId;
+    if (
+      !id ||
+      id === auth.playerId ||
+      !event.id.startsWith(prefix) ||
+      game.events.at(i - gap - 1)?.id.startsWith(prefix)
+    )
+      return false;
+    // Cada 30 oleadas coinciden los puestos y el escrutinio. Hasta dos
+    // compras, un voto y un listo por compañero, siempre en esta pausa.
+    if (camp) {
+      return (
+        (event.kind === "ABYSS_VOTE" &&
+          abyss.votes.some((v) => v.playerId === id)) ||
+        (event.kind === "ABYSS_BUY" &&
+          abyss.purchases.some((v) => v.playerId === id)) ||
+        (event.kind === "READY" && room.ready.includes(id))
+      );
+    }
     return (
       event.kind === kind &&
-      event.id.startsWith(prefix) &&
-      !game.events.at(i - gap - 1)?.id.startsWith(prefix) &&
-      !!event.actorId &&
-      event.actorId !== auth.playerId &&
-      actors.includes(event.actorId) &&
+      actors.includes(id) &&
       (!opening ||
         event.targetId ===
           `${event.actorId}:treasure:${game.stage}:${room.room}`)
@@ -545,11 +702,30 @@ function concurrentTreasure(game: Game, auth: Auth, command: Command) {
   });
 }
 
+// El bloqueo de fila serializa reservas. El motor vuelve a validar al actor,
+// la casilla o el objetivo contra la última revisión de la misma etapa.
+function concurrentPlan(game: Game, auth: Auth, command: Command) {
+  const plan = game.plan;
+  return (
+    !!plan &&
+    auth.role === "PLAYER" &&
+    !!auth.playerId &&
+    game.status === "ACTIVE" &&
+    game.pausedAt === undefined &&
+    command.expectedRevision >= plan.since &&
+    command.expectedRevision < game.revision &&
+    ((plan.step === "position" && command.action.type === "PLAN_MOVE") ||
+      (plan.step === "attack" && command.action.type === "PLAN_ATTACK"))
+  );
+}
+
 export async function execute(
   credential: string,
   input: unknown,
   onlineIds: string[],
 ): Promise<Receipt> {
+  // El instante del toque se registra antes del trabajo de autenticación y SQL.
+  const receivedAt = Date.now();
   const auth = await authenticate(credential),
     command = commandSchema.parse(input),
     actor = auth.playerId ?? auth.role,
@@ -584,7 +760,10 @@ export async function execute(
         );
       return { kind: "receipt" as const, receipt: saved.result as Receipt };
     }
-    const now = Date.now();
+    const now =
+      command.action.type === "STOP_WHEEL" || command.action.type === "PAUSE"
+        ? receivedAt
+        : Date.now();
     const current = settleTurnClock(previous, now);
     if (
       current.status === "ACTIVE" &&
@@ -597,13 +776,28 @@ export async function execute(
     }
     if (
       command.expectedRevision !== current.revision &&
+      !concurrentPlan(current, auth, command) &&
       !concurrentTreasure(current, auth, command)
     )
       throw new RuleError(
         "STALE_REVISION",
         "La mesa se actualizó. Volvé a intentar con el estado actual.",
       );
-    if (command.action.type === "START") {
+    const pauseCommand =
+      command.action.type === "PAUSE" || command.action.type === "RESUME";
+    if (pauseCommand) {
+      if (auth.role !== "COORDINATOR")
+        throw new RuleError(
+          "FORBIDDEN",
+          "Solo quien coordina puede pausar o reanudar la partida.",
+        );
+    } else if (command.action.type === "REMATCH") {
+      if (auth.role !== "COORDINATOR")
+        throw new RuleError("FORBIDDEN", "Solo la mesa puede pedir revancha.");
+    } else if (
+      command.action.type === "START" ||
+      command.action.type === "HOST_DUEL"
+    ) {
       if (auth.role !== "COORDINATOR")
         throw new RuleError(
           "FORBIDDEN",
@@ -632,6 +826,7 @@ export async function execute(
       command.action,
       prototype,
       (sides) => randomInt(1, sides + 1),
+      now,
     );
     const duration = animationDuration(
       current,
@@ -640,7 +835,7 @@ export async function execute(
       auth.playerId,
     );
     next.animationUntil = duration ? now + duration + animationGraceMs : 0;
-    next.animationPending = duration > 0;
+    next.animationPending = duration > 0 && next.status === "ACTIVE";
     const intro =
       current.dungeon?.treasure &&
       !next.dungeon?.treasure &&
@@ -650,7 +845,20 @@ export async function execute(
       next.bossIntroUntil = now + 5500;
       next.animationUntil = next.bossIntroUntil;
     }
-    clockAfterAction(current, next, now, intro ? 5500 : duration);
+    const trick =
+      command.action.type === "START" && next.dungeon?.challenge === "tontin";
+    if (trick) {
+      next.trickUntil = now + 6500;
+      next.animationUntil = next.trickUntil;
+      next.animationPending = false;
+    }
+    if (!pauseCommand)
+      clockAfterAction(
+        current,
+        next,
+        now,
+        trick ? 6500 : intro ? 5500 : duration,
+      );
     const ids = new Set(previous.events.map((e) => e.id)),
       result: Receipt = {
         commandId: command.commandId,
@@ -675,16 +883,23 @@ export async function execute(
     throw new RuleError("TURN_EXPIRED", "Se agotó el tiempo de este turno.");
   return outcome.receipt;
 }
+export function publicField(game: Game) {
+  return battlefield(game, prototype);
+}
 export function projectView(
   game: Game,
   auth: Auth,
   onlineIds: string[],
   selectedTarget: string | null,
   storageError = false,
+  field = publicField(game),
 ): GameView {
   const player = game.players.find((p) => p.id === auth.playerId);
   const reward = player && !game.dungeon && nextGearReward(player, prototype);
+  const stop = game.roadStop && { ...game.roadStop };
+  if (stop && !stop.council?.result) delete stop.discovery;
   const slot =
+    !game.abyss &&
     game.dungeon?.treasure &&
     player &&
     !game.dungeon.claimed.includes(player.id)
@@ -695,15 +910,22 @@ export function projectView(
     !!player && canOwnItem(prototype, definitionId, player.classId);
   return {
     mode: game.mode,
+    ...(game.tactical && { tactical: true as const }),
+    ...(game.abyss && { abyss: game.abyss }),
+    ...(game.plan && { plan: planView(game, auth.playerId), field }),
     ...(game.dungeon && {
       dungeon: game.dungeon,
-      dangerTiles: game.dungeon.treasure ? [] : dangerTiles(game),
+      dangerTiles:
+        game.dungeon.treasure || game.plan?.step === "position"
+          ? []
+          : dangerTiles(game),
     }),
-    ...(game.roadStop && { roadStop: game.roadStop }),
+    ...(stop && { roadStop: stop }),
     ...(game.bossIntroUntil && { bossIntroUntil: game.bossIntroUntil }),
+    ...(game.trickUntil && { trickUntil: game.trickUntil }),
     ...(slot && { treasureSlot: slot }),
     ...(game.stage && { stage: game.stage }),
-    animationPending: game.animationPending ?? false,
+    animationPending: game.status === "ACTIVE" && !!game.animationPending,
     animationUntil: game.animationUntil ?? 0,
     serverNow: Date.now(),
     turnRemainingMs: game.turnRemainingMs ?? 0,
@@ -722,6 +944,7 @@ export function projectView(
     movementLeft: game.movementLeft,
     actionUsed: game.actionUsed,
     pendingAttack: game.pendingAttack ?? null,
+    ...(game.wheel && { wheel: game.wheel }),
     ...(game.fissure && { fissure: game.fissure }),
     players: game.players.map(
       ({ battleStats, guardRound, claimedGearLevel, ...player }) => ({
@@ -742,11 +965,17 @@ export function projectView(
     enemies: game.enemies.map((enemy, index) => {
       const { id, archetypeId, name, x, y, hp, maxHp, effects } = enemy;
       const vision = visions?.[index];
+      const boost = supportBonus(game, enemy);
       return {
+        ...(game.dungeon?.formation && { role: enemyRole(enemy) }),
+        ...(boost && { supportBonus: boost }),
         ...(vision && { vision }),
         ...(archetypeId === "selene" && { lunarPhase: selenePhase(enemy) }),
         id,
         archetypeId: archetypeId ?? id,
+        ...(enemy.elite && { elite: enemy.elite }),
+        ...(enemy.revived && { revived: enemy.revived }),
+        ...(enemy.bound && { bound: enemy.bound }),
         ...(effects && { effects }),
         name,
         x,
@@ -806,7 +1035,7 @@ export function projectView(
     ),
     events: game.events,
     onlinePlayerIds: onlineIds,
-    paused: false,
+    paused: game.pausedAt !== undefined,
     targets: player
       ? Object.fromEntries(
           game.enemies.map((e) => [
@@ -820,7 +1049,7 @@ export function projectView(
           ]),
         )
       : {},
-    selectedTarget,
+    selectedTarget: game.plan ? null : selectedTarget,
     storageError,
   };
 }

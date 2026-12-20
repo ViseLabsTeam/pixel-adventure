@@ -5,13 +5,25 @@ export function expeditionObjective(game: GameView) {
     const foes = game.enemies.filter((e) => e.hp > 0);
     const room = game.dungeon.room;
     const remaining = foes.length;
+    const wave = game.abyss?.wave;
+    const goal = !wave
+      ? "Despejá la sala"
+      : wave % 3 === 0
+        ? "Después, descanso"
+        : "Próximo jefe en la " + (Math.floor(wave / 5) + 1) * 5;
     return {
-      short: `Nivel ${game.stage} · Fase ${room}/3`,
+      short: game.abyss
+        ? "El Abismo Eterno"
+        : game.dungeon.finale
+          ? "La última apuesta"
+          : `Nivel ${game.stage} · Fase ${room}/3`,
       detail: !remaining
-        ? "Sala superada"
-        : room === 3
+        ? game.abyss
+          ? "Oleada superada"
+          : "Sala superada"
+        : room === 3 && foes[0] === game.enemies[0]
           ? `${foes[0].name} · ${foes[0].hp} PV`
-          : `${remaining} ${remaining === 1 ? "enemigo" : "enemigos"} · Despejá la sala`,
+          : `${remaining} ${remaining === 1 ? "enemigo" : "enemigos"} · ${goal}`,
     };
   }
   if (game.stage === 2) {

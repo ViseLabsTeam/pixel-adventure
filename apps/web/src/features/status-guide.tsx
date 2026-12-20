@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { chosenPath } from "./talent-menu";
 import { Activity } from "lucide-react";
 import { abilities, moonEnemies, moonSites, moonSkills } from "@umbral/content";
 import type { PlayerView, EnemyView } from "@umbral/protocol";
@@ -60,6 +61,7 @@ const skills = {
     ],
   ],
   druid: [["special", "root", 1, ""]],
+  necromancer: [],
   bard: [
     [
       "ultimate",
@@ -122,6 +124,7 @@ export function StatusGuide({
   perception?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const path = chosenPath(player);
   const active = [player, ...enemies].filter(
     (entity) => combatBadges(entity).length,
   );
@@ -165,8 +168,33 @@ export function StatusGuide({
             ))}
           </section>
         ))}
+        {path && (
+          <section>
+            <h3>✦ Especialización · {path.name}</h3>
+            <p>{path.description}</p>
+          </section>
+        )}
         <section>
           <h3>Al acertar con daño</h3>
+          <p>Valores base antes de los talentos y el equipo.</p>
+          {player.classId === "necromancer" && (
+            <>
+              <p>
+                Especial · Alzás al caído disponible más cercano al blanco por
+                tres rondas. Ulti · Golpeás en cruz y los alzás a todos por una
+                ronda.
+              </p>
+              <p>
+                Antes de la fase enemiga, cada espíritu inflige 4 de daño al
+                rival más cercano, incluso a través de muros. Su casilla sigue
+                libre.
+              </p>
+              <p>
+                Cada cuerpo se usa una vez por sala. Los jefes quedan excluidos.
+                Sin cuerpos, igual hacés daño.
+              </p>
+            </>
+          )}
           {player.classId === "druid" && (
             <p>
               Ulti · {abilities.druid.ultimate} cura hasta 12 PV a todos los
@@ -226,21 +254,27 @@ export function StatusGuide({
           </p>
           <h3>Esquiva</h3>
           <p>
-            Si el ataque falla por poco, el blanco esquiva. El margen es tres
-            veces su evasión, redondeado al entero más cercano. Un 100 en el
-            D100 siempre es un fallo simple.
+            En la expedición, frená la aguja en verde o azul para esquivar. A
+            una casilla, la ruleta gira más rápido y el margen se achica.
+          </p>
+          <p>
+            En mapas abiertos, si el ataque falla por poco, el blanco esquiva.
+            El margen es tres veces su evasión, redondeado al entero más
+            cercano. Un 100 en el D100 siempre es un fallo simple.
           </p>
           <p>La evasión combina el 70% de Esquive y el 30% de Agilidad.</p>
-          <h3>Contraataque automático</h3>
+          <h3>Contraataque</h3>
           <p>
-            Cuando esquivás, devolvés el golpe si el atacante está dentro de tu
-            alcance básico y tenés línea de tiro libre. Podés hacerlo una vez
-            por fase enemiga, sin gastar acción, recurso ni dados.
+            En la ruleta de esquive, solo el centro azul permite devolver el
+            golpe. En mapas abiertos, la respuesta es automática al esquivar.
+            Necesitás alcance básico y línea de tiro libre. Podés contraatacar
+            una vez por fase enemiga, sin gastar acción, recurso ni dados.
           </p>
           <p>
             El daño base es 8 × la potencia de tu clase, redondeado hacia abajo.
-            Se resta la armadura o, para el mago, la resistencia mágica. Cuentan
-            Armadura rota y Marca. No se activan pasivas ni se aplican estados.
+            Se resta la armadura o, para el daño mágico, la resistencia mágica.
+            Cuentan Armadura rota y Marca. No se activan pasivas ni se aplican
+            estados.
           </p>
         </section>
         {lunarSites && (

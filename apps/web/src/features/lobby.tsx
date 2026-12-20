@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import {
   ArrowRight,
@@ -11,12 +11,9 @@ import { classes, guide } from "@umbral/content";
 import { maxPlayers, type Session } from "@umbral/protocol";
 import type { CampaignConnection } from "../connection/use-campaign";
 import { CopyButton } from "../ui/shared";
-import {
-  chooseInvitationOrigin,
-  invitationUrl,
-  loadInvitationOrigin,
-  saveInvitationOrigin,
-} from "../connection/invitation";
+import { ChallengeBadge } from "./challenge";
+import { useInvitation } from "../connection/use-invitation";
+import { InvitationAddress, missingLocalAddress } from "./invitation-address";
 export function Lobby({
   connection,
   session,
@@ -27,36 +24,27 @@ export function Lobby({
   recoveryCode: string | null;
 }) {
   const { game, connected, pending, command } = connection;
-  const [reveal, setReveal] = useState(false),
-    [shareOrigin, setShareOrigin] = useState("");
-  useEffect(() => {
-    if (!game) return;
-    setShareOrigin(
-      chooseInvitationOrigin({
-        mode: game.mode,
-        currentOrigin: location.origin,
-        configuredOrigin:
-          game.mode === "ONLINE"
-            ? import.meta.env.VITE_ONLINE_ORIGIN
-            : import.meta.env.VITE_SHARE_ORIGIN,
-        savedOrigin: loadInvitationOrigin(game.id),
-      }),
-    );
-  }, [game?.id, game?.mode]);
+  const [reveal, setReveal] = useState(false);
+  const invitation = useInvitation(game);
   if (!game) return <div className="loading">Preparando la mesa…</div>;
   const isHost = session.role === "COORDINATOR",
     me = game.players.find((p) => p.id === session.playerId),
-    joinUrl = invitationUrl(shareOrigin, game.code, game.mode);
+    { joinUrl } = invitation;
   return (
     <main className="lobby">
       <div className="section-heading">
         <div>
           <span className="eyebrow">
-            {game.stage === 2
-              ? "NIVEL 2 · SANTUARIO DE LA LUNA SUMERGIDA"
-              : "ANTES DE CRUZAR"}
+            {game.abyss
+              ? "SUPERVIVENCIA · OLEADAS INFINITAS"
+              : game.stage === 2
+                ? "NIVEL 2 · SANTUARIO DE LA LUNA SUMERGIDA"
+                : "ANTES DE CRUZAR"}
           </span>
-          <h1>La mesa está servida.</h1>
+          <h1>{game.abyss ? "El Abismo Eterno" : "La mesa está servida."}</h1>
+          {game.dungeon && (
+            <ChallengeBadge challenge={game.dungeon.challenge} />
+          )}
           <p>
             {game.mode === "ONLINE"
               ? "Compartí esta pantalla por videollamada. Cada viajero usa el enlace en su celular para controlar su personaje."
@@ -122,6 +110,17 @@ export function Lobby({
             },
           )}
           <div className="lobby-start">
+            {game.abyss && (
+              <small>
+                Descanso cada 3 oleadas · Jefe cada 5 · Maldición cada 10 · Jefe
+                exclusivo cada 25
+              </small>
+            )}
+            {game.dungeon && (
+              <small>
+                La dificultad se ajusta a la cantidad de viajeros al comenzar.
+              </small>
+            )}
             {isHost ? (
               <>
                 <button
@@ -176,7 +175,7 @@ export function Lobby({
               <p role="alert">
                 {game.mode === "ONLINE"
                   ? "Ingresá la dirección HTTPS pública del enlace temporal. La dirección local no llega a jugadores remotos."
-                  : "Ingresá la IP de esta computadora. localhost solo funciona en esta pantalla."}
+                  : missingLocalAddress}
               </p>
             )}
             <span className="room-code" data-testid="room-code">
@@ -190,30 +189,7 @@ export function Lobby({
                 <CopyButton text={joinUrl} label="Copiar invitación" />
               </>
             )}
-            <div className="invitation-address">
-              <label>
-                {game.mode === "ONLINE"
-                  ? "Dirección pública para controles"
-                  : "Dirección para celulares"}
-                <input
-                  value={shareOrigin}
-                  onChange={(e) => {
-                    setShareOrigin(e.target.value);
-                    saveInvitationOrigin(game.id, game.mode, e.target.value);
-                  }}
-                  placeholder={
-                    game.mode === "ONLINE"
-                      ? "https://nombre-temporal.trycloudflare.com"
-                      : "http://192.168.1.10:8088"
-                  }
-                />
-              </label>
-              <p>
-                {game.mode === "ONLINE"
-                  ? "Abrí la web por el enlace temporal o pegá aquí su dirección. El QR se actualiza al editarla."
-                  : "Usá la IP de la computadora y mantené el puerto. El QR se actualiza al editarla."}
-              </p>
-            </div>
+            <InvitationAddress invitation={invitation} mode={game.mode} lobby />
           </section>
           {isHost && recoveryCode && (
             <section className="panel private-code">

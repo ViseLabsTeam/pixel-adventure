@@ -72,7 +72,17 @@ export class TableCamera {
       parseFloat(
         getComputedStyle(this.host).getPropertyValue("--table-hud-height"),
       ) || 0;
-    return { width, height, hud: Math.min(hud, height * 0.35) };
+    // La guardia real agrega una línea extra, y el aviso puede ocupar dos
+    // cuando cambia el ancho. Medimos el borde real en la misma mesa.
+    const banner = this.host
+      .closest?.(".table-view")
+      ?.querySelector(":scope > .boss-health, :scope > .table-objective");
+    const occupied = banner ? banner.getBoundingClientRect().bottom + 8 : 0;
+    return {
+      width,
+      height,
+      hud: Math.min(Math.max(hud, occupied), height * 0.4),
+    };
   }
 
   private bound(frame: Frame): Frame {

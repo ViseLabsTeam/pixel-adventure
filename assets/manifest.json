@@ -60,6 +60,13 @@
       "idlePortrait": "bardo/generated/idle-portrait.webp",
       "animation": "spritesheet-demo",
       "clips": "bardo/generated/animations.json"
+    },
+    "necromancer": {
+      "source": "nigromante/source.png",
+      "portrait": "nigromante/generated/portrait.png",
+      "idlePortrait": "nigromante/generated/idle-portrait.webp",
+      "animation": "spritesheet-demo",
+      "clips": "nigromante/generated/animations.json"
     }
   },
   "enemies": {

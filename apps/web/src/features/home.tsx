@@ -4,6 +4,7 @@ import {
   Plus,
   Leaf,
   Music,
+  Skull,
   Users,
   RotateCcw,
   Shield,
@@ -18,10 +19,15 @@ import {
 import { classes, type ClassId } from "@umbral/content";
 import {
   maxPlayers,
+  type Challenge,
   type ClassAvailability,
   type Session,
 } from "@umbral/protocol";
 import { api, loadSession } from "../connection/use-campaign";
+import { ChallengePicker } from "./challenge";
+import { JourneyPicker } from "./abyss";
+import { PracticeButtons } from "./training";
+import "./class-selection.css";
 const classIcons = {
   paladin: Shield,
   warrior: Swords,
@@ -29,6 +35,7 @@ const classIcons = {
   archer: Crosshair,
   druid: Leaf,
   bard: Music,
+  necromancer: Skull,
 };
 function newReservationToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
@@ -41,6 +48,8 @@ export function Home({
   onSession: (session: Session, recoveryCode?: string) => void;
 }) {
   const [masterActive, setMasterActive] = useState(false);
+  const [challenge, setChallenge] = useState<Challenge>("normal");
+  const [abyss, setAbyss] = useState(false);
   const masterInteraction = {
     onMouseEnter: () => setMasterActive(true),
     onMouseLeave: () => setMasterActive(false),
@@ -49,6 +58,7 @@ export function Home({
   };
   const hash = location.hash.split("/");
   const sanctuary = hash[1] === "santuario";
+  const invited = hash[1] === "join" && hash[2]?.length === 6;
   const [page, setPage] = useState<"home" | "join" | "recover">(
     hash[1] === "join" ? "join" : "home",
   );
@@ -179,43 +189,68 @@ export function Home({
     }
   }
   const last = loadSession();
+  const rules = {
+    dungeon: true,
+    tactical: true,
+    challenge,
+    ...(abyss ? { abyss: true } : sanctuary ? { stage: 2 } : {}),
+  };
   return (
-    <main className="home">
+    <main className="home" data-abyss={abyss}>
       <section className="hero" hidden={page !== "home"}>
         <div className="hero-copy">
           <span className="eyebrow">
             <span className="tiny-rule" />{" "}
-            {sanctuary ? "NIVEL 2 · INICIO DIRECTO" : "CAPÍTULO I · EL LLAMADO"}
+            {abyss
+              ? "SUPERVIVENCIA · OLEADAS INFINITAS"
+              : sanctuary
+                ? "NIVEL 2 · INICIO DIRECTO"
+                : "CAPÍTULO I · EL LLAMADO"}
           </span>
-          <h1>
-            {sanctuary ? "Santuario" : "Toda aventura"}
-            <br />
-            {sanctuary ? "de la Luna" : "empieza con"}
-            <br />
-            <em>{sanctuary ? "Sumergida" : "una mesa."}</em>
-          </h1>
-          <p>
-            {sanctuary
-              ? "Vencé a Selene para llegar a las Forjas."
-              : "Tres niveles. Nueve fases. Una expedición."}
-            <br />
-            {sanctuary
-              ? "Tu grupo empieza con el equipo inicial."
-              : "El Anfitrión ya los está esperando."}
-          </p>
+          {abyss ? (
+            <h1>
+              El Abismo
+              <br />
+              <em>Eterno</em>
+            </h1>
+          ) : (
+            <h1>
+              {sanctuary ? "Santuario" : "Toda aventura"}
+              <br />
+              {sanctuary ? "de la Luna" : "empieza con"}
+              <br />
+              <em>{sanctuary ? "Sumergida" : "una mesa."}</em>
+            </h1>
+          )}
+          {abyss ? (
+            <p>
+              Sobreviví a oleadas cada vez más duras.
+              <br />
+              ¿Hasta dónde llegará tu compañía?
+            </p>
+          ) : (
+            <p>
+              {sanctuary
+                ? "Vencé a Selene para llegar a las Forjas."
+                : "Tres niveles. Nueve fases. Una expedición."}
+              <br />
+              {sanctuary
+                ? "Tu grupo empieza con el equipo inicial."
+                : "El Anfitrión ya los está esperando."}
+            </p>
+          )}
+          <JourneyPicker abyss={abyss} onChange={setAbyss} disabled={busy} />
+          <ChallengePicker
+            value={challenge}
+            onChange={setChallenge}
+            disabled={busy}
+          />
           <div className="hero-actions">
             <button
               className="button gold"
               {...masterInteraction}
               disabled={busy}
-              onClick={() =>
-                void run(() =>
-                  api("campaigns", {
-                    dungeon: true,
-                    ...(sanctuary && { stage: 2 }),
-                  }),
-                )
-              }
+              onClick={() => void run(() => api("campaigns", rules))}
             >
               <Plus size={18} />
               {busy ? "Preparando la mesa…" : "Crear una partida"}
@@ -228,8 +263,7 @@ export function Home({
                 void run(() =>
                   api("campaigns", {
                     mode: "ONLINE",
-                    dungeon: true,
-                    ...(sanctuary && { stage: 2 }),
+                    ...rules,
                   }),
                 )
               }
@@ -249,12 +283,20 @@ export function Home({
               Unirse a una partida
             </button>
           </div>
-          <a className="text-link" href={sanctuary ? "/" : "/mapas/santuario"}>
-            {sanctuary ? "Volver al primer nivel" : "Explorar el nivel 2"}
-          </a>
-          <button className="text-link" onClick={() => setPage("recover")}>
-            <RotateCcw size={14} /> Continuar una aventura guardada
-          </button>
+          <PracticeButtons />
+          <div className="journey-links">
+            {!abyss && (
+              <a
+                className="text-link"
+                href={sanctuary ? "/" : "/mapas/santuario"}
+              >
+                {sanctuary ? "Volver al primer nivel" : "Explorar el nivel 2"}
+              </a>
+            )}
+            <button className="text-link" onClick={() => setPage("recover")}>
+              <RotateCcw size={14} /> Continuar una aventura guardada
+            </button>
+          </div>
           <div className="hero-meta">
             <span>
               <Users size={16} />
@@ -283,13 +325,25 @@ export function Home({
           <div className="guide-quote">
             <span>EL ANFITRIÓN</span>
             <p>
-              «Acérquense. Siempre hay
-              <br />
-              un lugar más en mi mesa.»
+              {abyss ? (
+                <>
+                  «¿Buscan el fondo?
+                  <br />
+                  Ni yo lo he visto.»
+                </>
+              ) : (
+                <>
+                  «Acérquense. Siempre hay
+                  <br />
+                  un lugar más en mi mesa.»
+                </>
+              )}
             </p>
             <i>✦</i>
           </div>
-          <span className="art-caption">EL UMBRAL AGUARDA</span>
+          <span className="art-caption">
+            {abyss ? "LA CAÍDA NO TIENE FIN" : "EL UMBRAL AGUARDA"}
+          </span>
         </div>
       </section>
       {error && (
@@ -331,11 +385,11 @@ export function Home({
                   );
               }}
             >
-              <div className="form-grid">
+              <div className="form-grid" data-invited={invited}>
                 <label>
                   Código de la mesa
                   <input
-                    autoFocus
+                    autoFocus={!invited}
                     placeholder="ABC234"
                     value={code}
                     onChange={(e) => {
@@ -352,6 +406,7 @@ export function Home({
                 <label>
                   Nombre del viajero
                   <input
+                    autoFocus={invited}
                     placeholder="¿Cómo te llaman?"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -386,6 +441,7 @@ export function Home({
                       code.length !== 6 ||
                       !availability ||
                       availability.status !== "LOBBY" ||
+                      (availability.playerCount ?? 0) >= maxPlayers ||
                       availability.occupied.includes(id) ||
                       availability.reserved.includes(id)
                     }
@@ -413,6 +469,7 @@ export function Home({
                   busy ||
                   selectionBusy ||
                   !classId ||
+                  (availability?.playerCount ?? 0) >= maxPlayers ||
                   availability?.status !== "LOBBY"
                 }
               >
@@ -486,7 +543,7 @@ export function Home({
       <section className="roster-preview" hidden={page !== "home"}>
         <div className="section-heading">
           <div>
-            <span className="eyebrow">CUATRO CAMINOS. UN MISMO DESTINO.</span>
+            <span className="eyebrow">SEIS CAMINOS. UN MISMO DESTINO.</span>
             <h2>¿Quién cruzará el umbral?</h2>
           </div>
           <span className="demo-badge">DEMO JUGABLE · VALORES DE PRUEBA</span>

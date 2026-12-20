@@ -48,7 +48,7 @@ function chain(game: Game, first: Enemy, savedOrder?: string[]) {
 
 // Muestreo por eje dominante. En una diagonal se conserva la dirección
 // elegida y se mide el alcance en pasos horizontales y verticales.
-function ray(game: Game, from: Player, to: Enemy, range: number) {
+export function ray(game: Game, from: Player, to: Enemy, range: number) {
   const cells: Point[] = [];
   const dx = to.x - from.x,
     dy = to.y - from.y;
@@ -99,8 +99,18 @@ export function ultimateTargets(
     !clearPath(game, player, enemy)
   )
     return invalid;
-  if (player.classId === "bard" || player.classId === "druid") {
+  if (
+    player.classId === "bard" ||
+    player.classId === "druid" ||
+    player.classId === "necromancer"
+  ) {
     const targets = [enemy];
+    if (player.classId === "necromancer")
+      targets.push(
+        ...game.enemies.filter(
+          (other) => other.hp > 0 && distance(other, enemy) === 1,
+        ),
+      );
     if (player.classId === "bard")
       targets.push(
         ...game.enemies.filter(
@@ -150,7 +160,9 @@ export function validPendingAttack(game: Game) {
   if (!targetIds && !path)
     return (
       ability !== "ultimate" ||
-      (hero.classId !== "druid" && hero.classId !== "bard")
+      (hero.classId !== "druid" &&
+        hero.classId !== "bard" &&
+        hero.classId !== "necromancer")
     );
   if (ability !== "ultimate" || !targetIds || targetIds[0] !== targetId)
     return false;

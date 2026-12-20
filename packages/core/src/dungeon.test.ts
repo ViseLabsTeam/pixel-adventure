@@ -7,6 +7,7 @@ import {
   createGame,
   enableDungeon,
   resolve,
+  validateCombat,
   validateStage,
   type Action,
   type Game,
@@ -29,11 +30,15 @@ function act(
     sides === 20 ? 20 : 1,
   );
 }
-function start(stage: 1 | 2 = 1, fullParty = false) {
+function start(
+  stage: 1 | 2 = 1,
+  fullParty = false,
+  second: "mage" | "necromancer" = "mage",
+) {
   let game = createGame("dungeon", "ABC234", prototype);
   enableDungeon(game, prototype, stage);
   game = addPlayer(game, "one", "Ada", "warrior", prototype);
-  game = addPlayer(game, "two", "Bea", "mage", prototype);
+  game = addPlayer(game, "two", "Bea", second, prototype);
   if (fullParty) {
     game = addPlayer(game, "three", "Cora", "archer", prototype);
     game = addPlayer(game, "four", "Dani", "paladin", prototype);
@@ -80,26 +85,30 @@ describe("escolta del Rey de los Goblins", () => {
 
   it("genera dos guardias y un arquero, conserva el rey solitario y rechaza formaciones incompletas", () => {
     const game = throne();
-    expect(game.enemies.map((e) => e.archetypeId)).toEqual([
+    expect(game.enemies.slice(0, 4).map((e) => e.archetypeId)).toEqual([
       "final-boss",
       "goblin",
       "goblin",
       "goblin-archer",
     ]);
-    expect(new Set(game.enemies.map((e) => e.id)).size).toBe(4);
+    expect(new Set(game.enemies.map((e) => e.id)).size).toBe(6);
     expect(() => validateStage(game, prototype)).not.toThrow();
     game.enemies.pop();
     expect(() => validateStage(game, prototype)).toThrow(
       expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
     );
     game.enemies = game.enemies.slice(0, 1);
+    expect(() => validateStage(game, prototype)).toThrow(
+      expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
+    );
+    delete game.dungeon!.formation;
     expect(() => validateStage(game, prototype)).not.toThrow();
     const next = act(act(game, end), end);
     expect(next.enemies).toHaveLength(1);
     expect(power(next)).toHaveLength(0);
   });
 
-  it("cada guardia vivo reduce el daño en dos, el arquero no protege y también hay que vencerlo", () => {
+  it("cada guardia vivo reduce el daño en dos y el arquero no protege", () => {
     const game = throne();
     const damage = () => game.enemies[0].hp - strike(game).enemies[0].hp;
     const protectedHit = damage();
@@ -107,14 +116,65 @@ describe("escolta del Rey de los Goblins", () => {
     expect(damage()).toBe(protectedHit + 2);
     game.enemies[2].hp = 0;
     expect(damage()).toBe(protectedHit + 4);
-    game.enemies[0].hp = 1;
-    const after = strike(game);
-    expect(after.enemies[0].hp).toBe(0);
-    expect(after.dungeon?.treasure).toBe(false);
-    expect(power(act(act(after, end), end))).toHaveLength(0);
   });
 
-  it("potencia el ataque del guardia, no sus marcas, y pierde el hechizo si está aturdido o muerto", () => {
+  it("si un espíritu mata al rey, se cancelan los otros espíritus y las marcas enemigas", () => {
+    const party = start(1, false, "necromancer");
+    const game = nextRoom(clear(nextRoom(clear(party))));
+    game.activePlayerId = "two";
+    const [king, first, second, guard] = game.enemies;
+    Object.assign(king, { hp: 1, x: 2, y: 3 });
+    Object.assign(guard, { x: 1, y: 2 });
+    for (const corpse of [first, second]) {
+      Object.assign(corpse, { hp: 0, x: 3, y: corpse === first ? 3 : 4 });
+      corpse.bound = { sourceId: "two", rounds: 2 };
+    }
+    const after = act(game, end);
+    const events = after.events.slice(game.events.length);
+    expect(events.filter((e) => e.kind === "SPIRIT_STRIKE")).toMatchObject([
+      { targetId: king.id },
+    ]);
+    expect(events.some((e) => e.kind === "HAZARD")).toBe(false);
+    expect(after.enemies.every((e) => !e.hp && !e.bound)).toBe(true);
+    expect(after.dungeon?.treasure).toBe(true);
+    validateCombat(after, prototype);
+  });
+
+  it("un contraataque letal al rey cancela la ruleta pendiente de la escolta", () => {
+    const game = throne();
+    game.activePlayerId = "two";
+    const [king, guard] = game.enemies;
+    Object.assign(king, { x: 2, y: 3, hp: 1 });
+    Object.assign(guard, { x: 1, y: 2 });
+    applyEffect(king, "freeze", "two");
+    const first = resolve(game, "two", end, prototype, () => 1, 1000);
+    expect(first.wheel).toMatchObject({ kind: "dodge", enemyId: king.id });
+    expect(first.enemySequence).toBeDefined();
+    const wheel = first.wheel!;
+    expect(wheel.counterChance).toBeGreaterThan(0);
+    const stop = (offset: number) =>
+      resolve(
+        first,
+        wheel.playerId,
+        { type: "STOP_WHEEL" },
+        prototype,
+        () => 1,
+        wheel.startsAt + offset,
+      );
+    expect(stop(0).wheel?.enemyId).toBe(guard.id);
+    const after = stop(Math.round((wheel.periodMs * wheel.chance) / 200));
+    expect(after.events).toContainEqual(
+      expect.objectContaining({ kind: "COUNTER", targetId: king.id }),
+    );
+    expect(after.enemies.every((enemy) => enemy.hp === 0)).toBe(true);
+    expect(after.dungeon?.treasure).toBe(true);
+    expect(after.wheel).toBeUndefined();
+    expect(after.enemySequence).toBeUndefined();
+    validateStage(after, prototype);
+    validateCombat(after, prototype);
+  });
+
+  it("potencia el ataque del guardia, no sus marcas, y pierde el hechizo si está aturdido", () => {
     const game = throne();
     const [king, guard] = game.enemies;
     game.activePlayerId = "two";
@@ -134,11 +194,6 @@ describe("escolta del Rey de los Goblins", () => {
     const stunned = turn();
     expect(power(stunned)).toHaveLength(0);
     expect(strikeAmount(boosted)).toBe(strikeAmount(stunned) + 2);
-    delete king.effects;
-    king.hp = 0;
-    const fallen = turn();
-    expect(power(fallen)).toHaveLength(0);
-    expect(strikeAmount(fallen)).toBe(strikeAmount(stunned));
   });
 });
 
@@ -302,19 +357,20 @@ describe("expedición por salas", () => {
   });
   it("no adelanta experiencia ni tesoro por una baja parcial", () => {
     const game = start(2);
-    expect(game.enemies.map((e) => e.archetypeId)).toEqual([
+    expect(game.enemies.slice(0, 2).map((e) => e.archetypeId)).toEqual([
       "moon-specter",
       "abyss-siren",
     ]);
     game.enemies[0].hp = 1;
     const next = strike(game);
     expect(next.enemies[0].hp).toBe(0);
-    expect(next.enemies[1].hp).toBeGreaterThan(0);
+    expect(next.enemies.slice(1).every((enemy) => enemy.hp > 0)).toBe(true);
     expect(next.players.map((p) => p.progress?.xp)).toEqual([0, 0]);
     expect(next.dungeon?.treasure).toBe(false);
     expect(next.activePlayerId).toBe("one");
+    reject(next, "one", open, "WRONG_PHASE");
   });
-  it("recorre las nueve fases, entrega un cofre por héroe y espera la última confirmación para ganar", () => {
+  it("recorre las nueve fases, elimina la escolta con cada jefe y espera la última confirmación para ganar", () => {
     let game = start();
     const expected = [
       "goblin",
@@ -342,7 +398,15 @@ describe("expedición por salas", () => {
       expect(game.enemies[0].archetypeId).toBe(first);
       expect(game.enemies.every((e) => e.hp === e.maxHp)).toBe(true);
       expect(() => validateStage(game, prototype)).not.toThrow();
-      game = clear(game);
+      if (room === 3) {
+        expect(game.enemies.length).toBeGreaterThan(1);
+        const kills = game.players[0].battleStats!.kills;
+        game.enemies[0].hp = 1;
+        game = strike(game);
+        expect(game.enemies.every((enemy) => enemy.hp === 0)).toBe(true);
+        expect(game.players[0].battleStats!.kills).toBe(kills + 1);
+        reject(game, "one", end, "WRONG_PHASE");
+      } else game = clear(game);
       expect(game).toMatchObject({
         activePlayerId: null,
         status: "ACTIVE",

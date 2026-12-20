@@ -19,6 +19,7 @@ const classes = [
   "archer",
   "druid",
   "bard",
+  "necromancer",
 ] as const;
 const events = (...kinds: string[]) =>
   kinds.map((kind, i) => ({ kind, id: String(i), text: kind }));
@@ -98,6 +99,30 @@ describe("sonidos de mesa", () => {
     expect(transitionSound(next, next)).toBeUndefined();
     expect(transitionSound({ ...next, revision: 7 }, next)).toBeUndefined();
     expect(transitionSound({ ...game(7), id: "old" }, next)).toBeUndefined();
+  });
+  it("anuncia al Anfitrión y sincroniza la salida de los naipes", () => {
+    const previous = game(7, "LOOT");
+    const next = {
+      ...game(8, "ROOM_START"),
+      stage: 3 as const,
+      dungeon: {
+        room: 3 as const,
+        finale: true as const,
+        claimed: [],
+        ready: [],
+        treasure: false,
+      },
+      bossIntroUntil: 5600,
+      serverNow: 100,
+    };
+    expect(transitionSound(previous, next)).toBe("boss");
+    expect(attackAudio("host", "basic", 940, false)).toEqual([
+      { sound: "spellDraw", at: 0 },
+      { sound: "pull", at: 410 },
+    ]);
+    expect(attackAudio("host", "ultimate", 940, true)).toEqual([
+      { sound: "ailment", at: 0 },
+    ]);
   });
   it("la llamada del jefe reemplaza el cambio de sala una sola vez", () => {
     const previous = game(7, "LOOT");

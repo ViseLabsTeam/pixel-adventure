@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, ChevronRight, LockKeyhole, Star, X } from "lucide-react";
+import { Check, ChevronRight, LockKeyhole, Star, X, Crown } from "lucide-react";
 import { classes, levelThresholds, talentTrees } from "@umbral/content";
 import type { PlayerView } from "@umbral/protocol";
 import "./talent-menu.css";
@@ -36,23 +36,41 @@ export function talentOptions(
   classId: PlayerView["classId"],
   progress: Progress,
 ) {
-  return talentTrees[classId].map((branch) => ({
-    name: branch.name,
-    nodes: branch.nodes.map((node, index) => {
-      const previous = branch.nodes[index - 1];
-      const learned = progress.talents.includes(node.id);
-      const requires =
-        previous && !progress.talents.includes(previous.id)
-          ? previous.name
-          : null;
-      return {
-        ...node,
-        learned,
-        requires,
-        available: !learned && !requires && progress.points > 0,
-      };
-    }),
-  }));
+  const tree = talentTrees[classId];
+  return tree.map((branch, side) => {
+    const opposite = tree[1 - side].nodes;
+    const investment = opposite.filter((n) =>
+      progress.talents.includes(n.id),
+    ).length;
+    return {
+      name: branch.name,
+      nodes: branch.nodes.map((node, index) => {
+        const specialization = "condition" in node;
+        const excluded = specialization && investment >= 2;
+        const previous = branch.nodes[index - 1];
+        const learned = progress.talents.includes(node.id);
+        const requires =
+          previous && !progress.talents.includes(previous.id)
+            ? previous.name
+            : null;
+        return {
+          ...node,
+          specialization,
+          excluded,
+          rulesOut: index === 1 ? opposite[3].name : null,
+          learned,
+          requires,
+          available: !learned && !requires && !excluded && progress.points > 0,
+        };
+      }),
+    };
+  });
+}
+
+export function chosenPath(player: PlayerView) {
+  return talentTrees[player.classId]
+    .map((branch) => branch.nodes[3])
+    .find((node) => player.progress?.talents.includes(node.id));
 }
 
 export function TalentMenu({
@@ -90,17 +108,28 @@ export function TalentMenu({
     selected?.available;
 
   function message() {
+    if (selected?.specialization && selected.learned)
+      return "Especialización aprendida";
     if (selected?.learned) return "Talento aprendido";
     if (selected?.requires) return "Requiere " + selected.requires;
     if (saving) return "Guardando talento…";
     if (duringCombat) return "Podés aprender talentos en la sala del tesoro.";
     if (!treasure && player.hp <= 0) return "Tu personaje ha caído.";
-    if (!points) return "Necesitás 1 punto de talento.";
+    if (!points)
+      return level === levelThresholds.length
+        ? "Ya usaste los 5 puntos de esta campaña."
+        : "Necesitás 1 punto de talento.";
     if (!active) return "Podés aprender talentos en tu turno.";
     if (attackPending) return "Primero terminá tu ataque.";
     if (!enabled) return "Esperá a que se habiliten los controles.";
     if (selection?.revision !== revision)
       return "La partida cambió. Volvé a elegir el talento.";
+    if (selected?.rulesOut)
+      return (
+        "Al confirmar, renunciás a " +
+        selected.rulesOut +
+        " por el resto de la campaña."
+      );
     return "La elección dura toda la campaña. Conservás tu acción.";
   }
 
@@ -163,11 +192,32 @@ export function TalentMenu({
             <section key={branch.name}>
               <h3>{branch.name}</h3>
               {branch.nodes.map((node) => {
+                if (node.specialization && (node.requires || node.excluded)) {
+                  return (
+                    <details key={node.id} className="talent-preview">
+                      <summary>
+                        <Crown size={16} aria-hidden />
+                        <span>{node.name}</span>
+                        <small>
+                          {node.excluded ? "Descartada" : "Ver especialización"}
+                        </small>
+                      </summary>
+                      <p>{node.description}</p>
+                      <p>
+                        {node.excluded
+                          ? "Los puntos invertidos en la otra rama impiden completarla."
+                          : "Requiere completar esta rama y gastar 1 punto más."}
+                      </p>
+                    </details>
+                  );
+                }
                 const Icon = node.learned
                   ? Check
-                  : node.requires
-                    ? LockKeyhole
-                    : Star;
+                  : node.specialization
+                    ? Crown
+                    : node.requires
+                      ? LockKeyhole
+                      : Star;
                 const state = node.learned
                   ? "Aprendido"
                   : node.requires
@@ -182,6 +232,7 @@ export function TalentMenu({
                     aria-pressed={node.id === selected?.id}
                     data-learned={node.learned}
                     data-available={node.available}
+                    data-specialization={node.specialization}
                     onClick={() => setSelection({ id: node.id, revision })}
                   >
                     <Icon size={17} aria-hidden />
@@ -196,7 +247,10 @@ export function TalentMenu({
         <div className="talent-detail" aria-live="polite">
           {selected ? (
             <>
-              <h3>{selected.name}</h3>
+              <h3>
+                {selected.specialization && "✦ Especialización · "}
+                {selected.name}
+              </h3>
               <div>{selected.description}</div>
               <strong>{message()}</strong>
               {error && !selected.learned && <div role="alert">{error}</div>}
@@ -205,9 +259,8 @@ export function TalentMenu({
             <>
               <h3>Elegí un talento para ver su efecto</h3>
               <div>
-                Cada talento cuesta 1 punto y requiere el anterior de su rama.
-                Ganás 1 punto por nivel hasta el nivel 6. Podés elegir 5 de los
-                6 talentos.
+                Ganás 1 punto por nivel hasta reunir 5. Invertí 4 en una rama
+                para especializarte o repartilos 3 y 2 para combinar talentos.
               </div>
               <div>
                 {treasure

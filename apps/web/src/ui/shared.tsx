@@ -50,6 +50,7 @@ function readCameraMode(value: unknown): CameraMode {
 }
 
 export interface Preferences {
+  vibration?: boolean;
   sound: boolean;
   tableSound: boolean;
   volume: number;
@@ -58,6 +59,7 @@ export interface Preferences {
   cameraMode: CameraMode;
 }
 const defaultPreferences: Preferences = {
+  vibration: true,
   sound: false,
   tableSound: true,
   volume: 0.3,
@@ -73,6 +75,7 @@ export function readPreferences(): Preferences {
     if (!stored || typeof stored !== "object") return defaultPreferences;
     const value = stored as Record<string, unknown>;
     return {
+      vibration: typeof value.vibration === "boolean" ? value.vibration : true,
       sound: typeof value.sound === "boolean" ? value.sound : false,
       tableSound:
         typeof value.tableSound === "boolean" ? value.tableSound : true,
@@ -192,6 +195,19 @@ export function Settings({
             }
           />
         </label>
+        {typeof navigator !== "undefined" &&
+          typeof navigator.vibrate === "function" && (
+            <label className="setting-row">
+              <span>Vibrar en mi turno y al esquivar</span>
+              <input
+                type="checkbox"
+                checked={value.vibration !== false}
+                onChange={(e) =>
+                  onChange({ ...value, vibration: e.target.checked })
+                }
+              />
+            </label>
+          )}
         <label className="setting-row">
           <span>Reducir movimiento</span>
           <input

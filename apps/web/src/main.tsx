@@ -1,4 +1,7 @@
 import { BossIntro } from "./features/boss-intro";
+import { TrickIntro } from "./features/challenge";
+import { ExpeditionPresence } from "./features/expedition-presence";
+import { ExpeditionPause } from "./features/expedition-pause";
 import { TreasureRoom } from "./features/treasure-room";
 import { RoomVictory, useRoomVictory } from "./features/room-victory";
 import { Recovery } from "./features/recovery";
@@ -17,6 +20,7 @@ import { Lobby } from "./features/lobby";
 import { Controller } from "./features/controller";
 import { Table } from "./features/table";
 import { GameOver } from "./features/game-over";
+import { AbyssStop } from "./features/abyss-stop";
 import { useTableSoundEvents } from "./ui/table-sound-events";
 import {
   loadSession,
@@ -24,6 +28,7 @@ import {
   useCampaign,
 } from "./connection/use-campaign";
 import "./styles.css";
+import "./features/umbral-theme.css";
 function App() {
   const [session, setSession] = useState<Session | null>(() =>
     location.hash.startsWith("#/session") ? loadSession() : null,
@@ -135,11 +140,22 @@ function App() {
       ) : !showFinalStrike &&
         (connection.game.status === "LOST" ||
           connection.game.status === "WON") ? (
-        <GameOver game={connection.game} onHome={home} />
+        <GameOver
+          game={connection.game}
+          onHome={home}
+          host={session.role === "COORDINATOR" ? activeConnection : undefined}
+        />
       ) : victory && session.role === "PLAYER" ? (
         <main className="vault-waiting" role="status">
           ¡Victoria! Mirá la pantalla principal.
         </main>
+      ) : inVault && connection.game.abyss ? (
+        <AbyssStop
+          key={connection.game.abyss.wave}
+          connection={activeConnection}
+          session={session}
+          preferences={preferences}
+        />
       ) : inVault ? (
         <TreasureRoom
           key={
@@ -172,6 +188,22 @@ function App() {
       {victory && current && session?.role !== "PLAYER" && (
         <RoomVictory game={current} />
       )}
+      {current?.status === "ACTIVE" && current.trickUntil && (
+        <TrickIntro game={current} />
+      )}
+      {session && current && (
+        <ExpeditionPresence
+          key={current.id}
+          connection={connection}
+          host={session.role === "COORDINATOR"}
+        />
+      )}
+      {current?.paused && (
+        <ExpeditionPause
+          connection={activeConnection}
+          host={session?.role === "COORDINATOR"}
+        />
+      )}
       {current?.status === "ACTIVE" &&
         current.dungeon?.room === 3 &&
         !current.dungeon.treasure && (
@@ -193,7 +225,11 @@ function App() {
   );
 }
 const root = createRoot(document.getElementById("root")!);
-if (/^\/mapas\/santuario\/?$/.test(location.pathname)) {
+if (/^\/laboratorio\/?$/.test(location.pathname)) {
+  void import("./features/combat-lab").then(({ CombatLab }) =>
+    root.render(<CombatLab />),
+  );
+} else if (/^\/mapas\/santuario\/?$/.test(location.pathname)) {
   void import("./preview/moon-sanctuary").then(({ MoonSanctuary }) =>
     root.render(<MoonSanctuary />),
   );
