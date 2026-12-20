@@ -65,10 +65,20 @@ function settle(game: Game, council: Council, dice: Dice, content: Content) {
       }
       return "El mercader recarga las reservas del grupo.";
     case "altar":
-      return "Pacto de sangre · +3 de daño y 75% de vida al entrar.";
+      return game.tactical
+        ? "Pacto de sangre · +3 de daño y −40% de vida al entrar."
+        : "Pacto de sangre · +3 de daño y 75% de vida al entrar.";
     case "secret":
-      for (const p of game.players) p.coins = Math.min(50, (p.coins ?? 0) + 2);
-      return "Cámara secreta · Dos monedas para cada viajero.";
+      if (game.tactical && !game.labDamage && game.roadStop)
+        game.roadStop.discovery ??=
+          game.dungeon?.room === 3 ? "forge" : "crypt";
+      for (const p of game.players) {
+        p.coins = Math.min(50, (p.coins ?? 0) + 2);
+        if (game.tactical) p.resource = Math.max(0, p.resource - 100);
+      }
+      return game.tactical
+        ? "Cámara secreta · +2 monedas y hasta −100 de recurso por viajero."
+        : "Cámara secreta · Dos monedas para cada viajero.";
     case "wager": {
       const roll = dice(2);
       requireRule(
@@ -77,14 +87,17 @@ function settle(game: Game, council: Council, dice: Dice, content: Content) {
         "La apuesta es inválida.",
       );
       council.result = roll === 1 ? "won" : "lost";
-      for (const p of game.players)
-        p.coins = Math.max(
-          0,
-          Math.min(50, (p.coins ?? 0) + (roll === 1 ? 3 : -1)),
-        );
+      const change = roll === 1 ? 3 : game.tactical ? -3 : -1;
+      for (const p of game.players) {
+        p.coins = Math.max(0, Math.min(50, (p.coins ?? 0) + change));
+        if (game.tactical && roll === 2)
+          p.resource = Math.max(0, p.resource - 100);
+      }
       return roll === 1
         ? "Ganaron la apuesta · +3 monedas."
-        : "Gana el Anfitrión · −1 moneda.";
+        : game.tactical
+          ? "Gana el Anfitrión · Hasta −3 monedas y −100 de recurso por viajero."
+          : "Gana el Anfitrión · −1 moneda.";
     }
     case "curse":
       (game.dungeon!.cursedRooms ??= []).push(

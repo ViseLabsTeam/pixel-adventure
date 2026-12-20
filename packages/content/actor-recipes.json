@@ -85,6 +85,21 @@
         "special": "generated/special.png",
         "ultimate": "generated/ultimate.png"
       }
+    },
+    "necromancer": {
+      "folder": "nigromante",
+      "generated": true,
+      "portraitSource": "generated/portrait.png",
+      "height": 104,
+      "clips": {
+        "idle": "generated/idle.png",
+        "walk": "generated/walk.png",
+        "walkUp": "generated/walkUp.png",
+        "walkDown": "generated/walkDown.png",
+        "basic": "generated/basic.png",
+        "special": "generated/special.png",
+        "ultimate": "generated/ultimate.png"
+      }
     }
   },
   "enemies": {

@@ -7,6 +7,8 @@ const manifest = {};
 const generators = {
   druid: async () => (await import("./prepare-druid.mjs")).prepareDruid(),
   bard: async () => (await import("./prepare-bard.mjs")).prepareBard(),
+  necromancer: async () =>
+    (await import("./prepare-necromancer.mjs")).prepareNecromancer(),
 };
 for (const [id, { folder, portraitSource, clips }] of Object.entries(
   recipes.players,
@@ -19,7 +21,9 @@ for (const [id, { folder, portraitSource, clips }] of Object.entries(
       source:
         id === "druid"
           ? "druida/Elyra_D_derecha.gif"
-          : "scripts/prepare-bard.mjs",
+          : id === "necromancer"
+            ? "nigromante/source.png"
+            : "scripts/prepare-bard.mjs",
       portrait: folder + "/generated/portrait.png",
       idlePortrait: folder + "/generated/idle-portrait.webp",
       animation: "spritesheet-demo",

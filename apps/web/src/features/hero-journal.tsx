@@ -24,6 +24,7 @@ import { LivePassive, passives } from "./passive-guide";
 import { perceivedEnemies } from "./perceived-enemies";
 import { experience, talentOptions } from "./talent-menu";
 import { Relic, CurseSeal } from "./relic";
+import { EquippedCharm } from "./secret-room";
 import "./hero-journal.css";
 
 type Hero = { game: GameView; player: PlayerView };
@@ -302,6 +303,11 @@ const techniques = {
     "Al causar daño, recargás el recurso de tus compañeros.",
     "Aturde al blanco y a los enemigos vecinos que reciban daño.",
   ],
+  necromancer: [
+    "Lanza un dardo mágico a un rival a dos casillas o menos.",
+    "Golpea a un rival y alza al caído disponible más cercano al blanco durante tres rondas.",
+    "Golpea en cruz y alza a todos los caídos disponibles por una ronda.",
+  ],
 };
 export function HeroSheet({ game, player }: Hero) {
   const { classId, stats, battleStats } = player;
@@ -378,6 +384,7 @@ export function HeroSheet({ game, player }: Hero) {
         </dl>
       </section>
       <HeroEffects game={game} player={player} />
+      {player.charm && <EquippedCharm kind={player.charm.kind} />}
       <section>
         <h3>
           <passive.Icon size={16} aria-hidden />
@@ -426,7 +433,11 @@ export function HeroSheet({ game, player }: Hero) {
         {learned.length ? (
           learned.map((node) => (
             <p key={node.id}>
-              <b>{node.name}</b> · {node.description}
+              <b>
+                {node.specialization && "✦ Especialización · "}
+                {node.name}
+              </b>{" "}
+              · {node.description}
             </p>
           ))
         ) : (

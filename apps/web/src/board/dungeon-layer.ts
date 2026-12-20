@@ -1,6 +1,8 @@
 import type Phaser from "phaser";
 import type { GameView } from "@umbral/protocol";
 import { BOARD_OFFSET, TILE_SIZE, tileCenter } from "./camera-geometry";
+import { drawDungeon } from "./dungeon-art";
+import { brokenWalls, drawField, wallBurst } from "./dungeon-field";
 
 type Graphics = Phaser.GameObjects.Graphics;
 type Sprite = Phaser.GameObjects.Sprite;
@@ -9,18 +11,23 @@ type Actor = Phaser.GameObjects.Container;
 const tones = [0xffc95d, 0x95dfff, 0xff7128];
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 
-// Una capa de suelo y otra de luces. Sin crear objetos por fotograma.
+// Señales estables de planificación separadas de los efectos animados.
 export class DungeonLayer {
   private floor: Graphics;
   private light: Graphics;
+  private field: Graphics;
+  private bursts: { x: number; y: number; start: number }[] = [];
   private sprite?: Sprite;
   private until = 0;
   private last = -1;
-  private previous?: GameView;
+  private previous: GameView;
   private reduced = false;
   constructor(scene: Phaser.Scene, game: GameView, received: number) {
     this.floor = scene.add.graphics().setDepth(1);
     this.light = scene.add.graphics().setDepth(45);
+    this.field = scene.add.graphics().setDepth(44);
+    this.previous = game;
+    drawField(this.field, game);
     if (game.dungeon?.room === 3 && game.bossIntroUntil) {
       this.until = received + Math.max(0, game.bossIntroUntil - game.serverNow);
     }
@@ -39,10 +46,28 @@ export class DungeonLayer {
       return;
     this.reduced = reduced;
     this.last = ms;
-    this.previous = game;
+    const before = this.previous;
+    if (game !== before) {
+      if (
+        (!before.field && game.field) ||
+        JSON.stringify(before.map.walls) !== JSON.stringify(game.map.walls)
+      ) {
+        drawDungeon(this.floor.scene, game);
+        if (!reduced)
+          for (const wall of brokenWalls(before, game))
+            this.bursts.push({ ...wall, start: ms });
+      }
+      drawField(this.field, game);
+      this.previous = game;
+    }
     const g = this.floor.clear(),
       l = this.light.clear();
     const color = tones[(game.stage ?? 1) - 1];
+    if (reduced) this.bursts.length = 0;
+    while (this.bursts.length && ms - this.bursts[0].start >= 600)
+      this.bursts.shift();
+    for (const burst of this.bursts)
+      wallBurst(l, burst, (ms - burst.start) / 600, color);
     const w = game.map.width * TILE_SIZE,
       h = game.map.height * TILE_SIZE;
     for (let i = 0; i < 64; i++) {
@@ -88,6 +113,13 @@ export class DungeonLayer {
               .fillRect(x + 28 * s - 1, y + 22 * t - 7, 3, 15)
               .fillRect(x + 22 * s - 7, y + 28 * t - 1, 15, 3);
           }
+        // El marco queda en el piso. Si hay un enemigo encima, la alerta
+        // flotante ocultaría su silueta y el héroe no puede entrar ahí.
+        if (
+          game.dungeon?.formation &&
+          game.enemies.some((e) => e.hp > 0 && e.x === p.x && e.y === p.y)
+        )
+          continue;
         const cx = x + 19,
           cy = y - 18;
         l.fillStyle(0x5f101e)
@@ -198,7 +230,13 @@ export function tacticalImpact(
   }
   const txt = blocked
     ? "Bloqueo"
-    : (kind === "OPPORTUNITY" ? "Intercepción" : "Peligro") + " −" + amount;
+    : (kind === "OPPORTUNITY"
+        ? "Intercepción"
+        : kind === "TRAP"
+          ? "Trampa"
+          : "Peligro") +
+      " −" +
+      amount;
   const label = scene.add
     .text(x, y - 36, txt, {
       fontFamily: "Pixel Operator",

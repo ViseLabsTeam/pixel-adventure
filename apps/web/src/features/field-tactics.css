@@ -1,0 +1,152 @@
+.field-spirit {
+  position: absolute;
+  z-index: 1;
+  top: 1px;
+  left: 1px;
+  width: max(9px, 32%);
+  aspect-ratio: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(#351b4a, #351b4a) 28% 40% / 18% 24% no-repeat,
+    linear-gradient(#351b4a, #351b4a) 72% 40% / 18% 24% no-repeat,
+    linear-gradient(#faedff 8%, #be77ff 75%);
+  clip-path: polygon(
+    20% 0,
+    80% 0,
+    80% 16%,
+    100% 16%,
+    100% 100%,
+    75% 100%,
+    75% 80%,
+    60% 80%,
+    60% 100%,
+    40% 100%,
+    40% 80%,
+    25% 80%,
+    25% 100%,
+    0 100%,
+    0 16%,
+    20% 16%
+  );
+}
+.field-front,
+.field-shield,
+.plan-cell[data-selected="true"] .field-crack {
+  background: #422614;
+}
+.field-crack {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  filter: drop-shadow(1px 1px #0c1015) drop-shadow(-1px -1px #0c1015);
+}
+.field-front {
+  width: 34%;
+  height: 21%;
+  background: #b1c3c9;
+  clip-path: polygon(
+    0 70%,
+    24% 70%,
+    24% 36%,
+    40% 36%,
+    40% 0,
+    60% 0,
+    60% 36%,
+    76% 36%,
+    76% 70%,
+    100% 70%,
+    100% 100%,
+    0 100%
+  );
+}
+.field-front[data-face="N"] {
+  top: 0;
+  left: 33%;
+}
+.field-front[data-face="S"] {
+  bottom: 0;
+  left: 33%;
+  transform: rotate(180deg);
+}
+.field-front[data-face="E"] {
+  right: -6%;
+  top: 39%;
+  transform: rotate(90deg);
+}
+.field-front[data-face="W"] {
+  left: -6%;
+  top: 39%;
+  transform: rotate(-90deg);
+}
+.field-front[data-intent="stun"] {
+  background: #d4afff;
+}
+.field-front[data-intent="raise"] {
+  background: #76ffb1;
+}
+.field-front[data-intent="move"] {
+  background: #ffd16b;
+}
+.field-front:is([data-intent="strike"], [data-intent="strong"]) {
+  background: #ff8879;
+}
+.field-front[data-intent="strong"] {
+  filter: drop-shadow(0 2px #fff5cd);
+}
+.field-shield {
+  width: 24%;
+  height: 26%;
+  bottom: 1px;
+  right: 1px;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 68%,
+    73% 68%,
+    73% 86%,
+    60% 86%,
+    60% 100%,
+    40% 100%,
+    40% 86%,
+    27% 86%,
+    27% 68%,
+    0 68%
+  );
+  background: linear-gradient(90deg, #acf3ff 50%, #48abc8 50%);
+}
+.field-crack {
+  inset: 6% 20%;
+  background: #ffda7d;
+  clip-path: polygon(65% 0, 49% 37%, 85% 37%, 19% 100%, 40% 55%, 4% 55%);
+}
+.field-guide {
+  font-size: 16px;
+  line-height: 1.15;
+  color: #cbdcd9;
+  text-align: left;
+}
+.field-guide h3,
+.field-guide b {
+  color: #f2d58f;
+}
+.field-guide ul {
+  padding: 0;
+  margin: 8px 0;
+  border-block: 1px solid #6f613d;
+}
+.field-guide li {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  padding: 6px;
+  background: #101d21;
+}
+.field-guide li:nth-child(even) {
+  background: #1c2b2b;
+}
+.field-guide li span:last-child {
+  text-align: right;
+}
+.field-guide li[data-incoming="true"] span:last-child {
+  color: #ff9e8f;
+}

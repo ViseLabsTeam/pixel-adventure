@@ -1,5 +1,6 @@
 import type { Content, Game, Enemy, Player } from "./index";
 import { validateRoad } from "./road";
+import { validateAbyss } from "./abyss";
 import { validateDungeon, suddenDeath } from "./dungeon";
 import { addEvent, damagePlayer, statusDamage } from "./combat";
 import { applyEffect } from "./status-effects";
@@ -131,6 +132,7 @@ function validSites(game: Game, content: Content) {
 }
 
 export function validateStage(game: Game, content: Content) {
+  validateAbyss(game);
   validateRoad(game);
   requireRule(
     !!game.dungeon || game.stage !== 3,
@@ -263,7 +265,10 @@ export function moonImpact(
           game,
           p,
           "Eclipse lunar",
-          damagePlayer(p, splash),
+          damagePlayer(p, splash, game, {
+            actorId: enemy.id,
+            kind: "Eclipse lunar",
+          }),
           enemy.id,
         );
         if (!p.hp && suddenDeath(game)) return;

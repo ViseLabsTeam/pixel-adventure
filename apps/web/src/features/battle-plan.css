@@ -1,0 +1,453 @@
+.app .controller[data-planned="true"] {
+  --brass: #e9bf71;
+  --mint: #8ee0c1;
+  --ruby: #ff927a;
+  --rule: #846942;
+}
+.app .battle-plan:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 7px;
+  background: radial-gradient(ellipse at 40% 5%, #283938, #111b20 60%);
+  border: 1px solid var(--rule);
+  box-shadow:
+    inset 0 0 0 2px #0c1317,
+    inset 0 0 0 3px #ffedb31e;
+}
+.plan-status,
+.plan-phase,
+.plan-tools,
+.plan-return,
+.plan-actions,
+.plan-legend,
+.plan-feedback,
+.plan-party {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.plan-status {
+  line-height: 1.05;
+}
+.plan-status > img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #152020;
+  border: 1px solid #726344;
+}
+.plan-status > div {
+  min-width: 0;
+  flex: 1;
+}
+.plan-status > div > b {
+  display: block;
+  color: #ffe4a8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 19px;
+}
+.plan-status > div > span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 14px;
+  color: #ffc4b8;
+}
+.plan-status i {
+  color: #8de4fa;
+  font-style: normal;
+  margin-left: 5px;
+}
+.plan-status > button.tactics-toggle,
+.plan-tools > .status-toggle {
+  min-height: 40px;
+  border: 1px solid #645b44;
+  color: #efdb9c;
+  background: #232921;
+  font-size: 14px;
+  border-radius: 0;
+}
+.plan-status > button.tactics-toggle small {
+  font-size: 12px;
+}
+.plan-phase {
+  justify-content: space-between;
+  line-height: 1;
+  padding: 5px 9px;
+  color: #ecdaaf;
+  background: linear-gradient(90deg, #583a21, #2d281e);
+  border-block: 1px solid #926432;
+}
+.plan-phase b {
+  font: 400 22px/1 var(--serif);
+  color: #ffe4a4;
+}
+.plan-phase span,
+.plan-party span {
+  font-size: 16px;
+}
+.plan-trap {
+  color: var(--ruby);
+  text-align: center;
+}
+.plan-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #876a42 #111a1f;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.plan-page > * {
+  flex: none;
+}
+.plan-page > :first-child {
+  margin-top: auto;
+}
+.plan-page > :last-child {
+  margin-bottom: auto;
+}
+.plan-page p {
+  margin: 0;
+  text-wrap: pretty;
+}
+.plan-lead {
+  font-size: 17px;
+  color: #f8edc8;
+  line-height: 1.1;
+}
+.plan-help {
+  font-size: 15px;
+  line-height: 1.05;
+  color: #c6d6d1;
+}
+.plan-map {
+  width: min(100%, max(285px, 53dvh), 535px);
+  margin-inline: auto;
+  display: grid;
+  border: 2px solid #987549;
+  box-shadow: inset 0 0 0 1px #1b1611;
+  padding: 3px;
+  gap: 2px;
+  background: #0b1114;
+}
+.plan-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  font-size: clamp(12px, 3.7vw, 17px);
+  line-height: 1;
+  color: #fbecd6;
+  background: #22312f;
+  border: 1px solid #3e514b;
+  box-shadow: inset 0 -2px #050b124d;
+  touch-action: manipulation;
+}
+.plan-cell svg {
+  width: 66%;
+  height: 66%;
+}
+.plan-spent {
+  color: #dfac78;
+}
+.plan-cell[data-content="wall"] {
+  background: repeating-linear-gradient(#574e42 0 32%, #271f1b 32% 37%);
+  border-color: #756858;
+}
+.plan-cell[data-content="free"] {
+  background: #204f41;
+  border-color: #5da680;
+  font-size: 19px;
+  color: #bcf4cc;
+}
+.plan-cell[data-content="me"],
+.plan-cell[data-content="ally"],
+.plan-cell[data-content="reserved"] {
+  background: #163954;
+  color: #ace5ff;
+  border-color: #74b8df;
+}
+.plan-cell[data-content="me"] {
+  background: #245b80;
+  color: white;
+}
+.plan-cell[data-content="reserved"] {
+  border-style: dashed;
+  color: #90c2dc;
+  background: #1b2e40;
+}
+.plan-cell[data-content="fallen"] {
+  color: var(--mint);
+}
+.plan-cell[data-content="foe"] {
+  background: #522527;
+  color: #ffb5a2;
+  border-color: #85453a;
+}
+.plan-cell[data-break="true"],
+.plan-cell[data-hit="true"] {
+  color: #ffeba9;
+  border: 2px solid #f1c76b;
+}
+.plan-cell[data-area="true"] {
+  background: #5d4a81;
+}
+.plan-cell[data-selected="true"] {
+  background: #ffda7a;
+  border-color: #fff2c1;
+  box-shadow: inset 0 0 0 1px #ae6633;
+  color: #241807;
+  z-index: 1;
+}
+.plan-cell[data-danger="true"]::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  border-top: 8px solid #ff6658;
+  border-left: 8px solid transparent;
+}
+.plan-legend {
+  justify-content: space-evenly;
+  color: #ffb5a2;
+  gap: 3px;
+}
+.plan-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 14px;
+}
+.plan-legend svg {
+  width: 14px;
+  height: 14px;
+}
+.plan-feedback {
+  justify-content: center;
+  padding: 6px;
+  background: #0e181b;
+  box-shadow: inset 0 0 0 1px #3b5053;
+  color: #e9e8cd;
+  font-size: 16px;
+  line-height: 1.05;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+}
+.plan-feedback b {
+  color: var(--brass);
+}
+.plan-feedback strong {
+  color: var(--mint);
+}
+.plan-feedback[data-danger="true"] {
+  color: #ffb199;
+  background: #3a161b;
+}
+.plan-actions > button,
+.plan-rescue button,
+.plan-return > button {
+  min-height: 46px;
+  border: 1px solid var(--rule);
+  color: #ffdfa4;
+  background: linear-gradient(#3b3329, #211a15);
+  padding: 4px 11px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  box-shadow: inset 0 -3px #100e0b;
+}
+.plan-actions .plan-commit {
+  flex: 1;
+  color: #261804;
+  border-color: #ffda7b;
+  background: linear-gradient(#ffe7a4, #e1aa4b);
+  box-shadow: inset 0 -4px #99652e;
+  font-size: 18px;
+  line-height: 1;
+  padding-inline: 3px;
+  font-weight: 700;
+}
+.plan-actions > button:disabled {
+  opacity: 0.55;
+  filter: grayscale(0.7);
+}
+.plan-rescue button[aria-pressed="true"] {
+  background: #1a5035;
+  border-color: var(--mint);
+}
+.plan-tools > span {
+  font-size: 14px;
+  text-align: right;
+  margin-left: auto;
+  color: #d8c8a2;
+}
+.plan-return {
+  justify-content: space-between;
+  padding-inline: 4px;
+  font-size: 15px;
+}
+.plan-party {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.plan-party span {
+  padding: 6px;
+  background: #192729;
+  border: 1px solid #425153;
+  color: #b7c5bf;
+}
+.plan-party span[data-ready="true"] {
+  border-color: #4b926d;
+  color: var(--mint);
+}
+.battle-plan .skill-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0;
+}
+.battle-plan .skill-key {
+  flex-direction: row;
+  min-height: 44px;
+  font-size: 15px;
+}
+.battle-plan .skill-caption {
+  font-size: 15px;
+}
+.battle-plan .combo-hint summary {
+  font-size: 15px;
+}
+@media (max-height: 730px) {
+  .app .battle-plan:not([hidden]) {
+    gap: 4px;
+    padding: 5px;
+  }
+  .plan-page {
+    gap: 4px;
+  }
+  .plan-feedback,
+  .plan-phase {
+    padding-block: 4px;
+  }
+  .plan-status > img {
+    width: 36px;
+    height: 36px;
+  }
+  .plan-legend span,
+  .plan-help {
+    font-size: 13px;
+  }
+  .plan-map {
+    width: min(100%, max(263px, 47dvh));
+  }
+  .plan-tools > .status-toggle {
+    min-height: 32px;
+  }
+}
+@media (max-height: 675px), (max-width: 355px) {
+  .app .controller[data-planned="true"] .controller-tabs button {
+    min-height: 35px;
+  }
+  .plan-actions .plan-commit {
+    font-size: 16px;
+  }
+  .plan-actions > button {
+    padding-inline: 6px;
+  }
+  .plan-feedback,
+  .plan-tools > span {
+    font-size: 14px;
+  }
+  .plan-legend span {
+    gap: 1px;
+  }
+  .plan-lead {
+    font-size: 15px;
+  }
+  .plan-help span {
+    display: none;
+  }
+  .battle-plan .skill-caption {
+    display: none;
+  }
+  .battle-plan .skill-key svg {
+    width: 20px;
+    height: 20px;
+  }
+  .plan-tools > span {
+    max-width: 110px;
+    line-height: 1;
+  }
+}
+@media (max-height: 605px) and (max-width: 700px) {
+  .app .controller[data-planned="true"] {
+    gap: 3px;
+    padding: 3px 6px max(3px, env(safe-area-inset-bottom));
+  }
+  .app .battle-plan:not([hidden]) {
+    gap: 3px;
+    padding: 4px;
+  }
+  .plan-page {
+    gap: 3px;
+  }
+  .plan-phase b {
+    font-size: 19px;
+  }
+  .plan-phase {
+    padding-block: 3px;
+  }
+  .battle-plan .skill-key {
+    min-height: 38px;
+  }
+  .plan-actions > button {
+    min-height: 42px;
+  }
+  .plan-status > button.tactics-toggle {
+    min-height: 35px;
+  }
+  .plan-feedback {
+    padding-block: 3px;
+  }
+}
+@media (min-width: 701px) {
+  .app .controller[data-planned="true"] {
+    max-width: 720px;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: calc(100dvh - 58px);
+    margin: 0 auto;
+    padding-block: 5px;
+    gap: 5px;
+  }
+  .app .controller[data-planned="true"] .controller-tabs {
+    margin: 0;
+  }
+  .plan-map {
+    width: min(100%, max(265px, 49dvh), 535px);
+  }
+}
+@media (max-height: 475px) {
+  .app .controller[data-planned="true"] {
+    overflow: auto;
+  }
+  .app .battle-plan:not([hidden]) {
+    min-height: 530px;
+  }
+}

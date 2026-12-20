@@ -1,4 +1,5 @@
 import type { GameView } from "@umbral/protocol";
+import { ChamberBanner } from "./secret-room";
 import "./council.css";
 
 const offers = {
@@ -46,7 +47,31 @@ const offers = {
   },
 };
 
-export type CouncilView = Pick<GameView, "roadStop"> & {
+const terms = {
+  merchant: offers.merchant,
+  altar: {
+    description:
+      "+3 de daño durante la próxima fase. Todo el grupo entra con el 60% de vida. Los riesgos personales se acumulan.",
+    outcome: "Pacto sellado · +3 de daño y −40% de vida inicial",
+  },
+  secret: {
+    description:
+      "Cada viajero gana 2 monedas y pierde hasta 100 de recurso, incluso si ya lleva 50 monedas. Si no hay otro pasaje, se abre la Cripta de los ecos.",
+    outcome: "Puerta abierta · +2 monedas y hasta −100 de recurso",
+  },
+  wager: {
+    description:
+      "Una tirada para todos. 50% de ganar 3 monedas y 50% de perder hasta 3 monedas y 100 de recurso por viajero.",
+    outcome: offers.wager.outcome,
+  },
+  curse: {
+    description:
+      "El botín se vuelve legendario. Equipado da +3 de daño y −2 a ambas defensas. Todos entran con el 60% de vida. Se acumula con riesgos personales.",
+    outcome: "Botín maldito · −40% de vida inicial",
+  },
+};
+
+export type CouncilView = Pick<GameView, "roadStop" | "tactical"> & {
   players: { id: string }[];
 };
 
@@ -64,6 +89,7 @@ export function Council({
   const c = game.roadStop?.council;
   if (!c) return null;
   const offer = offers[c.kind];
+  const deal = game.tactical ? terms[c.kind] : offer;
   const mine = c.votes.find((v) => v.playerId === playerId);
   const yes = c.votes.filter((v) => v.accept).length;
   const no = c.votes.length - yes;
@@ -71,11 +97,13 @@ export function Council({
     c.result === "won"
       ? "¡Ganaron! · +3 monedas por viajero"
       : c.result === "lost"
-        ? "Gana el Anfitrión · −1 moneda por viajero"
+        ? game.tactical
+          ? "Apuesta perdida · Hasta −3 monedas y −100 de recurso por viajero"
+          : "Gana el Anfitrión · −1 moneda por viajero"
         : c.result === "declined"
-          ? (yes === no ? "Empate · " : "") + "La compañía sigue de largo"
+          ? (yes === no ? "Empate · " : "") + "Propuesta rechazada"
           : c.result === "passed"
-            ? offer.outcome
+            ? deal.outcome
             : null;
   const votes = c.votes.length + "/" + game.players.length + " votos";
   if (playerId && mine) {
@@ -90,7 +118,7 @@ export function Council({
             {outcome ?? votes + " · Esperando al grupo"}
           </strong>
         </summary>
-        <p>{offer.description}</p>
+        <p>{deal.description}</p>
         <small>Votaste {mine.accept ? "a favor" : "en contra"}.</small>
       </details>
     );
@@ -108,7 +136,11 @@ export function Council({
         </svg>
         <h2>{offer.name}</h2>
       </div>
-      <p>{offer.description}</p>
+      {!playerId && c.result && game.roadStop?.discovery ? (
+        <ChamberBanner room={game.roadStop.discovery} />
+      ) : (
+        <p>{deal.description}</p>
+      )}
       <div className="council-count" aria-live="polite">
         <span>
           {yes} sí · {no} no

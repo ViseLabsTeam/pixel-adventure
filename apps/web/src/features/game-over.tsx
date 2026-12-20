@@ -1,12 +1,179 @@
 import { travelerName } from "../ui/party";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { CampaignConnection } from "../connection/use-campaign";
 import { classes } from "@umbral/content";
 import type { GameView } from "@umbral/protocol";
 import { Trophy, Skull } from "lucide-react";
-import { columns, expeditionResults } from "./expedition-results";
+import {
+  columns,
+  expeditionResults,
+  statValue,
+  type medals,
+} from "./expedition-results";
 import { challengeName } from "./challenge";
+import { AbyssRanking } from "./abyss-ranking";
 import "./expedition-results.css";
+
+const banners = [
+  "#ffd272",
+  "#68daba",
+  "#f08b80",
+  "#8bbcfb",
+  "#d2a0fa",
+  "#bedb6d",
+];
+
+function PartyTally({
+  players,
+  totals,
+}: {
+  players: GameView["players"];
+  totals: ReturnType<typeof expeditionResults>["totals"];
+}) {
+  return (
+    <>
+      <dl>
+        {columns.map(([key, label], index) => {
+          const total = statValue(totals, key);
+          return (
+            <div key={key} style={{ "--rank": index } as CSSProperties}>
+              <dt>{label}</dt>
+              <dd>
+                {typeof total === "number" && total > 0 ? (
+                  <>
+                    <span className="result-final">{total}</span>
+                    <span
+                      aria-hidden="true"
+                      className="result-roll"
+                      style={{ "--result-tally": total } as CSSProperties}
+                    />
+                    <span className="result-share" aria-hidden="true">
+                      {players.map(({ id, name, slot, battleStats }) => {
+                        const value = battleStats?.[key];
+                        return value ? (
+                          <span
+                            key={id}
+                            title={name + " · " + value}
+                            style={{
+                              flexGrow: value,
+                              backgroundColor: banners[slot],
+                            }}
+                          />
+                        ) : null;
+                      })}
+                    </span>
+                  </>
+                ) : (
+                  total
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      {Object.values(totals).some((n) => n > 0) && (
+        <ul
+          className="result-key"
+          aria-label="Colores de las barras por viajero"
+        >
+          {players.map(({ id, name, slot }) => (
+            <li key={id}>
+              <i
+                aria-hidden="true"
+                style={{ backgroundColor: banners[slot] }}
+              />
+              {name}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+const emblems = {
+  cross: "M7 6h2v2h2v2H9v2H7v-2H5V8h2z",
+  sword:
+    "M10 6h2v2h-1v1h-1v1H9v1h1v1H8v-1H7v1H6v1H4v-1h1v-1h1v-1H5V8h1v1h1V8h1V7h2z",
+  tower: "M5 6h1v1h1V6h2v1h1V6h1v3h-1v2h1v1H9v-2H7v2H5v-1h1V9H5z",
+  moon: "M7 6h2v1H8v1H7v2h1v1h3v-1h1v1h-1v1h-1v1H7v-1H6v-1H5V8h1V7h1z",
+  star: "M7 6h2v2h2v2H9v2H7v-2H5V8h2zM4 6h1v1H4zM11 6h1v1h-1zM4 11h1v1H4zM11 11h1v1h-1z",
+  flame: "M7 5h2v2h1v2h1V8h1v3h-1v1H9v-2H8V9H7v3H5v-1H4V9h1V8h1v1h1z",
+};
+function Medal({ seal }: { seal: (typeof medals)[number]["seal"] }) {
+  return (
+    <svg
+      width="40"
+      height="45"
+      viewBox="0 0 16 18"
+      aria-hidden="true"
+      shapeRendering="crispEdges"
+    >
+      <path
+        fill="#622946"
+        d="M2 0h12v5h-2v2H4V5H2zM4 12h8v6h-1v-1H9v-1H7v1H5v1H4z"
+      />
+      <path
+        fill="#df6e60"
+        d="M3 0h2v5H3zM11 0h2v5h-2zM5 13h1v3H5zM10 13h1v3h-1z"
+      />
+      <path
+        fill="#a96b39"
+        d="M5 3h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V6h1V4h2z"
+      />
+      <path
+        fill="#ffdb82"
+        d="M5 3h6v1h2v2h1v5h-1v2h-2v1H5v-1H3v-2H2V6h1V4h2z"
+      />
+      <path
+        fill="#263c46"
+        d="M6 4h4v1h2v2h1v4h-2v1h-1v1H6v-1H5v-1H3V7h1V5h2z"
+      />
+      <path fill="#fff0ac" d={emblems[seal]} />
+    </svg>
+  );
+}
+
+function Honors({
+  awards,
+}: {
+  awards: ReturnType<typeof expeditionResults>["awards"];
+}) {
+  if (!awards.length) return null;
+  return (
+    <section className="expedition-honors" aria-label="Medallas personales">
+      <h2>Medallas personales</h2>
+      <div className="honor-roll">
+        {awards.map(({ id, name, earned }, index) => {
+          const first = earned[0];
+          return (
+            <details key={id} style={{ "--rank": index } as CSSProperties}>
+              <summary>
+                <Medal seal={first.seal} />
+                <span>
+                  <strong>{name}</strong>
+                  <b>{first.title}</b>
+                </span>
+                <small>×{earned.length}</small>
+              </summary>
+              <ul>
+                {earned.map((m) => (
+                  <li key={m.key}>
+                    <b>{m.title}</b>
+                    <span>
+                      {m.label} · {m.value} / {m.goal}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          );
+        })}
+      </div>
+      <p>Elegí un viajero para ver sus hazañas y la meta de cada medalla.</p>
+    </section>
+  );
+}
 
 export function GameOver({
   game,
@@ -38,6 +205,7 @@ export function GameOver({
     <main
       className="game-over"
       data-journey={expedition}
+      data-celebrate={won && expedition && complete}
       aria-labelledby="game-over-title"
     >
       <div className="game-over-card">
@@ -49,12 +217,14 @@ export function GameOver({
           {game.dungeon &&
             " · " +
               challengeName(game.dungeon.challenge) +
-              (finale
-                ? " · La última apuesta"
-                : " · Nivel " +
-                  game.stage +
-                  " · Fase " +
-                  game.dungeon.room)}{" "}
+              (game.abyss
+                ? " · El Abismo Eterno · Oleada " + game.abyss.wave
+                : finale
+                  ? " · La última apuesta"
+                  : " · Nivel " +
+                    game.stage +
+                    " · Fase " +
+                    game.dungeon.room)}{" "}
           · Ronda {game.round}
         </p>
         <h1 id="game-over-title">
@@ -68,8 +238,13 @@ export function GameOver({
                   : "El patio está a salvo"
             : casualty
               ? casualty.name + " ha caído"
-              : "El grupo ha caído"}
+              : game.abyss
+                ? "El Abismo los reclama"
+                : "El grupo ha caído"}
         </h1>
+        {game.abyss && (
+          <AbyssRanking campaignId={game.id} wave={game.abyss.wave} />
+        )}
         {won && finale && (
           <p>
             El Anfitrión suelta la última carta. De cada asiento vacío se
@@ -137,16 +312,10 @@ export function GameOver({
                 </p>
               </details>
             )}
-            <dl>
-              {columns.map(([key, label]) => (
-                <div key={key}>
-                  <dt>{label}</dt>
-                  <dd>{results.totals[key]}</dd>
-                </div>
-              ))}
-            </dl>
+            <PartyTally players={players} totals={results.totals} />
           </section>
         )}
+        {expedition && <Honors awards={results.awards} />}
         <details className="expedition-ledger" open={!expedition}>
           <summary>Crónica de los viajeros · Estadísticas y equipo</summary>
           <ul
@@ -166,10 +335,7 @@ export function GameOver({
                       {columns.map(([key, label]) => (
                         <div key={key}>
                           <dt>{label}</dt>
-                          <dd>
-                            {battleStats?.[key] ??
-                              (key === "dodges" && battleStats ? 0 : "—")}
-                          </dd>
+                          <dd>{statValue(battleStats, key)}</dd>
                         </div>
                       ))}
                     </dl>
@@ -224,6 +390,20 @@ export function GameOver({
               — Sin registro de combate en esta partida.
             </p>
           )}
+          {expedition &&
+            complete &&
+            players.some(
+              (p) =>
+                p.battleStats?.revives === undefined ||
+                p.battleStats.counters === undefined ||
+                p.battleStats.wallsBroken === undefined,
+            ) && (
+              <p className="game-over-note">
+                — Sin registro para esta categoría. Las partidas antiguas
+                cuentan los rescates, muros y contraataques desde la
+                actualización.
+              </p>
+            )}
         </details>
         {expedition &&
           (host ? (
@@ -231,9 +411,13 @@ export function GameOver({
               {confirm ? (
                 <>
                   <p>
-                    Volverán al patio con las mismas clases y la dificultad
-                    actual. Se reinician el equipo y los niveles de esta
-                    partida.
+                    {game.abyss
+                      ? "Volverán a la primera oleada"
+                      : "Volverán al patio"}{" "}
+                    con las mismas clases y la dificultad actual. Se reinician
+                    el equipo y los niveles de esta partida.
+                    {game.abyss &&
+                      " Las maldiciones se disipan. El récord se conserva."}
                   </p>
                   <button
                     className="button gold"

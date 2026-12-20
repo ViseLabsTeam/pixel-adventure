@@ -1,0 +1,53 @@
+.host-reaction {
+  --edge: #c29b61;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(50%, 740px);
+  min-height: 68px;
+  padding: 6px 14px 6px 8px;
+  background: linear-gradient(100deg, #3e2636, #181827 60%);
+  border: 1px solid var(--edge);
+  box-shadow:
+    inset 0 0 0 3px #0a101b,
+    inset 0 0 0 4px #755230;
+  font-size: clamp(16px, 1.35vw, 21px);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.host-reaction[data-source="charm"] {
+  --edge: #86dcca;
+}
+.host-reaction img {
+  width: 54px;
+  height: 54px;
+  flex: none;
+  object-fit: cover;
+  image-rendering: pixelated;
+  border: 1px solid var(--edge);
+}
+.host-reaction strong {
+  display: block;
+  color: var(--edge);
+  margin-bottom: 2px;
+}
+.host-reaction strong::before {
+  content: "✦ ";
+}
+@media (max-width: 950px) {
+  .host-reaction {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.reduced-motion) .host-reaction {
+    animation: host-speaks 260ms steps(5) both;
+  }
+}
+@keyframes host-speaks {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

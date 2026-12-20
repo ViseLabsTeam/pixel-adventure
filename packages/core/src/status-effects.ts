@@ -34,6 +34,7 @@ export const attackEffects: Record<
   archer: { special: "mark", ultimate: "bleed" },
   druid: { special: "root" },
   bard: { ultimate: "stun" },
+  necromancer: {},
 };
 
 export function findEffect(target: Carrier, kind: Kind) {

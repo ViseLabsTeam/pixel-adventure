@@ -40,6 +40,54 @@ const approve = (g: Game) => act(act(g, yes), yes, "two");
 const advance = (g: Game) => act(act(g, ready), ready, "two");
 
 describe("consejo de la compañía", () => {
+  it("la apuesta táctica cobra una vez, sin deuda, y respeta un voto negativo", () => {
+    const g = vault(2, 1);
+    g.tactical = true;
+    g.players[0].resource = 40;
+    g.players[1].resource = 300;
+    g.players[1].coins = 5;
+    const voted = act(g, yes);
+    const lost = act(voted, yes, "two", 2);
+    expect(lost.players.map((p) => [p.coins, p.resource])).toEqual([
+      [0, 0],
+      [2, 200],
+    ]);
+    expect(() => act(lost, yes, "two")).toThrow();
+    expect(act(voted, no, "two").players).toEqual(g.players);
+    expect(approve(g).players.map((p) => [p.coins, p.resource])).toEqual([
+      [5, 40],
+      [8, 300],
+    ]);
+  });
+  it("la habitación secreta cobra hasta 100 de recurso y conserva el límite de monedas", () => {
+    const g = vault(1, 3);
+    g.tactical = true;
+    g.players[0].coins = 49;
+    g.players[0].resource = 60;
+    g.players[1].resource = 250;
+    expect(approve(g).players.map((p) => [p.coins, p.resource])).toEqual([
+      [50, 0],
+      [4, 150],
+    ]);
+  });
+  it.each([
+    [2, 2, "sacrifice", 36],
+    [6, 2, "risk", 27],
+  ] as const)(
+    "acumula el riesgo de %s con el pacto grupal y redondea una sola vez",
+    (stop, variant, choice, percent) => {
+      const g = vault(stop, variant);
+      g.tactical = true;
+      const agreed = approve(g);
+      const result = act(agreed, { type: "ROAD_DEAL", choice }, "one", 2);
+      expect(result.players[0].coins).toBe(choice === "risk" ? 0 : 2);
+      const next = advance(result);
+      const [a, b] = next.players;
+      expect(a.hp).toBe(Math.floor((a.stats.maxHp * percent) / 100));
+      expect(b.hp).toBe(Math.floor((b.stats.maxHp * 60) / 100));
+      expect(next.roadStop).toBeUndefined();
+    },
+  );
   it("exige actor, cofre y solo un voto por persona", () => {
     const g = start();
     expect(() => act(g, yes)).toThrow();

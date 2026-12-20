@@ -4,7 +4,8 @@
   gap: 2px 18px;
   margin: -8px 0 4px;
 }
-.training-links button {
+.training-links :is(button, a) {
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -15,7 +16,7 @@
   color: #e4c783;
   font-weight: bold;
 }
-.training-links button:hover {
+.training-links :is(button, a):hover {
   color: #fff0ba;
 }
 dialog.training {

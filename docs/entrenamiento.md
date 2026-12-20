@@ -1,5 +1,7 @@
 # Tutorial, entrenamiento y avisos del control
 
+Si querés probar personajes contra enemigos concretos, abrí el [Laboratorio de combate](laboratorio.md). Ahí manejás a todo el grupo desde una sola pantalla y podés fijar el resultado de las ruletas para comparar dos ataques. Para practicar cuándo frenar la aguja, elegí **Entrenar ruletas**.
+
 En el inicio de Umbral y del Santuario, **Cómo jugar** abre la invitación del Anfitrión. Podés completar el recorrido guiado en un solo dispositivo, antes de crear o unirte a una partida. El progreso y los aciertos de práctica se descartan al cerrar. El [tutorial](../apps/web/src/features/training.tsx) no envía órdenes a la mesa ni modifica guardados.
 
 1. Tirás el dado de movimiento. El ejemplo siempre da 2 y permite dar dos pasos.

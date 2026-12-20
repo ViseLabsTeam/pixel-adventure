@@ -6,21 +6,50 @@ Al recibir todos los votos, el servidor aplica la decisión una sola vez. Se nec
 
 ## Desde tu celular
 
-1. **Abrí**. Elegí la poción y tocá **Abrir mi cofre**. Mirá la mesa para ver el premio. Si no hay lugar para la pieza anterior, liberá espacio en **Bolsa y pociones**.
-2. **Votá**. Al emitir tu voto, la propuesta se pliega. Tocá la cinta del recuento para volver a leer el trato y consultar tu decisión. La mesa muestra un sello junto a cada viajero que abrió el cofre mientras sigue la votación.
-3. **Preparate**. Podés elegir talentos mientras esperás. Desplegá **Encuentro opcional** para visitar al personaje o interactuar con el objeto de la sala. El mercader y el herrero muestran el precio y, si podés pagar, el saldo que te quedaría. Las tres muescas del yunque acompañan los golpes al grabar la runa. Si confirmás con puntos de talento pendientes, los conservás.
+1. Elegí la poción según su efecto y tocá **Abrir mi cofre**. Mirá la mesa para ver el premio. Si falta espacio para la pieza anterior, liberalo en **Bolsa y pociones**. Con el cinturón lleno podés abrir sin poción.
+2. En **Consejo del grupo**, revisá el costo antes de votar. Podés consultar los atributos de tu premio. Al votar se pliega la propuesta. Tocá la cinta del recuento para volver a leer el trato.
+3. En **Preparate**, elegí talentos y revisá tu equipo mientras votan los demás. Desplegá **Encuentro opcional** para visitar al personaje o interactuar con el objeto de la sala. El mercader y el herrero muestran el precio y el saldo que te quedaría. Mirá el porcentaje de vida al entrar antes de confirmar. Los puntos de talento pendientes se conservan.
+4. Al cerrar el Consejo, mirá la mesa. Si anuncia un [pasaje](#pasajes-y-reliquias), tocá **Elegir reliquia** en el celular antes de marcar **Estoy listo**. Podés seguir de largo.
 
 ## Las cinco propuestas
 
 | Propuesta | Qué pasa si la aceptan |
 | --- | --- |
 | Mercader de la niebla | Cada viajero con al menos una moneda y recurso por recuperar paga una moneda y recupera hasta 100 de recurso. Se toma el saldo al cerrar la votación. |
-| Altar de sangre | Todos empiezan la próxima fase con el 75 % de su vida y ganan +3 de daño durante esa fase. |
-| Habitación secreta | Cada viajero encuentra dos monedas. |
-| El dado del Anfitrión | Un solo D2 decide por todo el grupo. Con 1, cada viajero gana tres monedas. Con 2, cada uno pierde una, sin contraer deudas. |
-| Maldición del umbral | La pieza del cofre de cada viajero se vuelve legendaria y maldita. Todos entran en la próxima fase con el 75 % de vida. |
+| Altar de sangre | Todos empiezan la próxima fase con el 60 % de su vida y ganan +3 de daño durante esa fase. |
+| Habitación secreta | Cada viajero gana dos monedas y pierde hasta 100 de recurso, incluso si su monedero ya está lleno. Si no había otro pasaje, se abre la Cripta de los ecos. |
+| El dado del Anfitrión | Un solo D2 decide por todo el grupo. Con 1, cada viajero gana tres monedas. Con 2, cada uno pierde hasta tres monedas y 100 de recurso. |
+| Maldición del umbral | La pieza del cofre de cada viajero se vuelve legendaria y maldita. Todos entran en la próxima fase con el 60 % de vida. |
 
-El 75 % se calcula sobre la vida máxima, redondeando hacia abajo con un mínimo de 1 PV. Si también aceptaste un pacto personal o te mordió el mimético, la reducción se aplica una sola vez. Los bonos de daño se suman. El monedero admite hasta 50 monedas.
+Estos costos corresponden al modo táctico. Las monedas y el recurso nunca bajan de cero. El monedero admite hasta 50 monedas.
+
+## Pasajes y reliquias
+
+En las expediciones de rondas simultáneas, toda la compañía descubre el mismo pasaje. Cada viajero puede elegir una de las dos reliquias que ofrece, aunque otro ya la haya elegido. Tocá una opción para leer su efecto y **Confirmar reliquia** para equiparla. Solo podés confirmar una vez por sala. La reliquia ocupa su propio espacio y reemplaza la anterior. Si salís sin confirmar, conservás la que llevabas y no pagás. Podés consultar su efecto en tu ficha y en **Tácticas**.
+
+| Pasaje | Cuándo aparece | Reliquias | Costo y premio adicional por viajero |
+| --- | --- | --- | --- |
+| Cripta de los ecos | Tras la primera fase del patio o del Santuario. También puede abrirla el Consejo. | Botas del errante o Escudo de piedra | Gratis |
+| Forja de los juramentos | Al derrotar al Rey de los Goblins o a Selene | Cáliz de sangre o Luna hueca | Gratis |
+| Pozo de la estrella | Evento excepcional con un 11 en el D12 | Luna hueca o Escudo de piedra | Pagás 2 monedas y recuperás hasta 150 de recurso. |
+| Altar del eclipse | Evento excepcional con un 12 en el D12 | Cáliz de sangre o Botas del errante | Pagás 100 de recurso y ganás 4 monedas, con un máximo de 50 en el monedero. |
+
+El servidor tira un D12 por grupo al superar la segunda fase del patio, la segunda del Santuario y cada una de las dos primeras fases de las Forjas del Abismo. Del 1 al 10 no hay evento excepcional. Aceptar **Habitación secreta** conserva cualquier pasaje que ya haya aparecido. El costo de la votación se aplica a todos, aunque después decidas conservar tu reliquia. Tras vencer a Varkhul no hay otro pasaje.
+
+| Reliquia | Efecto mientras la llevás |
+| --- | --- |
+| Botas del errante | Podés avanzar hasta 5 pasos en lugar de 4. Las trampas suman 3 de daño antes de aplicar la vulnerabilidad. |
+| Escudo de piedra | Si confirmás la formación sin moverte, cada golpe directo enemigo te causa hasta 3 puntos menos de daño en esa ronda. |
+| Cáliz de sangre | Si seguís con vida, recuperás hasta 3 PV por cada enemigo que matás. Los enemigos que ya revivieron no cuentan. |
+| Luna hueca | Cada esquive recupera hasta 50 de recurso, incluso si contraatacás. |
+
+## Riesgo personal
+
+En el **altar maldito**, aceptar el pacto da +4 de daño durante la próxima fase a cambio de entrar con el 60 % de vida. El **cofre mimético** ofrece un 50 % de ganar un arma legendaria y un 50 % de sufrir una mordida. La mordida cuesta hasta dos monedas y te deja con el 45 % de vida.
+
+Si el grupo aceptó el altar de sangre o la maldición, los riesgos se acumulan. Con el pacto personal entrás con el 36 % de la vida máxima y con una mordida, con el 27 %. La vida se redondea hacia abajo al final, con un mínimo de 1 PV. Los bonos de daño se suman.
+
+Las partidas clásicas mantienen las condiciones originales. Los pactos y la mordida dejan el 75 % de vida sin acumularse. La mordida no cobra monedas. Perder la apuesta cuesta una moneda. La habitación secreta y la apuesta conservan el recurso.
 
 ## Elegir equipo
 
@@ -40,6 +69,8 @@ Cada pieza **maldita** equipada suma 3 de daño y resta 2 de armadura y de resis
 
 ## Guardado y compatibilidad
 
+El [motor](../packages/core/src/secret-room.ts) guarda el descubrimiento al ganar el combate. Al volver a abrir el [pasaje](../apps/web/src/features/secret-room.tsx) no se repite la tirada. El control envía el tipo de reliquia en `TAKE_CHARM`. El servidor comprueba la oferta y el saldo. Solo acepta la elección con el cofre abierto y el Consejo cerrado, antes de que el viajero se marque como listo. La reliquia se conserva hasta reemplazarla o terminar la expedición. Los pasajes quedan fuera del laboratorio y de las partidas clásicas.
+
 La propuesta se determina al abrir el primer cofre usando dos sorteos del servidor ya realizados, la parada del camino y la inscripción de la pieza. El orden rota según la fase. Así pueden aparecer las cinco propuestas con probabilidades ligeramente distintas. La apertura conserva su única tirada de botín. Las cifras de balance son provisionales.
 
 El [motor](../packages/core/src/council.ts) guarda la propuesta, los votos y el desenlace en la parada. El [protocolo](../packages/protocol/src/index.ts) acepta únicamente la decisión del jugador en `ROAD_VOTE`. La identidad proviene de su sesión. La apuesta solo se tira cuando termina la votación con mayoría a favor. Un reintento confirmado recupera el recibo de la operación.
@@ -47,3 +78,9 @@ El [motor](../packages/core/src/council.ts) guarda la propuesta, los votos y el 
 Un guardado anterior con cofres ya abiertos y sin votación continúa con el flujo anterior hasta la siguiente sala. Si un control anterior envía `READY_ROOM` sin votar, su confirmación cuenta como voto en contra. Al pasar de fase se quita la parada y se conservan el historial de salas malditas y las piezas obtenidas. La marca del altar se borra al terminar el combate siguiente.
 
 Las pruebas cubren [votos y efectos](../packages/core/src/council.test.ts), [recuperación y proyección](../apps/server/tests/road-save.test.ts) y [presentación en mesa y celular](../apps/web/src/features/council.test.tsx).
+
+## La voz del Anfitrión
+
+Al cerrar el Consejo, mirá el pie de la pantalla compartida. El [Anfitrión](../apps/web/src/features/host-reaction.tsx) comenta el resultado por escrito, incluso si hubo empate o nadie quiso aceptar. También reacciona a las decisiones de la parada y a la elección de reliquias. Si alguien desafía al cofre mimético, espera a que termine la escena antes de comentar el premio o la mordida.
+
+Cada frase ocupa el espacio del aviso de la parada durante unos seis segundos. Si se juntan varias decisiones, se muestra una frase por actualización y el Consejo tiene prioridad. Los controles siguen disponibles. El movimiento reducido quita la animación de entrada. Al recargar la mesa no se repiten comentarios anteriores.

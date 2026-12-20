@@ -83,7 +83,144 @@ function ward(scene: Phaser.Scene, point: Point, depth: number) {
   });
 }
 
-export function playCombo(scene: Phaser.Scene, state: GameView, cue: Event) {
+// Una corchea dentro de la llama y una espada de luz. Los mismos píxeles
+// se dibujan más pequeños en cada casilla alcanzada por la descarga.
+const embers = [
+  ".....r.....",
+  "....rrr....",
+  "....ror..r.",
+  ".r.rroorr..",
+  ".rrroooor.r",
+  ".rooyyyorr.",
+  "rroyyykkor.",
+  "rooyykkkorr",
+  "royyykyyyor",
+  "roykkkyyyor",
+  ".oykkkyyor.",
+  "..ooyyyoo..",
+  "....ooo....",
+];
+const judgment = [
+  "....ggg....",
+  ".....w.....",
+  ".....g.....",
+  "g....g....g",
+  "gggggwggggg",
+  "..ggbbbgg..",
+  "....cwb....",
+  "....cwb....",
+  "....cwb....",
+  "....cwb....",
+  "....cwb....",
+  "....cwb....",
+  ".....w.....",
+];
+const palette: Record<string, number> = {
+  r: 0xbb2938,
+  o: 0xff7624,
+  y: 0xffef84,
+  k: 0x531c38,
+  w: 0xfffff6,
+  g: 0xffc75d,
+  c: 0x91efff,
+  b: 0x6683ff,
+};
+
+function sigil(
+  scene: Phaser.Scene,
+  center: Point,
+  depth: number,
+  fire: boolean,
+  delay: number,
+) {
+  const size = delay ? 3 : 4;
+  const icon = scene.add
+    .graphics({ x: center.x, y: center.y - (fire ? 0 : 45) })
+    .setDepth(depth + 1)
+    .setAlpha(0);
+  const rows = fire ? embers : judgment;
+  for (const [y, row] of rows.entries()) {
+    for (const [x, key] of [...row].entries()) {
+      if (key !== ".")
+        icon
+          .fillStyle(palette[key])
+          .fillRect((x - 5) * size, (y - 7) * size, size, size);
+    }
+  }
+  scene.tweens.add({
+    targets: icon,
+    y: center.y - (fire ? 25 : 0),
+    delay,
+    alpha: { from: 1, to: 0, ease: "Cubic.easeIn" },
+    duration: 545,
+    ease: "Cubic.easeOut",
+    onStart: () => icon.setAlpha(1),
+    onComplete: () => icon.destroy(),
+  });
+  for (let i = 0; i < 8; i++) {
+    const angle = (Math.PI * i) / 4;
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle);
+    const spark = scene.add
+      .graphics({ x: center.x + dx * 14, y: center.y + dy * 14 })
+      .setDepth(depth)
+      .setAlpha(0);
+    if (fire)
+      spark
+        .fillStyle(0xff6021)
+        .fillRect(-3, -5, 6, 8)
+        .fillStyle(0xffec76)
+        .fillRect(-2, -9, 4, 8);
+    else
+      spark
+        .fillStyle(0xaeebff)
+        .fillRect(-2, -8, 4, 16)
+        .fillStyle(0xffffea)
+        .fillRect(-6, -2, 12, 4);
+    scene.tweens.add({
+      targets: spark,
+      x: center.x + dx * 40,
+      y: center.y + dy * 36 - (fire ? 24 : 0),
+      delay: delay + 95,
+      duration: 385,
+      ease: "Sine.easeOut",
+      alpha: { from: 1, to: 0 },
+      onStart: () => spark.setAlpha(1),
+      onComplete: () => spark.destroy(),
+    });
+  }
+}
+
+function arc(scene: Phaser.Scene, from: Point, to: Point, depth: number) {
+  const dx = to.x - from.x,
+    dy = to.y - from.y;
+  const span = Math.max(Math.abs(dx), Math.abs(dy));
+  if (!span) return;
+  const bolt = scene.add.graphics({ ...from }).setDepth(depth);
+  for (let i = 0; i <= span; i += 2) {
+    const kink = Math.round(7 * Math.sin((i * Math.PI) / 14));
+    const x = Math.round((i * dx - kink * dy) / span);
+    const y = Math.round((i * dy + kink * dx) / span);
+    bolt
+      .fillStyle(0x7183ff)
+      .fillRect(x - 4, y - 4, 8, 8)
+      .fillStyle(0xe4ffff)
+      .fillRect(x - 2, y - 2, 4, 4);
+  }
+  scene.tweens.add({
+    targets: bolt,
+    duration: 360,
+    alpha: 0,
+    onComplete: () => bolt.destroy(),
+  });
+}
+
+export function playCombo(
+  scene: Phaser.Scene,
+  state: GameView,
+  cue: Event,
+  damage: Event[],
+) {
   const depth = 107 + state.map.height;
   if (cue.kind === "COMBO_MELODY") {
     for (const p of state.players) if (p.hp > 0) ward(scene, p, depth);
@@ -94,4 +231,17 @@ export function playCombo(scene: Phaser.Scene, state: GameView, cue: Event) {
   if (cue.kind === "COMBO_ICE") ice(scene, target, depth);
   if (cue.kind === "COMBO_PIERCE")
     arrow(scene, target, cue.path?.length ? cue.path : [], depth);
+  if (cue.kind === "COMBO_EMBERS" || cue.kind === "COMBO_JUDGMENT") {
+    const fire = cue.kind === "COMBO_EMBERS";
+    const center = tileCenter(target);
+    sigil(scene, center, depth, fire, 0);
+    for (const hit of damage) {
+      if (hit.targetId === target.id) continue;
+      const other = state.enemies.find((e) => e.id === hit.targetId);
+      if (!other) continue;
+      const next = tileCenter(other);
+      if (!fire) arc(scene, center, next, depth);
+      sigil(scene, next, depth, fire, 105);
+    }
+  }
 }

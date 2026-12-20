@@ -126,6 +126,19 @@ function drawCounter(g: Graphics, hero: Hero, x: number, t: number) {
           y + (i % 2 ? 11 : -11),
         );
     }
+  } else if (hero === "necromancer") {
+    for (let i = 9; i >= 0; i--) {
+      const y = Math.sin(t * 12 - i * 0.55) * i;
+      g.fillStyle(i % 2 ? 0x9158e6 : 0x54fbbb, 1 - i / 10).fillRect(
+        x - 5 * i - 3,
+        y - 3,
+        7,
+        7,
+      );
+    }
+    g.fillStyle(0xe1fff9)
+      .fillRect(x - 4, -5, 9, 10)
+      .fillRect(x + 5, -2, 4, 4);
   } else if (hero === "mage") {
     for (let i = 11; i >= 0; i--) {
       const y = Math.sin(t * 16 - i * 0.55) * i * 0.8;

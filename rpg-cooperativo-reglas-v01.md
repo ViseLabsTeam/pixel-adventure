@@ -1,28 +1,35 @@
 # RPG cooperativo web — Reglas y guardado v0.4
 
-Actualizado: 18 de diciembre de 2026.
+Actualizado el 20 de diciembre de 2026.
 
 Este documento consolida las decisiones de la conversación. Las reglas marcadas como confirmadas proceden de decisiones explícitas del usuario. Las interpretaciones, recomendaciones y pendientes no se consideran reglas aprobadas. Las clases, las cifras de estadísticas y el catálogo de ítems permanecen en desarrollo.
 
 ## Expedición por fases en la demo
 
-Las partidas creadas desde la web usan [tres niveles de tres fases](docs/demo.md#expedición-por-fases). El acceso directo al Santuario comienza en su primera fase. Las campañas de mapa abierto conservan sus reglas de exploración, pilares, cofres y cruce individual.
+La campaña por fases usa [tres niveles de tres fases](docs/demo.md#expedición-por-fases). El acceso directo al Santuario comienza en su primera fase. Las campañas de mapa abierto conservan sus reglas de exploración, pilares, cofres y cruce individual.
 
 **Confirmado el 18 de diciembre de 2026.** La mesa elige un [nivel de dificultad](#nivel-de-dificultad-de-la-expedición) al crear la expedición. La fuerza rival se ajusta también a la cantidad de jugadores. Los valores de vida y ataque son provisionales.
 
-- Cada sala comienza en combate. El grupo debe derrotar a todos los enemigos, incluidos los refuerzos. Se aplica el movimiento con D6 y el equipo inicial ya está puesto. La derrota de todo el grupo termina la expedición. En muerte permanente, basta la primera baja para perder.
+- Cada sala comienza en combate. En expediciones nuevas se usa la [planificación simultánea](docs/combate-simultaneo.md) y el equipo inicial ya está puesto. La derrota de todo el grupo termina la expedición. En muerte permanente, basta la primera baja para perder.
+- En las salas comunes hay que derrotar a todos los enemigos, incluidos los refuerzos. En las [salas de jefe](docs/combate-dungeon.md#cómo-ganar-la-sala) de la campaña por fases y de [El Abismo Eterno](docs/abismo-eterno.md), la muerte del jefe mata inmediatamente a todos sus aliados, cancela las acciones enemigas pendientes y da la victoria de sala. Estas muertes no provocan explosiones ni suman daño o bajas personales. El grupo recibe la recompensa habitual. Los mapas abiertos y el laboratorio libre conservan sus propias reglas.
 - Si la dificultad permite revivir, un héroe puede gastar su acción para [auxiliar a un compañero caído](docs/combate-dungeon.md#auxiliar-a-un-compañero) en su misma casilla o a un paso horizontal o vertical. Se termina el movimiento del rescatista y se mantiene el orden de turnos. El aliado recupera provisionalmente el 30 % de sus PV máximos, redondeado hacia arriba.
 - Al despejar una sala, todos los héroes suben un nivel de personaje hasta el tope de 6. Esta experiencia sustituye la de bajas individuales y pilares en este recorrido. Los talentos se eligen entre combates.
 - Tras el último golpe se muestra la fase superada en el camino al jefe. Cada viajero, incluidos los caídos, abre un cofre propio desde el celular, sin turnos ni límite de tiempo. Elige una [poción](docs/demo.md#expedición-por-fases) para consumirla en combate.
 - La sala fija el tipo de pieza. Al abrir el cofre se sortea con igual probabilidad una de tres variantes de la clase, con bonificación de precisión, esquive o agilidad. Cada jefe garantiza un arma legendaria. La recompensa se equipa y la pieza anterior vuelve a la bolsa. Si falta espacio, el cofre sigue pendiente y todavía no se sortea. Reintentar una apertura confirmada conserva el resultado.
 - El [combate por fases](docs/combate-dungeon.md) añade marcas de peligro, afinidades, flanqueo, sinergias y ataques de oportunidad. La presentación de los jefes dura 5,5 segundos. Al llegar al 50 % de vida se potencia el daño de zona y el ataque directo normal se convierte en un golpe fuerte.
-- En la sala del Rey de los Goblins, dos guardias protegen al jefe y un arquero los acompaña. El rey potencia a su escolta con [brujería](docs/combate-dungeon.md#la-guardia-del-rey). El grupo debe vencer a toda la formación.
+- En la sala del Rey de los Goblins, dos guardias protegen al jefe y un arquero los acompaña. El rey potencia a su escolta con [brujería](docs/combate-dungeon.md#la-guardia-del-rey). Derrotar a los guardias reduce la protección del rey.
 - El cofre otorga dos monedas. Antes de confirmar, cada viajero puede participar en un [encuentro opcional](docs/demo.md#encuentros-entre-fases). El herrero cobra una moneda por grabar una runa en el arma o la pechera equipada. Cada héroe puede tener una sola runa. El santuario misterioso admite una sola elección para toda la mesa. El tesoro final carece de encuentro.
-- La última confirmación inicia la siguiente sala. Se conserva equipo, progreso y recurso, se eliminan los estados temporales y se restaura la vida. Después se aplican los efectos del encuentro, incluida la reducción al 75 % de la vida por pacto o mordida. El tesoro del Rey conduce al Santuario y el de Selene a las Forjas del Abismo. La confirmación conjunta tras el tesoro de Varkhul otorga la victoria.
+- La última confirmación inicia la siguiente sala. Se conserva equipo, progreso y recurso, se eliminan los estados temporales y se restaura la vida. Después se aplican los efectos del encuentro, con los [costos de los pactos y las mordidas](docs/eventos-botin.md#riesgo-personal) correspondientes al modo de combate. El tesoro del Rey conduce al Santuario y el de Selene a las Forjas del Abismo. La confirmación conjunta tras el tesoro de Varkhul otorga la victoria.
+
+### Formación enemiga de la expedición
+
+**Confirmado el 19 de diciembre de 2026.** Cada sala debe tener al menos tres enemigos por viajero. Los tanques van al frente, los pícaros intentan flanquear, los tiradores buscan mantener distancia y los apoyos potencian a sus aliados desde atrás. La presión táctica aumenta con la dificultad.
+
+En la demo, el [recuento](docs/combate-dungeon.md#dificultad-según-el-grupo) incluye a los héroes caídos y desconectados. La base es de tres enemigos por héroe más los refuerzos del nivel de dificultad. El jefe y su escolta cuentan dentro de la base, también en el desafío opcional del Anfitrión. La [composición por fase y las tácticas](docs/combate-dungeon.md#cómo-leer-la-formación) son parámetros de prueba.
 
 ### Nivel de dificultad de la expedición
 
-La elección se conserva durante las nueve salas y al recuperar la partida. Las expediciones sin selección usan **Normal**. La primera operación de balance ajusta los PV al [tamaño del grupo](docs/combate-dungeon.md#dificultad-según-el-grupo) y redondea al entero más cercano. Después se aplica el porcentaje del nivel elegido y se redondea de nuevo. El daño adicional se acumula con el bono por cantidad de jugadores y la brujería del rey. Solo modifica golpes directos.
+La elección se conserva durante las nueve salas y al recuperar la partida. Las expediciones sin selección usan **Normal**. El núcleo de la sala y los refuerzos de dificultad ajustan sus PV al [tamaño del grupo](docs/combate-dungeon.md#dificultad-según-el-grupo). Las tropas que completan la formación usan el 50 % de sus PV base. Se redondea al entero más cercano, se aplica el porcentaje del nivel elegido y se redondea de nuevo. El daño adicional se acumula con el bono por cantidad de jugadores, el flanqueo enemigo, el aura de apoyo y la brujería del rey. Solo modifica golpes directos.
 
 | Dificultad | Refuerzos por sala | Vida sobre el ajuste del grupo | Daño adicional | Condición de derrota |
 | --- | ---: | ---: | ---: | --- |
@@ -36,7 +43,7 @@ Los refuerzos se suman también a las salas de jefe y a la escolta real. Las can
 <details>
 <summary>Diseño interno de Tontín · contiene la sorpresa de entrada</summary>
 
-Por indicación del responsable, Tontín ocupa el primer lugar del selector y aparenta ser el nivel más fácil. La mesa descubre la broma del Anfitrión al empezar la partida. Es el desafío más alto. La demo añade dos refuerzos por sala, aplica 150 % de vida sobre el ajuste del grupo y suma 5 de daño directo. Como decisión provisional de balance, comparte la muerte permanente de Hardcore.
+Por indicación del responsable, Tontín ocupa el primer lugar del selector y aparenta ser el nivel más fácil. La mesa descubre la broma del Anfitrión al empezar la partida. Es el desafío más alto. La demo añade dos refuerzos por sala, aplica 150 % de vida sobre el ajuste del grupo y suma 5 de daño directo. El aura de apoyo otorga 4 de daño. Como decisión provisional de balance, comparte la muerte permanente de Hardcore.
 
 </details>
 
@@ -61,6 +68,12 @@ En local y online, cada jugador elige una clase libre. Las seis están disponibl
 
 ## 2. Rondas y turnos
 
+### Expediciones nuevas
+
+En las [rondas simultáneas](docs/combate-simultaneo.md) cada héroe vivo confirma una posición a cuatro pasos como máximo y después una orden de combate. Cada etapa dura hasta 20 segundos para todo el grupo. Al cerrar la primera se aplican los desplazamientos y las trampas de destino. Al cerrar la segunda se ejecutan las órdenes en el orden del lobby y luego actúan los enemigos. Solo antes de confirmar la posición se permite gestionar equipo y beber hasta una poción por ronda sin gastar la orden. Se aplican los [ajustes de daño y vulnerabilidad por clase](docs/combate-simultaneo.md#valores-de-prueba).
+
+Las reglas de turno individual y movimiento con dado que siguen se conservan para mapas abiertos y expediciones previas.
+
 ### Confirmado
 
 1. Los dos a seis jugadores actúan por orden de incorporación al lobby.
@@ -74,7 +87,7 @@ El turno de un jugador tiene dos fases consecutivas:
 
 Después de realizar la acción no se puede volver a mover durante ese turno. Una habilidad utilizada consume su uso o recurso aunque falle el impacto. En la expedición, cuando se resuelve la acción y termina su animación, el turno avanza automáticamente. Todavía podés pasar voluntariamente antes de gastar la acción.
 
-Cada turno nuevo de jugador tiene 45 segundos útiles en la expedición por fases y en los mapas abiertos. Al recuperar la partida se conserva el vencimiento o el saldo pausado del turno en curso. La cuenta se pausa durante las animaciones y las ruletas y continúa aunque se desconecte su control. Solo la pantalla compartida muestra la cuenta atrás. Al agotarse, el servidor cierra el turno y avanza al siguiente jugador que corresponda en el orden de la ronda, o a los enemigos si era el último. En ataques de dos pasos de mapas abiertos o guardados previos, si el D20 de un ataque ya acertó y falta su D6, el servidor realiza ese D6 una sola vez, completa el ataque y luego avanza el turno.
+Cada turno individual tiene 45 segundos útiles en las expediciones previas y en los mapas abiertos. Al recuperar la partida se conserva el vencimiento o el saldo pausado del turno en curso. La cuenta se pausa durante las animaciones y las ruletas y continúa aunque se desconecte su control. Solo la pantalla compartida muestra la cuenta atrás. Al agotarse, el servidor cierra el turno y avanza al siguiente jugador que corresponda en el orden de la ronda, o a los enemigos si era el último. En ataques de dos pasos de mapas abiertos o guardados previos, si el D20 de un ataque ya acertó y falta su D6, el servidor realiza ese D6 una sola vez, completa el ataque y luego avanza el turno.
 
 ### Interpretación operativa propuesta
 
@@ -153,7 +166,7 @@ Solo quien coordina la mesa puede pausar y reanudar el combate. Se puede pausar 
 
 ### Ruleta en la expedición por fases
 
-Cada ataque ofensivo se inicia con una sola pulsación para el D20 y el D6. Si el jugador detiene la aguja en verde, acierta. Las habilidades con varios blancos comparten el resultado. En la fase enemiga, cada ataque directo da al defensor una oportunidad de esquivar. En **verde** evita el golpe. En **azul** lo evita y contraataca con la misma pulsación. El daño de casillas marcadas se evita saliendo del área o neutralizando a quien la amenaza.
+El D20 y el D6 se resuelven juntos al ejecutar el ataque confirmado. Si el jugador detiene la aguja en verde, acierta. Las habilidades con varios blancos comparten el resultado. En la fase enemiga, cada ataque directo da al defensor una oportunidad de esquivar. En **verde** evita el golpe. En **azul** lo evita y contraataca con la misma pulsación. El daño de casillas marcadas se evita saliendo del área o neutralizando a quien la amenaza.
 
 La [ruleta](packages/core/src/combat-wheel.ts) usa valores provisionales de balance. La evasión combina 70 % de esquive y 30 % de agilidad. El sector de acierto se mide como porcentaje de una vuelta. Se redondea al entero más cercano antes de aplicar los límites.
 
@@ -363,7 +376,7 @@ Cada integrante del grupo recibe la recompensa completa, incluidos los personaje
 
 La experiencia de cada personaje tiene un tope de 500 XP, correspondiente al nivel 6. Al subir, cada clase mejora sus atributos según la [tabla de crecimiento](packages/content/src/prototype.ts). Los atributos base puntuados tienen un límite de 10. Un personaje vivo suma a su vida actual la diferencia entre el máximo nuevo y el anterior. Si tenía 20 de 40 y su máximo sube a 46, queda con 26 de 46. Los caídos conservan 0 de vida.
 
-Desde el nivel 2 se gana un punto por nivel. Cada clase tiene dos ramas de tres talentos. Cada talento cuesta un punto y, a partir del segundo de la rama, exige el anterior. Se pueden combinar ambas ramas. Con los cinco puntos disponibles al nivel máximo hay que dejar al menos un talento sin aprender.
+Desde el nivel 2 se gana un punto por nivel. Cada clase tiene dos ramas de cuatro talentos. Cada talento cuesta un punto y, a partir del segundo de la rama, exige el anterior. El cuarto de cada rama otorga una [especialización](docs/demo.md#especializaciones). Los cinco puntos disponibles permiten especializarte y aprender el primero de la otra rama o combinar tres talentos de una rama y dos de la otra.
 
 Solo un personaje vivo puede aprender talentos durante su propio turno y sin una tirada de daño pendiente. Aprender conserva la acción del turno y la elección es permanente dentro de la campaña. La [guía de la demo](docs/demo.md#nivel-y-talentos) explica cómo hacerlo desde el celular.
 

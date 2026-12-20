@@ -10,6 +10,7 @@ import {
   type Game,
 } from "./index";
 import { dungeonAttackBonus, type Challenge } from "./dungeon";
+import { enemyRole } from "./enemy-tactics";
 import { applyEffect } from "./status-effects";
 
 const party = [
@@ -56,10 +57,38 @@ function advance(game: Game) {
   return next;
 }
 
+function checkFormation(game: Game) {
+  expect(game.dungeon?.formation).toBe(2);
+  const all = [...game.players, ...game.enemies, ...game.map.walls];
+  expect(new Set(all.map(({ x, y }) => x + "," + y)).size).toBe(all.length);
+  expect(
+    game.enemies.every(
+      ({ x, y }) =>
+        x >= 0 && y >= 0 && x < game.map.width && y < game.map.height,
+    ),
+  ).toBe(true);
+  const group = (role: ReturnType<typeof enemyRole>) =>
+    game.enemies.filter((e) => enemyRole(e) === role);
+  expect(group("boss")).toHaveLength(game.dungeon?.room === 3 ? 1 : 0);
+  if (game.dungeon?.room === 3) expect(enemyRole(game.enemies[0])).toBe("boss");
+  const tanks = group("tank");
+  expect(tanks.length).toBeGreaterThan(0);
+  const front = Math.max(...tanks.map((e) => e.x));
+  for (const role of ["support", "ranged"] as const) {
+    const rear = group(role);
+    expect(rear.length).toBeGreaterThan(0);
+    expect(rear.every((e) => e.x > front)).toBe(true);
+  }
+  expect(group("rogue").some((e) => e.y !== 3)).toBe(true);
+  validateStage(game, prototype);
+}
+
 describe("dificultad y tamaño del grupo", () => {
   it("suma el bono del desafío al mismo ataque directo tras fallar la esquiva", () => {
     function hit(mode: Challenge) {
       const g = begin(mode);
+      // Aislar el bono de dificultad de la ayuda de los demás enemigos.
+      for (const other of g.enemies.slice(1)) other.hp = 0;
       Object.assign(g.enemies[0], { x: 2, y: 3 });
       Object.assign(g.players[1], { x: 0, y: 1 });
       const pending = end(end(g));
@@ -90,6 +119,7 @@ describe("dificultad y tamaño del grupo", () => {
       const waiting = lobby("tontin", count);
       expect(waiting.enemies).toEqual(lobby("normal", count).enemies);
       validateStage(waiting, prototype);
+      expect(waiting.dungeon?.formation).toBeUndefined();
       const extreme = act(waiting, { type: "START" }, null);
       expect(extreme.dungeon?.difficulty).toEqual(base.dungeon?.difficulty);
       expect(extreme.enemies[0].maxHp).toBe(
@@ -101,9 +131,26 @@ describe("dificultad y tamaño del grupo", () => {
     },
   );
 
-  it.each([2, 6])(
-    "mantiene las cinco elecciones en las nueve salas con %i héroes",
-    { timeout: 20000 },
+  it("al recuperar una sala anterior conserva su refuerzo y cambia de formación recién en la siguiente", () => {
+    const legacy = begin("dificil", 3);
+    delete legacy.dungeon!.formation;
+    legacy.enemies = legacy.enemies.filter((e) => !e.id.startsWith("squad-"));
+    expect(legacy.enemies.map((e) => e.id)).toEqual([
+      "goblin",
+      "goblin-archer",
+      "reinforcement-1-1-1",
+    ]);
+    Object.assign(legacy.enemies[2], { x: 5, y: 4, hp: 4 });
+    validateStage(legacy, prototype);
+    expect(end(legacy).enemies).toEqual(legacy.enemies);
+    const next = advance(legacy);
+    expect(next.enemies).toHaveLength(10);
+    checkFormation(next);
+  });
+
+  it.each([2, 3, 4, 5, 6])(
+    "forma tres enemigos por viajero más refuerzos en las nueve salas y el Anfitrión con %i héroes",
+    { timeout: 30000 },
     (count) => {
       const modes = [
         "normal",
@@ -113,7 +160,8 @@ describe("dificultad y tamaño del grupo", () => {
         "tontin",
       ] as const;
       let games = modes.map((mode) => begin(mode, count));
-      for (const size of [2, 3, 4, 2, 3, 1, 2, 3, 1]) {
+      const size = count * 3;
+      for (let room = 1; room <= 10; room++) {
         const [normal, hard, absurd, hardcore] = games;
         expect(hardcore.enemies).toEqual(absurd.enemies);
         expect(hard.enemies.slice(0, size)).toEqual(normal.enemies);
@@ -135,11 +183,16 @@ describe("dificultad y tamaño del grupo", () => {
               dungeonAttackBonus(normal, e) + bonus,
             );
           }
-          validateStage(g, prototype);
+          checkFormation(g);
         }
+        if (room === 10) break;
         games = games.map(advance);
+        if (room === 9) {
+          expect(games.every((g) => g.status === "WON")).toBe(true);
+          games = games.map((g) => act(g, { type: "HOST_DUEL" }, null));
+          expect(games.every((g) => g.enemies[0].id === "host")).toBe(true);
+        }
       }
-      expect(games.every((g) => g.status === "WON")).toBe(true);
     },
   );
 });
@@ -171,6 +224,7 @@ describe("primera baja en muerte súbita", () => {
       applyEffect(poison.players[0], "poison", poison.enemies[0].id);
       lost(end(poison));
       const group = begin(mode);
+      for (const other of group.enemies.slice(2)) other.hp = 0;
       Object.assign(group.players[1], { x: 0, y: 1 });
       Object.assign(group.enemies[0], { x: 2, y: 3 });
       Object.assign(group.enemies[1], { x: 1, y: 1 });

@@ -55,6 +55,15 @@ export const animationTimings = {
     special: 1920,
     ultimate: 2640,
   },
+  necromancer: {
+    idle: 1600,
+    walk: 2000,
+    walkUp: 2000,
+    walkDown: 2000,
+    basic: 1440,
+    special: 1920,
+    ultimate: 2640,
+  },
   wisp: {
     idle: 1200,
     basic: 800,

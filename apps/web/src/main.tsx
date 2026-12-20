@@ -20,6 +20,7 @@ import { Lobby } from "./features/lobby";
 import { Controller } from "./features/controller";
 import { Table } from "./features/table";
 import { GameOver } from "./features/game-over";
+import { AbyssStop } from "./features/abyss-stop";
 import { useTableSoundEvents } from "./ui/table-sound-events";
 import {
   loadSession,
@@ -148,6 +149,13 @@ function App() {
         <main className="vault-waiting" role="status">
           ¡Victoria! Mirá la pantalla principal.
         </main>
+      ) : inVault && connection.game.abyss ? (
+        <AbyssStop
+          key={connection.game.abyss.wave}
+          connection={activeConnection}
+          session={session}
+          preferences={preferences}
+        />
       ) : inVault ? (
         <TreasureRoom
           key={
@@ -217,7 +225,11 @@ function App() {
   );
 }
 const root = createRoot(document.getElementById("root")!);
-if (/^\/mapas\/santuario\/?$/.test(location.pathname)) {
+if (/^\/laboratorio\/?$/.test(location.pathname)) {
+  void import("./features/combat-lab").then(({ CombatLab }) =>
+    root.render(<CombatLab />),
+  );
+} else if (/^\/mapas\/santuario\/?$/.test(location.pathname)) {
   void import("./preview/moon-sanctuary").then(({ MoonSanctuary }) =>
     root.render(<MoonSanctuary />),
   );

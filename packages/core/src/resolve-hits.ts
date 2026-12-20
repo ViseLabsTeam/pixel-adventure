@@ -1,4 +1,5 @@
 import type { Game, Enemy, Player, Content, Ability } from "./index";
+import { recordImpact } from "./lab-damage";
 import {
   addEvent,
   damage,
@@ -8,6 +9,7 @@ import {
   isCritical,
 } from "./combat";
 import { passivePower, reactionFor, react } from "./passives";
+import { strikePower } from "./tactical-balance";
 import {
   armor,
   applyEffect,
@@ -20,6 +22,7 @@ import { completeSet, equipmentDamage, legendaryPower } from "./gear";
 import { supportOnHit } from "./support";
 import { preparedCombo, sacredMelody, strikeCombo } from "./combos";
 import { tacticalDamage } from "./dungeon-tactics";
+import { bindSpirits } from "./necromancy";
 
 type Pending = NonNullable<Game["pendingAttack"]>;
 
@@ -47,13 +50,14 @@ function strike(
   pending: Pending,
   d6: number | null,
   index: number,
+  chance?: number,
 ) {
   const { ability, d20 } = pending;
   const mage = player.classId === "mage";
   const reaction = mage ? reactionFor(enemy, ability) : undefined;
   const power =
     passivePower(game, player, reaction) *
-    (player.stats.damageMultiplier ?? 1) *
+    strikePower(game, player) *
     damageScale(content, ability) *
     (mage && ability === "ultimate" ? 0.85 ** index : 1);
   const defense =
@@ -74,20 +78,42 @@ function strike(
       ? index * talentBonus(player, content, "jump") +
         talentBonus(player, content, "secondary")
       : 0);
-  const amount = markedDamage(
-    enemy,
-    damage(d20, d6 ?? 1, defense - flat, d6 === null, power),
-  );
+  const raw = damage(d20, d6 ?? 1, defense - flat, d6 === null, power);
+  const amount = markedDamage(enemy, raw);
   // Las tres flechas comparten tirada y defensa. Distribuir el resto evita
   // perder daño por redondeo o contar tres veces una baja o una marca.
   const hits =
     player.classId === "archer" && ability === "special"
       ? [2, 1, 0].map((rest) => Math.floor((amount + rest) / 3))
       : undefined;
-  if (amount > 0) {
-    let lost = 0;
+  let lost = 0;
+  if (amount > 0)
     for (const part of hits ?? [amount])
-      lost += damageEnemy(player, enemy, part);
+      lost += damageEnemy(player, enemy, part, game);
+  if (game.labDamage) {
+    const note = [
+      reaction && amount > 0 && reaction,
+      amount > raw && "Marca ×1,25",
+      hits && "Flechas " + hits.join(" + "),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    recordImpact(game, enemy, lost, amount, {
+      actorId: player.id,
+      kind:
+        player.stats.damageType === "magic" ? "Golpe mágico" : "Golpe físico",
+      ability,
+      d20,
+      defense,
+      flat,
+      power,
+      critical: d6 === null ? amount > 0 : isCritical(d6, amount),
+      ...(d6 !== null && { d6 }),
+      ...(chance !== undefined && { chance }),
+      ...(note && { note }),
+    });
+  }
+  if (amount > 0) {
     reflectCrystal(game, player, enemy, lost);
     const effect = attackEffects[player.classId][ability];
     if (effect && enemy.hp > 0 && reaction !== "Choque térmico") {
@@ -126,12 +152,15 @@ export function resolveHits(
   pending: Pending,
   d6: number | null,
   paired = false,
+  chance?: number,
 ) {
   const { ability, path, d20, targetId } = pending;
   const actorId = player.id;
-  const combos = targets.map((enemy) => preparedCombo(game, player, enemy));
+  const combos = targets.map((enemy) =>
+    preparedCombo(game, player, enemy, ability),
+  );
   const results = targets.map((enemy, index) =>
-    strike(game, content, player, enemy, pending, d6, index),
+    strike(game, content, player, enemy, pending, d6, index, chance),
   );
   if (path && player.classId === "warrior" && ability === "ultimate") {
     game.fissure = { cells: path, remaining: 2, sourceId: actorId };
@@ -175,7 +204,12 @@ export function resolveHits(
     );
     if (reaction === "Explosión tóxica") {
       for (const other of nearby(game, enemy))
-        statusDamage(game, other, reaction, damageEnemy(player, other, 4));
+        statusDamage(
+          game,
+          other,
+          reaction,
+          damageEnemy(player, other, 4, game, { kind: reaction }),
+        );
     }
   }
   for (const [i, combo] of combos.entries()) {
@@ -185,6 +219,7 @@ export function resolveHits(
     }
   }
   if (total > 0) {
+    bindSpirits(game, player, targets[0], ability);
     supportOnHit(game, content, player, ability);
     sacredMelody(game, player, ability);
     if (player.hp > 0) triggerRelics(game, content, player, ability);

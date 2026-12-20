@@ -13,7 +13,11 @@ export function validParty(party: readonly Player[]) {
     party.every((p, slot) => {
       if (p.slot !== slot) return false;
       const prior = party.slice(0, slot);
-      if (p.classId === "druid" || p.classId === "bard")
+      if (
+        p.classId === "druid" ||
+        p.classId === "bard" ||
+        p.classId === "necromancer"
+      )
         return !classBlocked(prior, p.classId);
       // Antes se admitían repeticiones en las primeras cuatro plazas y,
       // después, un segundo héroe de cada clase original como refuerzo.

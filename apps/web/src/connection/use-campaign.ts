@@ -247,18 +247,29 @@ export function useCampaign(session: Session | null) {
       (animating && action.type !== "STOP_WHEEL")
     )
       return;
+    const plan = gameRef.current.plan;
+    // La reserva de otro héroe puede cambiar la revisión entre render y toque.
+    // Solo las decisiones de la misma etapa admiten ese desfase.
+    const sameStep =
+      plan &&
+      expectedRevision !== undefined &&
+      expectedRevision >= plan.since &&
+      expectedRevision < gameRef.current.revision &&
+      ((action.type === "PLAN_MOVE" && plan.step === "position") ||
+        (action.type === "PLAN_ATTACK" && plan.step === "attack"));
     if (
       expectedRevision !== undefined &&
-      expectedRevision !== gameRef.current.revision
+      expectedRevision !== gameRef.current.revision &&
+      !sameStep
     ) {
       setError(
-        "La partida cambió. Revisá el objeto antes de confirmar otra vez.",
+        "La partida cambió. Revisá tu elección antes de confirmar otra vez.",
       );
       return;
     }
     const next: Command = {
       commandId: newCommandId(),
-      expectedRevision: gameRef.current.revision,
+      expectedRevision: expectedRevision ?? gameRef.current.revision,
       action,
     };
     pendingRef.current = next;

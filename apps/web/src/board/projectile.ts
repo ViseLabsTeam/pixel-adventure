@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import type { Flight } from "./attack-flight";
 import { launchArcherArrow } from "./archer-projectile";
+import { criticalTime } from "./finishing-blow";
 
 function spectralOrb(scene: Phaser.Scene) {
   const orb = scene.add.graphics();
@@ -23,6 +24,7 @@ export function launchProjectile(
   depth: number,
   actorDepth?: number,
   reducedMotion?: () => boolean,
+  critical = false,
 ) {
   if (plan.kind === "arrow")
     return launchArcherArrow(
@@ -33,6 +35,7 @@ export function launchProjectile(
       depth,
       actorDepth,
       reducedMotion,
+      critical,
     );
   const projectile = spectralOrb(scene);
   projectile
@@ -49,6 +52,7 @@ export function launchProjectile(
     y: to.y,
     delay: plan.delay,
     duration: plan.duration,
+    ease: critical ? (t: number) => criticalTime(t, 1, 1) : "Linear",
     onStart: () => projectile.setVisible(true),
   });
   // El final del gesto manda incluso si un cuadro se demora.

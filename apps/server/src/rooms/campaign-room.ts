@@ -7,6 +7,7 @@ import {
   tickTurn,
   readGame,
   projectView,
+  publicField,
   updates,
   type Auth,
 } from "../application/campaigns.js";
@@ -77,6 +78,7 @@ export class CampaignRoom extends Room {
         const game = await readGame(this.campaignId);
         if (
           auth.role === "PLAYER" &&
+          !game.plan &&
           game.pausedAt === undefined &&
           !game.wheel &&
           auth.playerId === game.activePlayerId &&
@@ -206,6 +208,8 @@ export class CampaignRoom extends Room {
           const game = await readGame(this.campaignId);
           this.storageError = false;
           this.scheduleTurn(game);
+          // La ruta prevista solo depende del tablero público de esta revisión.
+          const field = publicField(game);
           for (const client of this.clients) {
             try {
               const auth = await authenticate(
@@ -219,6 +223,7 @@ export class CampaignRoom extends Room {
                   this.onlineIds(),
                   this.selectedTarget,
                   this.storageError,
+                  field,
                 ),
               );
             } catch (error) {
@@ -254,7 +259,7 @@ export class CampaignRoom extends Room {
       game.dungeon &&
       !game.dungeon.treasure &&
       !game.wheel &&
-      game.actionUsed &&
+      (game.plan ? game.plan.step === "resolve" : game.actionUsed) &&
       !game.pendingAttack
         ? (game.animationUntil ?? Date.now())
         : game.wheel && game.animationPending && game.animationUntil

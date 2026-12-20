@@ -27,6 +27,8 @@ export function castTargets(events: Event[], index: number) {
 // on the same frame, without starting another attack or extending its delay.
 export function passiveImpacts(events: Event[]) {
   const byAttack = new Map<string, { cue?: Event; extra: Event[] }>();
+  const combos = new Map<string, { cue: Event; damage: Event[] }>();
+  const bonuses = new Map<string, number>();
   const splash = new Set<string>();
   for (const [index, cue] of events.entries()) {
     if (!cue.actorId || !cue.targetId) continue;
@@ -41,17 +43,27 @@ export function passiveImpacts(events: Event[]) {
         });
       }
     }
-    if (cue.kind === "COMBO_ICE" || cue.kind === "COMBO_PIERCE") {
-      const attack = events
-        .slice(0, index)
-        .reverse()
-        .find(
-          (e) =>
-            e.kind === "ATTACK" &&
-            e.actorId === cue.actorId &&
-            e.targetId === cue.targetId,
-        );
+    if (cue.kind.startsWith("COMBO_")) {
+      // Incluye todos los blancos de esta tirada, sin enlazar un segundo
+      // ataque del mismo viajero al recuperar varias revisiones juntas.
+      const hits: Event[] = [];
+      for (
+        let i = index - 1;
+        i >= 0 && events[i].actorId === cue.actorId;
+        i--
+      ) {
+        const hit = events[i];
+        if (hit.kind === "ATTACK") hits.push(hit);
+        else if (hit.kind !== "REACTION" && hit.kind !== "RESOURCE") break;
+      }
+      const attack =
+        cue.kind === "COMBO_MELODY"
+          ? hits[0]
+          : hits.find((hit) => hit.targetId === cue.targetId);
       if (!attack) continue;
+      const combo = { cue, damage: [] as Event[] };
+      combos.set(attack.id, combo);
+      if (cue.kind === "COMBO_MELODY") continue;
       const group = byAttack.get(attack.id) ?? { extra: [] };
       for (let i = index + 1; events[i]?.kind === "STATUS_DAMAGE"; i++) {
         const damage = events[i];
@@ -61,7 +73,13 @@ export function passiveImpacts(events: Event[]) {
           damage.actorId !== cue.actorId
         )
           continue;
-        group.extra.push(damage);
+        combo.damage.push(damage);
+        // Un blanco de la definitiva ya tiene su propia barra y cifra.
+        // Sumamos el bonus visual para no animar dos barras superpuestas.
+        const direct = hits.find((hit) => hit.targetId === damage.targetId);
+        if (direct)
+          bonuses.set(direct.id, (bonuses.get(direct.id) ?? 0) + damage.amount);
+        else group.extra.push(damage);
         splash.add(damage.id);
       }
       byAttack.set(attack.id, group);
@@ -114,5 +132,12 @@ export function passiveImpacts(events: Event[]) {
     byAttack.set(attack.id, group);
     splash.add(damage.id);
   }
-  return { byAttack, splash };
+  function impactsFor(hit: Event) {
+    const bonus = bonuses.get(hit.id);
+    return [
+      bonus ? { ...hit, amount: (hit.amount ?? 0) + bonus } : hit,
+      ...(byAttack.get(hit.id)?.extra ?? []),
+    ];
+  }
+  return { byAttack, splash, combos, impactsFor };
 }

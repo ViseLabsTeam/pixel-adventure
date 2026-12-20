@@ -12,6 +12,7 @@ export function actionIcon(event: GameEvent) {
 }
 
 const actionKinds = new Set([
+  "TRAP",
   "ALARM",
   "CROSS",
   "STAGE",

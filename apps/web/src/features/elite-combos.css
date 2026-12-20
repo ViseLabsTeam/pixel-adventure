@@ -7,6 +7,10 @@
   cursor: pointer;
   padding-block: 0.25rem;
 }
+.combo-hint [data-primed="true"] {
+  color: #aff9c1;
+  text-shadow: 1px 1px 0 #142219;
+}
 .combo-hint p {
   color: #e0e4d4;
   margin: 0.2rem 0;
@@ -99,12 +103,20 @@
     height: 3px;
     animation-name: combo-bolt;
   }
+  [data-kind="COMBO_EMBERS"] .combo-motes i::before,
   [data-kind="COMBO_MELODY"] .combo-motes i::before,
   [data-kind="RAISE_MINION"] .combo-motes i::before {
     animation-name: combo-lift;
   }
   [data-kind="COMBO_MELODY"][data-still="false"] svg {
     animation: combo-aura 0.58s steps(6) 3;
+  }
+  [data-kind="COMBO_JUDGMENT"] .combo-motes i::before {
+    width: 3px;
+    height: 13px;
+    box-shadow:
+      0 -9px 0 #fffdda,
+      0 -15px 0 #8298ff;
   }
 }
 @keyframes combo-appear {

@@ -7,6 +7,7 @@ type CueView = Pick<
   | "id"
   | "stage"
   | "dungeon"
+  | "plan"
   | "round"
   | "activePlayerId"
   | "wheel"
@@ -26,7 +27,7 @@ export function controlCue(
 ) {
   if (
     !playerId ||
-    game.activePlayerId !== playerId ||
+    (!game.plan && game.activePlayerId !== playerId) ||
     game.status !== "ACTIVE" ||
     !game.dungeon ||
     game.dungeon.treasure ||
@@ -44,17 +45,18 @@ export function controlCue(
   const wheel = game.wheel;
   if (wheel) {
     if (
-      wheel.kind === "dodge" &&
+      (wheel.kind === "dodge" || game.plan) &&
       wheel.playerId === playerId &&
       wheel.endsAt > game.serverNow
     )
       return {
-        key: turnKey + "/dodge/" + wheel.enemyId,
+        key: turnKey + "/" + wheel.kind + "/" + wheel.enemyId,
         pattern: [55, 50, 110],
         wheel,
       };
     return;
   }
+  if (game.plan) return;
   if (
     !animating &&
     !game.animationPending &&

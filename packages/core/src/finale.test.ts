@@ -107,6 +107,7 @@ it.each([2, 6])(
 it("alterna el paño, cobra solo la vida perdida y valida la identidad del jefe", () => {
   const g = play(forge(), { type: "HOST_DUEL" });
   const boss = g.enemies[0];
+  for (const enemy of g.enemies.slice(1)) enemy.hp = 0;
   expect(dangerTiles(g)).toContainEqual({ x: 4, y: 3 });
   expect(dangerTiles(g)).not.toContainEqual({ x: 5, y: 3 });
   g.round = 2;

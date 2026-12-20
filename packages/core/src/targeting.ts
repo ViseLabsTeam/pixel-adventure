@@ -99,8 +99,18 @@ export function ultimateTargets(
     !clearPath(game, player, enemy)
   )
     return invalid;
-  if (player.classId === "bard" || player.classId === "druid") {
+  if (
+    player.classId === "bard" ||
+    player.classId === "druid" ||
+    player.classId === "necromancer"
+  ) {
     const targets = [enemy];
+    if (player.classId === "necromancer")
+      targets.push(
+        ...game.enemies.filter(
+          (other) => other.hp > 0 && distance(other, enemy) === 1,
+        ),
+      );
     if (player.classId === "bard")
       targets.push(
         ...game.enemies.filter(
@@ -150,7 +160,9 @@ export function validPendingAttack(game: Game) {
   if (!targetIds && !path)
     return (
       ability !== "ultimate" ||
-      (hero.classId !== "druid" && hero.classId !== "bard")
+      (hero.classId !== "druid" &&
+        hero.classId !== "bard" &&
+        hero.classId !== "necromancer")
     );
   if (ability !== "ultimate" || !targetIds || targetIds[0] !== targetId)
     return false;

@@ -28,7 +28,9 @@ function fight(hero: ClassId = "warrior") {
   g = addPlayer(g, "b", "Bea", "mage", prototype);
   g = step(g, { type: "START" });
   g.players[0].resource = prototype.resource.max;
-  g.enemies[1].hp = 0;
+  // El duelo compara siempre el mismo defensor, incluso si la IA busca un flanco.
+  Object.assign(g.players[1], { x: 8, y: 6 });
+  for (const enemy of g.enemies.slice(1)) enemy.hp = 0;
   Object.assign(g.enemies[0], { x: 2, y: 3, maxHp: 100, hp: 100 });
   return g;
 }
@@ -228,7 +230,13 @@ describe("duelos cronometrados", () => {
   });
   it("solo el centro azul permite responder, una vez por fase enemiga", () => {
     const g = fight();
-    Object.assign(g.enemies[1], { x: 1, y: 2, hp: 100, maxHp: 100 });
+    Object.assign(g.enemies[1], {
+      x: 1,
+      y: 2,
+      hp: 100,
+      maxHp: 100,
+      movement: 0,
+    });
     g.activePlayerId = "b";
     const first = step(g, { type: "END_TURN" });
     const stopAt = (game: Game, center: boolean) => {

@@ -13,7 +13,7 @@ const eliteNames = {
 };
 export type Elite = keyof typeof eliteNames;
 const kinds = Object.keys(eliteNames) as Elite[];
-const minion = (e: Enemy) =>
+export const minion = (e: Enemy) =>
   !["final-boss", "selene", "varkhul", "host"].includes(e.archetypeId ?? e.id);
 
 // Una tirada al crear la formación. Dos caras sin élite y una por combinación
@@ -123,7 +123,16 @@ export function detonateElite(game: Game, enemy: Enemy) {
       !clearPath(game, enemy, p)
     )
       continue;
-    statusDamage(game, p, "Explosión", damagePlayer(p, 6), enemy.id);
+    statusDamage(
+      game,
+      p,
+      "Explosión",
+      damagePlayer(p, 6, game, {
+        actorId: enemy.id,
+        kind: "Explosión",
+      }),
+      enemy.id,
+    );
     if (
       !p.hp &&
       (game.dungeon?.challenge === "hardcore" ||
@@ -135,22 +144,26 @@ export function detonateElite(game: Game, enemy: Enemy) {
 
 // El propio aliado conserva la marca al volver a caer. No se crea otro id,
 // no vuelve a contar como baja y la resurrección reemplaza el ataque.
-export function raiseMinion(game: Game, enemy: Enemy) {
+export function raiseTarget(game: Game, enemy: Enemy) {
   if (
     enemy.elite !== "necromancer" ||
     findEffect(enemy, "stun") ||
     game.enemies.some((e) => e.revived)
   )
-    return false;
-  const corpse = game.enemies.find(
+    return undefined;
+  return game.enemies.find(
     (e) =>
       !e.hp &&
       minion(e) &&
+      !e.bound &&
       !e.elite &&
       ![...game.enemies, ...game.players].some(
         (other) => other.hp && same(e, other),
       ),
   );
+}
+export function raiseMinion(game: Game, enemy: Enemy) {
+  const corpse = raiseTarget(game, enemy);
   if (!corpse) return false;
   corpse.revived = true;
   corpse.hp = Math.ceil(corpse.maxHp / 3);

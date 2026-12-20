@@ -69,7 +69,7 @@ export function ExpeditionPause({
       </div>
       <p>
         <Hourglass size={18} aria-hidden />
-        {game.wheel ? "Ruleta" : "Turno"} ·{" "}
+        {game.wheel ? "Ruleta" : game.plan ? "Etapa" : "Turno"} ·{" "}
         {(game.turnRemainingMs / 1000).toLocaleString("es-AR", {
           maximumFractionDigits: 1,
         })}{" "}

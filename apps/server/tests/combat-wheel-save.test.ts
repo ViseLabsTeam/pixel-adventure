@@ -90,6 +90,9 @@ describe("alcance por clase", () => {
     "limita los ataques de %s sin perder una ulti antigua a tres casillas",
     (classId) => {
       const game = encounter(classId, 3);
+      // El guardado de la ulti antigua solo tenía los dos blancos originales.
+      delete game.dungeon!.formation;
+      game.enemies = game.enemies.slice(0, 2);
       const hero = game.players[0],
         target = game.enemies[0];
       hero.stats.range = 3;
@@ -194,6 +197,7 @@ describe("ruleta de combate", () => {
     const game = encounter();
     const [hero, ally] = game.players;
     const [first, second] = game.enemies;
+    for (const extra of game.enemies.slice(2)) extra.hp = 0;
     Object.assign(ally, { x: 8, y: 5 });
     Object.assign(second, { x: 7, y: 5 });
     const end = { type: "END_TURN" } as const;

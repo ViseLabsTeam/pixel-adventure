@@ -1,4 +1,8 @@
 import { moonImpactMs } from "../animation/moon-effects";
+import {
+  necromancerRelease,
+  necromancerContact,
+} from "../animation/necromancer-spells";
 
 import { supportRelease, supportContact } from "../animation/support-spells";
 export type Point = { x: number; y: number };
@@ -31,7 +35,7 @@ function around({ x, y }: Point, radius: number) {
 
 // Inicio del vuelo, contacto visual y fuerza del impacto. Algunos golpes
 // concluyen justo al final del clip, después del último movimiento de cámara.
-function enemyTiming({ actor, phase = 1 }: ShotInput) {
+function enemyTiming({ actor, phase = 1 }: Pick<ShotInput, "actor" | "phase">) {
   switch (actor) {
     case "goblin":
       return [170 / 440, 250 / 440, 1.5];
@@ -44,6 +48,15 @@ function enemyTiming({ actor, phase = 1 }: ShotInput) {
       return [0.4, 650 / 1100, actor === "sentinel" ? 3 : 1.5];
     case "final-boss":
       return [420 / 1100, 850 / 1100, 4];
+    case "host":
+      return [0.4, 760 / 1100, 3];
+    case "varkhul":
+    case "ash-miner":
+    case "iron-warden":
+    case "ember-smith":
+    case "lava-imp":
+      // strikeTrail inicia la explosión al recorrer el 82 % de 700 ms.
+      return [365 / 1100, 939 / 1100, 1.5];
     case "selene":
       return [0.4, moonImpactMs / 1100, 2 + Math.min(3, Math.max(1, phase))];
     case "moon-specter":
@@ -53,6 +66,28 @@ function enemyTiming({ actor, phase = 1 }: ShotInput) {
       return [0.4, moonImpactMs / 1100, 2.5];
     default:
       return [0.4, 0.75, 1.5];
+  }
+}
+
+// El plano de impacto y el cuadro que ralentizamos comparten la misma marca.
+export function contactFrame(actor: string, ability: string) {
+  const ultimate = ability === "ultimate";
+  switch (actor) {
+    case "warrior":
+      return 0.55;
+    case "paladin":
+      return ultimate ? 0.536 : 0.74;
+    case "archer":
+      return ultimate ? 0.81 : 0.79;
+    case "mage":
+      return 0.78;
+    case "necromancer":
+      return necromancerContact(ability);
+    case "bard":
+    case "druid":
+      return supportContact(actor, ability);
+    default:
+      return enemyTiming({ actor })[1];
   }
 }
 
@@ -73,6 +108,7 @@ export function attackShots(
     (actor === "warrior" ||
       actor === "archer" ||
       actor === "bard" ||
+      actor === "necromancer" ||
       actor === "druid")
   )
     full.push(...around(end, 1.5));
@@ -125,8 +161,9 @@ export function attackShots(
     // judgment.ts: golpe de escudo y escombros, dos coronas independientes.
     prepare(0.27, [from], 1.85);
     frame(0.355, 0.425, full, 1.42);
-    frame(0.425, 0.536, full, 1.35, 3);
-    frame(0.536, 0.664, full, 1.24, 5);
+    const contact = contactFrame(actor, ability);
+    frame(0.425, contact, full, 1.35, 3);
+    frame(contact, 0.664, full, 1.24, 5);
     frame(0.664, 0.812, full, 1.1, 4);
     frame(0.85, 0.97, full, 1.22);
   } else if (actor === "paladin" && ability === "special") {
@@ -137,7 +174,7 @@ export function attackShots(
     // fury-effects.ts abandona al guerrero a los 3700 ms.
     const fire = actor === "warrior";
     const release = fire ? 3700 / 7760 : ultimate ? 5750 / 8050 : 2500 / 4050;
-    const contact = fire ? 0.55 : ultimate ? 0.81 : 0.79;
+    const contact = contactFrame(actor, ability);
     prepare(release * 0.63, [from], ultimate ? 1.9 : 1.65);
     // Anticipar la dirección con la primera mitad del trayecto y abrir el
     // campo mientras avanza el frente, incluso si rebasa al primer blanco.
@@ -148,9 +185,12 @@ export function attackShots(
     frame(release * 0.74, release, launch, 1.4);
     frame(release, contact, [...area, ...around(end, 1.5)], 1.53);
     frame(contact, fire ? 0.8 : 0.91, full, 1.2, ultimate ? 4.5 : 2);
-  } else if (actor === "druid" || actor === "bard") {
-    const release = supportRelease(actor, ability);
-    const contact = supportContact(actor, ability);
+  } else if (actor === "druid" || actor === "bard" || actor === "necromancer") {
+    const release =
+      actor === "necromancer"
+        ? necromancerRelease(ability)
+        : supportRelease(actor, ability);
+    const contact = contactFrame(actor, ability);
     prepare(release * 0.75, [from], 1.66);
     frame(release * 0.75, release, full, 1.43);
     frame(release, contact, full, 1.4);
@@ -160,10 +200,11 @@ export function attackShots(
     frame(0.39, 0.52, full, 1.46);
     // La descarga enlaza todos los objetivos entre 78 % y 89,5 %.
     // Encuadrar la cadena junta evita paneos bruscos en cada rebote.
-    frame(0.52, 0.78, area.length ? area : full, 1.64);
-    frame(0.78, 0.96, full, 1.24, ultimate ? 4 : 2);
+    const contact = contactFrame(actor, ability);
+    frame(0.52, contact, area.length ? area : full, 1.64);
+    frame(contact, 0.96, full, 1.24, ultimate ? 4 : 2);
   } else if (actor === "warrior" || actor === "paladin") {
-    const contact = actor === "warrior" ? 0.55 : 0.74;
+    const contact = contactFrame(actor, ability);
     prepare(contact * 0.62, full, 1.69);
     frame(contact * 0.65, contact, full, 1.45);
     frame(contact, contact + 0.18, full, 1.28, 3);

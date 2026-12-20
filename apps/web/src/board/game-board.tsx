@@ -14,6 +14,7 @@ import {
   movementStepMs,
 } from "@umbral/content";
 import type { GameView } from "@umbral/protocol";
+import { battleSpeed } from "@umbral/protocol";
 import type { Preferences } from "../ui/shared";
 import { playTableSound, type TableSoundKind } from "../ui/table-sound";
 import {
@@ -28,6 +29,7 @@ import { drawDungeon } from "./dungeon-art";
 import { DungeonLayer, tacticalImpact } from "./dungeon-layer";
 import { drawFallen, playRevive } from "./revive";
 import { drawRemains } from "./remains";
+import { playSpirits } from "./spirit-fx";
 import { launchProjectile } from "./projectile";
 import { goblinId, goblinAction, prepareGoblin } from "./goblin-art";
 import { launchGoblinSlash } from "./goblin-slash";
@@ -56,6 +58,7 @@ import { addMoonSite } from "./moon-decor";
 import { supportArt } from "./support-art";
 import { mageArt, prepareHero, playHeroAttack, type HeroArt } from "./mage-art";
 import { warriorArt } from "./warrior-art";
+import { necromancerArt } from "./necromancer-art";
 import { paladinArt } from "./paladin-art";
 import { rangerArt } from "./ranger-art";
 import { showPeriodicDamage, updateMarkers } from "./status-markers";
@@ -65,6 +68,7 @@ import { FissureLayer } from "./fissure";
 import { paintCones, updateVisionMarker, visionPlan } from "./vision";
 import "./vision.css";
 import { criticalFlash, playCounter, playDodge } from "./outcome-effects";
+import { drawExecution, isExecution } from "./finishing-blow";
 import {
   impactLabel,
   impactTiming,
@@ -76,6 +80,7 @@ const heroArt = {
   mage: mageArt,
   druid: supportArt("druid"),
   bard: supportArt("bard"),
+  necromancer: necromancerArt(),
   warrior: warriorArt,
   paladin: paladinArt,
   archer: rangerArt,
@@ -421,8 +426,8 @@ class Courtyard extends Phaser.Scene {
       targets: visual,
       x: baseX + offset.x,
       y: baseY + offset.y,
-      duration: 120,
-      ease: "Sine.easeOut",
+      duration: event.outcome === "critical" ? 270 : 120,
+      ease: event.outcome === "critical" ? "Sine.easeInOut" : "Sine.easeOut",
       onComplete: () => {
         if (this.impactVisuals.get(entityId) !== impact) return;
         impact.returnTween = this.tweens.add({
@@ -483,7 +488,11 @@ class Courtyard extends Phaser.Scene {
       actor.add(health);
     }
     health.clear();
-    const healthY = this.healthOffset(entity);
+    // En formación la barra va entre los pies y la leyenda, dentro de la
+    // casilla. Compensar la escala del actor mantiene el indicador legible.
+    const compact = !!this.snapshot.dungeon?.formation;
+    const healthY = compact ? 18 : this.healthOffset(entity);
+    health.setScale(compact ? 1 / actor.scaleX : 1);
     const max = player ? entity.stats.maxHp : entity.maxHp;
     health.fillStyle(0x101915, 0.95).fillRoundedRect(-24, healthY, 48, 5, 2);
     health
@@ -588,6 +597,13 @@ class Courtyard extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(101 + this.snapshot.map.height);
     const current = this.displayedHp.get(entity.id) ?? hp;
+    const execution = isExecution(event, !("classId" in entity), current, hp)
+      ? this.add
+          .graphics()
+          .setDepth(depth)
+          .setPosition(target.x, target.y - 13)
+      : undefined;
+    const side = attacker && attacker.x > entity.x ? -1 : 1;
     const clock = { elapsed: 0 };
     this.tweens.add({
       targets: clock,
@@ -596,9 +612,12 @@ class Courtyard extends Phaser.Scene {
       onUpdate: () => {
         if (!target.active || epoch !== this.presentationEpoch) {
           label.setVisible(false);
+          execution?.setVisible(false);
           return;
         }
         const t = clock.elapsed / timing.display;
+        if (execution)
+          target.setAlpha(drawExecution(execution, t, side, critical));
         label.setY(target.y - 40 - 45 * t).setAlpha(1 - t * t);
         if (clock.elapsed <= timing.hold || current === hp) return;
         const value =
@@ -608,6 +627,7 @@ class Courtyard extends Phaser.Scene {
         this.drawHealth(target, entity, value);
       },
       onComplete: () => {
+        execution?.destroy();
         finishHealth();
         label.destroy();
         done();
@@ -858,6 +878,10 @@ class Courtyard extends Phaser.Scene {
     this.snapshot = state;
     this.vision = vision;
     if (!this.ready) return;
+    const speed = state.tactical && state.animationPending ? battleSpeed : 1;
+    this.time.timeScale = speed;
+    this.tweens.timeScale = speed;
+    this.anims.globalTimeScale = speed;
     if (this.preferences.reducedMotion) {
       // The latest snapshot supplies the final HP. Ignore any scheduled
       // callbacks from the interrupted sequence, even if motion is restored.
@@ -907,6 +931,8 @@ class Courtyard extends Phaser.Scene {
     const highlights = this.highlights!;
     highlights.clear();
     const scenerySignature = JSON.stringify([
+      state.plan?.step === "position" && state.plan.moves,
+      state.plan?.sprung,
       state.chests,
       state.zones,
       state.interactables,
@@ -926,6 +952,16 @@ class Courtyard extends Phaser.Scene {
             })
             .setOrigin(0.5),
         );
+      // Una reserva confirmada es pública. El objetivo del ataque y las
+      // trampas sin activar nunca viajan en la vista de la mesa.
+      if (state.plan?.step === "position")
+        for (const dest of state.plan.moves) {
+          const hero = state.players.find((p) => p.id === dest.playerId);
+          if (hero && (hero.x !== dest.x || hero.y !== dest.y))
+            label(dest.x, dest.y, "J" + (hero.slot + 1), "#9bf8db");
+        }
+      for (const spent of state.plan?.sprung ?? [])
+        label(spent.x, spent.y, "×", "#c19573");
       for (const chest of state.chests) {
         if (state.stage === 2) {
           addMoonSite(
@@ -1017,7 +1053,15 @@ class Courtyard extends Phaser.Scene {
       }
     }
     const active = state.players.find((p) => p.id === state.activePlayerId);
-    if (active) {
+    if (state.plan?.step === "position") {
+      for (const dest of state.plan.moves) {
+        const { x, y } = tileCenter(dest);
+        highlights
+          .lineStyle(3, 0x9bf8db, 1)
+          .strokeRoundedRect(x - 27, y - 27, 54, 54, 3);
+      }
+    }
+    if (active && (!state.plan || state.plan.step === "resolve")) {
       highlights
         .lineStyle(3, 0xf1d48d, 1)
         .strokeRoundedRect(
@@ -1045,7 +1089,9 @@ class Courtyard extends Phaser.Scene {
       for (const cue of freshEvents) {
         if (
           !cue.targetId ||
-          (cue.kind !== "HAZARD" && cue.kind !== "OPPORTUNITY")
+          (cue.kind !== "HAZARD" &&
+            cue.kind !== "OPPORTUNITY" &&
+            cue.kind !== "TRAP")
         )
           continue;
         const victim = this.actors.get(cue.targetId);
@@ -1053,12 +1099,16 @@ class Courtyard extends Phaser.Scene {
         if (cue.kind === "HAZARD")
           tacticalImpact(this, victim, cue.kind, cue.amount);
         else
-          this.time.delayedCall(movementStepMs * 0.66, () => {
-            if (victim.active && epoch === this.presentationEpoch)
-              tacticalImpact(this, victim, cue.kind, cue.amount);
-          });
+          this.time.delayedCall(
+            movementStepMs * (cue.kind === "TRAP" ? 1 : 0.66),
+            () => {
+              if (victim.active && epoch === this.presentationEpoch)
+                tacticalImpact(this, victim, cue.kind, cue.amount);
+            },
+          );
       }
-    const { byAttack, splash } = passiveImpacts(freshEvents);
+    const { byAttack, splash, combos, impactsFor } =
+      passiveImpacts(freshEvents);
     const playCue = (sound: TableSoundKind, delay = 0) => {
       if (!this.preferences.tableSound || !this.preferences.volume) return;
       if (!delay) playTableSound(sound, this.preferences);
@@ -1068,7 +1118,14 @@ class Courtyard extends Phaser.Scene {
             playTableSound(sound, this.preferences);
         });
     };
+    const bindings = freshEvents.filter((e) => e.kind === "BIND_SPIRIT");
     if (freshEvents.length) {
+      if (!this.preferences.reducedMotion)
+        playSpirits(
+          this,
+          state,
+          freshEvents.filter((e) => e.kind !== "BIND_SPIRIT"),
+        );
       this.resultCue = resultSound(freshEvents);
       boardAudio(
         freshEvents.filter((e) => !splash.has(e.id)),
@@ -1105,9 +1162,7 @@ class Courtyard extends Phaser.Scene {
         );
       }
     }
-    const freshImpacts = freshEvents
-      .filter(isBoardAttack)
-      .flatMap((event) => [event, ...(byAttack.get(event.id)?.extra ?? [])]);
+    const freshImpacts = freshEvents.filter(isBoardAttack).flatMap(impactsFor);
     const lastImpact = new Map<string, string>();
     for (const event of freshImpacts) {
       const targetId = event.targetId;
@@ -1120,6 +1175,7 @@ class Courtyard extends Phaser.Scene {
     }
     const movementDurations = new Map<string, number>();
     let enemySteps = false;
+    let partyStep = false;
     let cameraDuration = 0;
     const present = state.players.filter((p) => !p.crossed);
     for (const entity of [...present, ...state.enemies]) {
@@ -1192,6 +1248,40 @@ class Courtyard extends Phaser.Scene {
           );
           actor.add(visual);
         }
+        if (
+          !player &&
+          state.abyss &&
+          state.abyss.wave % 25 === 0 &&
+          entity.id === state.enemies[0]?.id
+        ) {
+          // Sello bajo el soberano y dos astas rúnicas a los lados de la pose.
+          const seal = this.add.graphics();
+          const hue =
+            state.stage === 1
+              ? 0xf36b54
+              : state.stage === 2
+                ? 0xb68cff
+                : 0x55f5ce;
+          seal.fillStyle(0x100d1e, 0.8).fillEllipse(0, 13, 62, 20);
+          seal.lineStyle(2, hue).strokeEllipse(0, 13, 59, 17);
+          for (const side of [-1, 1]) {
+            for (let i = 0; i < 7; i++) {
+              seal
+                .fillStyle(hue, 0.92)
+                .fillRect(
+                  side * (29 - Math.abs(i - 3) * 2) - 2,
+                  -32 + i * 5,
+                  4,
+                  6,
+                );
+            }
+            seal
+              .fillStyle(0xffeda3)
+              .fillRect(20 * side - 2, -37, 4, 6)
+              .fillRect(side * 18 - 3, 10, 6, 6);
+          }
+          actor.addAt(seal, 0);
+        }
         this.captions.set(
           entity.id,
           this.add
@@ -1202,10 +1292,13 @@ class Courtyard extends Phaser.Scene {
                 ? travelerName(entity, state.players.length, true)
                 : entity.archetypeId === "host"
                   ? "Anfitrión"
-                  : entity.name.split(" ")[0],
+                  : (entity.role && entity.archetypeId === "goblin-archer"
+                      ? "Arquero"
+                      : entity.name.split(" ")[0].replace(/,$/, "")) +
+                    (entity.name.match(/ ·( \d+)$/)?.[1] ?? ""),
               {
                 fontFamily: "Pixel Operator",
-                fontSize: "16px",
+                fontSize: state.dungeon?.formation ? "14px" : "16px",
                 color: "#fff8dc",
                 stroke: "#101820",
                 strokeThickness: 4,
@@ -1220,13 +1313,31 @@ class Courtyard extends Phaser.Scene {
           OFFSET + entity.y * TILE + 30,
         );
       }
+      // Las celdas miden 70 px. Reservar el pie para los PV y la leyenda,
+      // también cuando un guardado clásico cruza a la siguiente sala.
+      if (state.dungeon?.formation) {
+        actor.setScale(
+          player
+            ? 0.48
+            : entity.role === "boss"
+              ? 0.78
+              : entity.role === "tank"
+                ? 0.5
+                : 0.56,
+        );
+      }
       if (player && state.players.length > 4) {
         // En columnas apretadas, la insignia de turno deja libre la cara
         // del compañero de abajo. La placa superior conserva el nombre.
-        const stacked = state.players.some(
-          (p) =>
-            p.hp > 0 && !p.crossed && p.x === entity.x && p.y === entity.y + 1,
-        );
+        const stacked =
+          !state.dungeon?.formation &&
+          state.players.some(
+            (p) =>
+              p.hp > 0 &&
+              !p.crossed &&
+              p.x === entity.x &&
+              p.y === entity.y + 1,
+          );
         const label = this.captions.get(entity.id);
         const text = stacked
           ? "J" + (entity.slot + 1)
@@ -1276,13 +1387,16 @@ class Courtyard extends Phaser.Scene {
         const moveDuration = movementStepMs;
         if (
           (player &&
-            entity.id === state.activePlayerId &&
+            (state.tactical
+              ? !partyStep
+              : entity.id === state.activePlayerId) &&
             !freshEvents.some(
               (e) => e.targetId === entity.id && e.kind === "PULL",
             )) ||
           (!player && !enemySteps)
         ) {
           if (!player) enemySteps = true;
+          else partyStep = true;
           const sound = stepSound(player ? entity.classId : entity.archetypeId);
           playCue(sound);
           if (!this.preferences.reducedMotion && sound !== "glide")
@@ -1384,7 +1498,12 @@ class Courtyard extends Phaser.Scene {
           );
       }
       if (!(previous && (previous.x !== entity.x || previous.y !== entity.y))) {
-        const facing = !player && vision.watchers.get(entity.id)?.facing;
+        const facing =
+          !player &&
+          (vision.watchers.get(entity.id)?.facing ??
+            (state.plan?.step !== "resolve" &&
+              state.field?.threats.find((t) => t.enemyId === entity.id)
+                ?.facing));
         if (facing) {
           if (facing === "W" || facing === "E")
             this.face(actor, 0, facing === "W" ? -1 : 1);
@@ -1457,7 +1576,7 @@ class Courtyard extends Phaser.Scene {
     this.director?.sync(
       state,
       this.preferences,
-      cameraDuration,
+      cameraDuration / speed,
       freshEvents.some((e) => e.kind === "LUNAR_PHASE"),
     );
     const stagedHp = new Map<string, number>();
@@ -1497,7 +1616,7 @@ class Courtyard extends Phaser.Scene {
                   targets: [target],
                   path: [],
                   ability: event.ability ?? "basic",
-                  duration: rollDuration,
+                  duration: rollDuration / speed,
                   hit: false,
                 },
                 true,
@@ -1577,7 +1696,7 @@ class Courtyard extends Phaser.Scene {
         : castTargets(state.events, index).flatMap((hit) => {
             if (hit !== event && this.seen.has(hit.id)) return [];
             this.seen.add(hit.id);
-            return [hit, ...(byAttack.get(hit.id)?.extra ?? [])];
+            return impactsFor(hit);
           });
       const attacker = state.enemies.find(
         (enemy) => enemy.id === event.actorId,
@@ -1619,6 +1738,9 @@ class Courtyard extends Phaser.Scene {
         player?.classId ??
         (enemyArtId && hasPoseAtlas(enemyArtId) ? enemyArtId : null);
       const timing = impactTiming(event.kind);
+      const criticalCast = hits.some(
+        (hit) => hit.outcome === "critical" && isDamagingImpact(hit),
+      );
       const duration =
         event.kind === "COUNTER"
           ? timing.flight
@@ -1642,7 +1764,8 @@ class Courtyard extends Phaser.Scene {
             from,
             actor: player?.classId ?? attacker?.archetypeId ?? "",
             ability,
-            duration,
+            // El director recibe delta real, a diferencia del reloj de Phaser.
+            duration: duration / speed,
             phase: attacker?.lunarPhase,
             targets: ward
               ? present.filter(
@@ -1687,10 +1810,12 @@ class Courtyard extends Phaser.Scene {
           }
           if (pull) playCue("pull");
           if (event.kind === "ATTACK" && !this.preferences.reducedMotion) {
-            const combo = freshEvents.find(
-              (e) => e.actorId === event.actorId && e.kind.startsWith("COMBO_"),
-            );
-            if (combo) playCombo(this, state, combo);
+            if (classId === "necromancer" && bindings.length)
+              playSpirits(this, state, bindings.splice(0));
+            for (const hit of hits) {
+              const combo = combos.get(hit.id);
+              if (combo) playCombo(this, state, combo.cue, combo.damage);
+            }
           }
           if (
             event.kind === "ATTACK" &&
@@ -1834,6 +1959,7 @@ class Courtyard extends Phaser.Scene {
             },
             event.path?.map(tileCenter),
             revealFissure,
+            criticalCast,
           );
           return;
         }
@@ -1858,6 +1984,7 @@ class Courtyard extends Phaser.Scene {
             this.beginVisual(),
             attacker?.lunarPhase ??
               (attacker && attacker.hp * 2 <= attacker.maxHp ? 2 : 1),
+            criticalCast,
           );
           return;
         }
@@ -1877,6 +2004,7 @@ class Courtyard extends Phaser.Scene {
                   102 + state.map.height,
                   isDamagingImpact(event),
                   () => this.preferences.reducedMotion,
+                  criticalCast,
                 )
               : undefined;
           const land =
@@ -1889,6 +2017,7 @@ class Courtyard extends Phaser.Scene {
                   102 + state.map.height,
                   actor.depth,
                   () => this.preferences.reducedMotion,
+                  criticalCast,
                 )
               : undefined;
           sprite.once("animationcomplete", () => {

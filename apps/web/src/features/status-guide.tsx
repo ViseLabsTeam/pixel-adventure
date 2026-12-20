@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { chosenPath } from "./talent-menu";
 import { Activity } from "lucide-react";
 import { abilities, moonEnemies, moonSites, moonSkills } from "@umbral/content";
 import type { PlayerView, EnemyView } from "@umbral/protocol";
@@ -60,6 +61,7 @@ const skills = {
     ],
   ],
   druid: [["special", "root", 1, ""]],
+  necromancer: [],
   bard: [
     [
       "ultimate",
@@ -122,6 +124,7 @@ export function StatusGuide({
   perception?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const path = chosenPath(player);
   const active = [player, ...enemies].filter(
     (entity) => combatBadges(entity).length,
   );
@@ -165,8 +168,33 @@ export function StatusGuide({
             ))}
           </section>
         ))}
+        {path && (
+          <section>
+            <h3>✦ Especialización · {path.name}</h3>
+            <p>{path.description}</p>
+          </section>
+        )}
         <section>
           <h3>Al acertar con daño</h3>
+          <p>Valores base antes de los talentos y el equipo.</p>
+          {player.classId === "necromancer" && (
+            <>
+              <p>
+                Especial · Alzás al caído disponible más cercano al blanco por
+                tres rondas. Ulti · Golpeás en cruz y los alzás a todos por una
+                ronda.
+              </p>
+              <p>
+                Antes de la fase enemiga, cada espíritu inflige 4 de daño al
+                rival más cercano, incluso a través de muros. Su casilla sigue
+                libre.
+              </p>
+              <p>
+                Cada cuerpo se usa una vez por sala. Los jefes quedan excluidos.
+                Sin cuerpos, igual hacés daño.
+              </p>
+            </>
+          )}
           {player.classId === "druid" && (
             <p>
               Ulti · {abilities.druid.ultimate} cura hasta 12 PV a todos los

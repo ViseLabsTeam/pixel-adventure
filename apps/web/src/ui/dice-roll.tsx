@@ -33,12 +33,14 @@ export function rollResult(
 }
 
 export function DiceRoll({
+  speed = 1,
   event,
   kind,
   reveal,
   reducedMotion,
   onResolved,
 }: {
+  speed?: number;
   event: RollEvent;
   kind: Kind;
   reveal: boolean;
@@ -46,7 +48,7 @@ export function DiceRoll({
   onResolved?: () => void;
 }) {
   const dice = diceByKind[kind];
-  const duration = dice[0] === 6 ? diceTimings.d6 : diceTimings.d20;
+  const duration = (dice[0] === 6 ? diceTimings.d6 : diceTimings.d20) / speed;
   const [landed, setLanded] = useState<string>();
   const playing = !reducedMotion && landed !== event.id;
   const resolved = reveal && !playing;

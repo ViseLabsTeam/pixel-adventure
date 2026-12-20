@@ -1,6 +1,6 @@
 # RPG cooperativo web — Especificación técnica v0.1
 
-Fecha: 14 de octubre de 2026. Actualización de mesas y turnos del 18 de diciembre de 2026.
+Fecha: 14 de octubre de 2026. Actualización de formaciones enemigas del 19 de diciembre de 2026.
 
 Estado (16/10/2026): diseño técnico completo. La primera demo está implementada; [contratos y límites reales](docs/demo.md), [lockfile](pnpm-lock.yaml) y [evidencia](docs/estado-mvp.md) identifican el subconjunto comprobado. Los estados, comandos y funciones de etapas futuras de este documento siguen siendo objetivos, no capacidades de la demo.
 
@@ -132,7 +132,7 @@ Separar el estado persistente, las vistas de red y la presentación local.
 | Grupo de datos | Campos necesarios |
 | --- | --- |
 | Partida | Identificador, estado, versiones de reglas/contenido/guardado, revisión y progreso. |
-| Turno | Ronda, fase, actor activo, orden del lobby, movimiento sorteado/restante, acción consumida y presupuesto de 45 segundos útiles con su pausa por animación o ruleta. |
+| Turno | Ronda, fase, actor, orden del lobby, movimiento, acción y reloj. En una expedición táctica también se conserva el plan de la ronda, con 20 segundos por etapa de elección. Los turnos individuales mantienen 45 segundos útiles. |
 | Jugadores | Identidad estable, posición del lobby y asociación con personaje. |
 | Personajes | Clase, salud, nivel, experiencia, estadísticas, efectos, recursos, inventario, equipo y posición. |
 | Disponibilidad | Vivo/muerto; dentro de stage/esperando salida. La conexión online/offline es un dato separado. |
@@ -144,6 +144,22 @@ Separar el estado persistente, las vistas de red y la presentación local.
 Las clases de sincronización de Colyseus no son el formato definitivo del guardado. Implementar conversiones entre DTO persistente y estado de la sala. El servidor prepara vistas para tablero y controlador, usando filtros o mensajes dirigidos cuando corresponda. [T05, T07]
 
 ## 8. Máquina de turnos y avance
+
+### Planificación simultánea
+
+La web crea las expediciones locales y online con `dungeon: true` y `tactical: true`. La revancha conserva el modo. Los mapas abiertos y los guardados sin `tactical` mantienen sus turnos individuales. Las [reglas de ronda](docs/combate-simultaneo.md) y los [costos de los encuentros](docs/eventos-botin.md) dependen de ese indicador.
+
+En combate táctico, el [motor](packages/core/src/battle-plan.ts) persiste `game.plan` con etapa, revisión inicial `since`, destinos, órdenes, consumidores de poción, trampas ocultas y trampas gastadas. Al terminar la ronda se conservan ambos conjuntos de trampas. Al llegar al tesoro se retira el plan. Una sala nueva se prepara con aleatoriedad inyectada. La vista comparte destinos, confirmaciones y trampas gastadas. El control recibe sus opciones y su orden. Las trampas activas y las órdenes ajenas quedan fuera de la vista.
+
+| Etapa | Operación |
+| --- | --- |
+| `position` | `PLAN_MOVE` reserva un destino válido. Antes de confirmar admite equipo y una poción por viajero. Al cerrar, se aplican posiciones y trampas. |
+| `attack` | `PLAN_ATTACK` confirma una orden de ataque, habilidad del paladín, auxilio o pase. |
+| `resolve` | El servidor ejecuta `ADVANCE_PLAN` internamente en el orden del lobby y conserva las ruletas interactivas con `STOP_WHEEL`. |
+
+Las dos etapas de elección terminan al confirmar todos los vivos o al vencer `planDurationMs` (20 000 ms por etapa). El [servicio de campañas](apps/server/src/application/campaigns.ts) admite una revisión atrasada de `PLAN_MOVE` o `PLAN_ATTACK` solo dentro de su misma etapa desde `since`. Se valida sobre el estado vigente, con actor de sesión, control de destino, orden única y recibo de reintento. Esta tolerancia permite confirmar en paralelo desde varios controles sin aceptar comandos de rondas anteriores.
+
+### Turnos individuales y estados comunes
 
 Fases de combate mínimas:
 
@@ -158,7 +174,7 @@ Fases de combate mínimas:
 
 `WAITING_EXIT` es un estado del personaje. Quien cruzó deja de participar en los turnos de la etapa mientras los demás continúan.
 
-El servidor asigna 45 segundos útiles por turno de jugador. La cuenta se pausa durante animaciones y ruletas. La desconexión del control mantiene los plazos. La mesa muestra el reloj del turno. En la expedición, gastar la acción avanza el turno tras completar su resolución y la presentación. Un ataque pendiente de dos pasos espera su D6, que el servidor resuelve una única vez si vence el turno.
+En el modo por turnos individuales, el servidor asigna 45 segundos útiles por jugador. La cuenta se pausa durante animaciones y ruletas. La desconexión del control mantiene los plazos. La mesa muestra el reloj del turno. En la expedición, gastar la acción avanza el turno tras completar su resolución y la presentación. Un ataque pendiente de dos pasos espera su D6, que el servidor resuelve una única vez si vence el turno.
 
 ### Ruleta de ataque y esquiva
 
@@ -186,6 +202,10 @@ El estado opcional `game.dungeon` guarda `room` (1–3), `treasure` y las listas
 
 El motor fija el [ajuste por tamaño de grupo](docs/combate-dungeon.md#dificultad-según-el-grupo) al resolver `START` y cada vez que la última confirmación de `READY_ROOM` prepara otra sala. Cuenta los héroes registrados en `game.players`, incluidos los caídos y los desconectados. Para grupos de tres a seis, el [contrato de sala](packages/protocol/src/index.ts) conserva y publica `dungeon.difficulty` con la cantidad de héroes, los porcentajes de vida y los bonos de ataque de enemigos comunes y jefes. Las parejas y los combates anteriores al ajuste carecen de ese bono. El [nivel de dificultad elegido](rpg-cooperativo-reglas-v01.md#nivel-de-dificultad-de-la-expedición) se aplica después. Cada refuerzo tiene un identificador propio y conserva el arquetipo de su plantilla. La recuperación valida la formación y los PV máximos respetando los PV restantes guardados.
 
+El campo opcional `dungeon.formation` identifica la versión de la [formación enemiga](rpg-cooperativo-reglas-v01.md#formación-enemiga-de-la-expedición) de la sala. Su valor `2` se asigna al iniciar el combate, al pasar de sala y al desafiar al Anfitrión. Un guardado anterior sin esta marca conserva su formación hasta el siguiente combate. Al recuperar una sala con la marca, el motor reconstruye la composición esperada a partir del nivel, la fase, los jugadores y la dificultad. Comprueba orden, identidades, arquetipos, atributos de combate, PV máximos y ocupación sin devolver a los enemigos a sus casillas de salida.
+
+La [distribución inicial](packages/core/src/squad.ts) reserva casillas libres según el rol. El [motor táctico](packages/core/src/enemy-tactics.ts) deriva el rol del arquetipo y puntúa posibles destinos y blancos. La provocación restringe los objetivos antes de comparar las rutas. Los bonos de apoyo y flanqueo se calculan según las posiciones y los estados del combate. Retomar una ruleta de esquive conserva el blanco y la posición ya alcanzada. Los mapas abiertos y las salas sin la marca de formación mantienen su comportamiento anterior.
+
 En muerte permanente, la primera baja produce `LOST` sin actor activo, ruleta, ataque pendiente ni secuencia enemiga. La derrota prevalece sobre el paso al tesoro. El motor rechaza un guardado en combate que ya contenga una baja bajo esa regla.
 
 <details>
@@ -204,7 +224,7 @@ La antesala usa la formación básica. Al resolver `START`, el servidor instala 
 
 El acceso a `stage: 3` se habilita tras el tesoro de Selene en una expedición. El [catálogo de las Forjas](packages/content/src/forge-enemies.ts) define cinco arquetipos. Las posiciones, los muros y el equipo de cada sala se definen en [dungeon.ts](packages/core/src/dungeon.ts). En cada entrada a una sala de jefe, el servidor establece `bossIntroUntil` para que los 5 500 ms de presentación no consuman tiempo del turno. La mesa y los celulares calculan el tiempo restante con `serverNow`.
 
-La vista incluye `dangerTiles`, calculado con el mismo [motor de combate](packages/core/src/dungeon-tactics.ts) que resuelve las zonas antes del movimiento enemigo. El [balance final](apps/web/src/features/expedition-results.ts) usa los contadores `battleStats` de cada jugador. El [registro del motor](packages/core/src/road.ts) suma a `dodges` los eventos nuevos `MISS` dirigidos al jugador con `outcome: "dodge"`. Si el campo falta en un guardado anterior, se computa desde cero. Cada esquive suma dos puntos para la [figura de la expedición](docs/combate-dungeon.md#figura-de-la-expedición).
+La vista devuelve `dangerTiles` vacío en el tesoro y mientras se elige posición. En las demás etapas de combate incluye `dangerTiles`, calculado con el mismo [motor de combate](packages/core/src/dungeon-tactics.ts) que resuelve las zonas antes del movimiento enemigo. El [balance final](apps/web/src/features/expedition-results.ts) usa los contadores `battleStats` de cada jugador. El [registro del motor](packages/core/src/road.ts) suma a `dodges` los eventos nuevos `MISS` dirigidos al jugador con `outcome: "dodge"`. Si el campo falta en un guardado anterior, se computa desde cero. Cada esquive suma dos puntos para la [figura de la expedición](docs/combate-dungeon.md#figura-de-la-expedición).
 
 La vista del viajero con cofre pendiente indica únicamente la ranura en `treasureSlot`. Una vez confirmado el comando, la mesa y el control muestran el objeto guardado en `items`. La [transición de victoria](apps/web/src/features/room-victory.tsx) se activa localmente si el cliente vio el combate y terminó la animación de la última baja. Recuperar una sala de tesoro entra directamente en ella.
 

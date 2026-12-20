@@ -3,6 +3,14 @@ import { requireRule } from "./rule-error";
 import { addEvent } from "./combat";
 import { same } from "./targeting";
 import { partyLimit } from "./party";
+import { squad } from "./squad";
+import { validBossVariant, type BossVariant } from "./boss-variants";
+import {
+  waveAttackBonus,
+  waveHp,
+  waveLayout,
+  waveReinforcements,
+} from "./abyss-combat";
 
 type Room = 1 | 2 | 3;
 type Stage = NonNullable<Game["stage"]>;
@@ -17,6 +25,9 @@ const challenges = {
 export type Challenge = keyof typeof challenges;
 
 export interface Dungeon {
+  variant?: BossVariant;
+  formation?: 2;
+  broken?: Point[];
   finale?: true;
   bloodPact?: true;
   cursedRooms?: number[];
@@ -50,7 +61,7 @@ interface Difficulty {
 
 // Balance provisional por encima de la pareja base. Contamos a todos los
 // viajeros inscritos, incluidos los que hayan caído o estén desconectados.
-function difficultyFor(players: number): Difficulty | undefined {
+export function difficultyFor(players: number): Difficulty | undefined {
   if (players <= 2) return;
   const extra = players - 2;
   return {
@@ -73,10 +84,13 @@ function isBoss(kind: string) {
 
 export function dungeonAttackBonus(game: Game, enemy: Enemy) {
   const difficulty = game.dungeon?.difficulty;
-  const bonus = isBoss(enemy.archetypeId ?? enemy.id)
-    ? difficulty?.bossAttack
-    : difficulty?.enemyAttack;
-  return (bonus ?? 0) + challenges[encounterChallenge(game)].damage;
+  const boss = isBoss(enemy.archetypeId ?? enemy.id);
+  const bonus = boss ? difficulty?.bossAttack : difficulty?.enemyAttack;
+  return (
+    (bonus ?? 0) +
+    challenges[encounterChallenge(game)].damage +
+    waveAttackBonus(game, enemy, boss)
+  );
 }
 
 const layouts = {
@@ -194,6 +208,24 @@ const reinforcementPositions = {
   ],
 };
 
+// El laboratorio usa exactamente los mismos dos redondeos que la expedición.
+export function scaledEnemyHp(
+  kind: string,
+  base: number,
+  challenge: Challenge,
+  light: boolean,
+  difficulty?: Difficulty,
+) {
+  // Las tropas adicionales crecen en número en vez de multiplicar sus PV.
+  const percent = light
+    ? 50
+    : isBoss(kind)
+      ? difficulty?.bossHpPercent
+      : difficulty?.enemyHpPercent;
+  const partyHp = Math.round((base * (percent ?? 100)) / 100);
+  return Math.round((partyHp * challenges[challenge].hpPercent) / 100);
+}
+
 function roster(
   stage: Stage,
   room: Room,
@@ -201,6 +233,8 @@ function roster(
   challenge: Challenge,
   difficulty?: Difficulty,
   finale = false,
+  squadSize?: number,
+  abyss?: Game["abyss"],
 ): Enemy[] {
   const rules = challenges[challenge];
   const templates =
@@ -222,26 +256,27 @@ function roster(
             [6, 5],
           ]
         : [[6, 3]];
-  function spawn(kind: string, x: number, y: number): Enemy {
+  function spawn(kind: string, x: number, y: number, light = false): Enemy {
     const template =
       kind === "final-boss"
         ? content.finalBoss
         : templates.find((e) => (e.archetypeId ?? e.id) === kind);
     requireRule(template, "MISSING_ENEMY", "Falta un enemigo de esta sala.");
-    const percent = isBoss(kind)
-      ? difficulty?.bossHpPercent
-      : difficulty?.enemyHpPercent;
-    const partyHp = Math.round((template.maxHp * (percent ?? 100)) / 100);
-    const maxHp = Math.round((partyHp * rules.hpPercent) / 100);
-    return {
+    const enemy = {
       ...structuredClone(template),
       id: kind,
       archetypeId: kind,
       x,
       y,
-      maxHp,
-      hp: maxHp,
     };
+    const maxHp = scaledEnemyHp(
+      kind,
+      abyss ? waveHp(abyss, enemy, content) : template.maxHp,
+      challenge,
+      light,
+      difficulty,
+    );
+    return { ...enemy, maxHp, hp: maxHp };
   }
   const formation = finale ? ["host"] : layouts[stage][room - 1];
   const enemies = formation.map((kind, index) => {
@@ -253,14 +288,50 @@ function roster(
     for (const { id, kind, name, x, y } of royalGuard)
       enemies.push({ ...spawn(kind, x, y), id, name });
   }
+  const [rogue, ranged] = layouts[stage][0];
+  const [tank, support] = layouts[stage][1];
+  const formationPlan =
+    squadSize === undefined
+      ? undefined
+      : squad(
+          room,
+          squadSize,
+          { tank, rogue, ranged, support },
+          roomMap(room, stage).walls,
+          enemies,
+        );
+  for (const [i, unit] of (formationPlan?.additions ?? []).entries()) {
+    const enemy = spawn(unit.kind, unit.x, unit.y, true);
+    enemies.push({
+      ...enemy,
+      id: `squad-${stage}-${room}-${i + 1}`,
+      name: `${enemy.name} · ${unit.number}`,
+    });
+  }
   for (let i = 0; i < rules.reinforcements; i++) {
     const { kind, name } = reinforcements[stage][i];
-    const [x, y] = reinforcementPositions[room][i];
+    const [oldX, oldY] = reinforcementPositions[room][i];
+    const { x, y } = formationPlan?.position(i === 0 ? "rogue" : "ranged") ?? {
+      x: oldX,
+      y: oldY,
+    };
     enemies.push({
       ...spawn(kind, x, y),
       id: `reinforcement-${stage}-${room}-${i + 1}`,
       name,
     });
+  }
+  if (abyss) {
+    const { sovereign } = waveLayout(abyss.wave);
+    if (sovereign) enemies[0].name = sovereign;
+    waveReinforcements(
+      abyss.wave,
+      roomMap(room, stage),
+      enemies,
+      { tank, rogue, ranged, support },
+      spawn,
+      rules.reinforcements,
+    );
   }
   return enemies;
 }
@@ -271,6 +342,7 @@ export function prepareDungeonEnemies(game: Game, content: Content) {
   const d = game.dungeon!;
   const difficulty = difficultyFor(game.players.length);
   if (difficulty) d.difficulty = difficulty;
+  if (game.status !== "LOBBY") d.formation = 2;
   game.enemies = roster(
     game.stage!,
     d.room,
@@ -278,6 +350,8 @@ export function prepareDungeonEnemies(game: Game, content: Content) {
     encounterChallenge(game),
     difficulty,
     d.finale,
+    d.formation && game.players.length,
+    game.status === "LOBBY" ? undefined : game.abyss,
   );
 }
 
@@ -349,6 +423,14 @@ export function dungeonSpawn(slot: number) {
   return { ...spawns[slot] };
 }
 
+export function prepareWave(game: Game, content: Content) {
+  const { wave } = game.abyss!;
+  const { stage, room } = waveLayout(wave);
+  prepareRoom(game, content, stage, room);
+  game.round = 1;
+  game.activePlayerId = game.players[0].id;
+}
+
 export function beginFinale(game: Game, content: Content) {
   const d = game.dungeon;
   requireRule(
@@ -372,6 +454,28 @@ export function beginFinale(game: Game, content: Content) {
   );
 }
 
+// El laboratorio permite colocar varios jefes sin un objetivo de sala.
+export function roomBossFallen(game: Game) {
+  return (
+    game.dungeon?.room === 3 &&
+    !game.dungeon.treasure &&
+    !game.labDamage &&
+    game.enemies.some((e) => !e.hp && isBoss(e.archetypeId ?? e.id))
+  );
+}
+
+export function defeatEscort(game: Game) {
+  // Conservamos los cuerpos y sus identidades sin atribuir golpes, bajas
+  // ni efectos de muerte al viajero que remató al jefe.
+  const survivors = game.enemies.filter((e) => e.hp > 0);
+  if (!survivors.length) return;
+  for (const enemy of survivors) {
+    enemy.hp = 0;
+    delete enemy.effects;
+  }
+  addEvent(game, "ESCORT_FALL", "¡Cayó el jefe y con él toda su escolta!");
+}
+
 export function clearRoom(game: Game) {
   const d = game.dungeon;
   if (
@@ -381,6 +485,7 @@ export function clearRoom(game: Game) {
     game.enemies.some((e) => e.hp > 0)
   )
     return;
+  delete d.variant;
   if (d.finale) {
     game.status = "WON";
     addEvent(
@@ -389,10 +494,13 @@ export function clearRoom(game: Game) {
       "El último naipe arde. Las almas cautivas cruzan el umbral.",
     );
   } else d.treasure = true;
+  for (const enemy of game.enemies) delete enemy.bound;
   game.activePlayerId = null;
   game.turnDeadlineAt = null;
   game.turnRemainingMs = 0;
   game.pendingAttack = null;
+  delete game.wheel;
+  delete game.enemySequence;
   game.movementLeft = 0;
   game.actionUsed = false;
   delete game.fissure;
@@ -400,9 +508,11 @@ export function clearRoom(game: Game) {
   addEvent(
     game,
     "TREASURE",
-    d.room === 3
-      ? "Tesoro del jefe · Armas legendarias"
-      : "Sala del tesoro desbloqueada.",
+    game.abyss
+      ? `Oleada ${game.abyss.wave} superada.`
+      : d.room === 3
+        ? "Tesoro del jefe · Armas legendarias"
+        : "Sala del tesoro desbloqueada.",
   );
 }
 
@@ -501,6 +611,26 @@ export function validateDungeon(game: Game, content: Content) {
   function checkSave(ok: boolean): asserts ok {
     requireRule(ok, "INCOMPATIBLE_SAVE", "La sala guardada es incompatible.");
   }
+  checkSave(validBossVariant(game));
+  if (game.abyss) {
+    const layout = waveLayout(game.abyss.wave);
+    checkSave(
+      game.stage === layout.stage &&
+        d.room === layout.room &&
+        !!game.tactical &&
+        !d.finale &&
+        !game.labDamage &&
+        game.status !== "WON" &&
+        (game.status === "LOBBY" ? game.abyss.wave === 1 : d.formation === 2),
+    );
+  }
+  if (d.formation !== undefined)
+    checkSave(
+      d.formation === 2 &&
+        game.status !== "LOBBY" &&
+        game.players.length >= 2 &&
+        game.players.length <= partyLimit,
+    );
   if (d.finale !== undefined)
     checkSave(
       d.finale === true &&
@@ -534,6 +664,20 @@ export function validateDungeon(game: Game, content: Content) {
       );
   }
   const map = roomMap(d.room, game.stage);
+  if (d.broken !== undefined) {
+    checkSave(
+      !!game.tactical &&
+        d.formation === 2 &&
+        Array.isArray(d.broken) &&
+        d.broken.length > 0 &&
+        d.broken.length <= map.walls.length,
+    );
+    for (const cell of d.broken) {
+      const index = map.walls.findIndex((w) => cell && same(w, cell));
+      checkSave(index >= 0);
+      map.walls.splice(index, 1);
+    }
+  }
   const inside = (p: Point) =>
     p.x >= 0 &&
     p.x < map.width &&
@@ -566,7 +710,11 @@ export function validateDungeon(game: Game, content: Content) {
         saved.bossAttack === expected.bossAttack,
     );
   }
-  if (d.challenge && game.status !== "LOBBY" && game.players.length > 2)
+  if (
+    (d.formation || d.challenge) &&
+    game.status !== "LOBBY" &&
+    game.players.length > 2
+  )
     checkSave(!!d.difficulty);
   const formation = roster(
     game.stage!,
@@ -575,25 +723,42 @@ export function validateDungeon(game: Game, content: Content) {
     encounterChallenge(game),
     d.difficulty,
     d.finale,
+    d.formation && game.players.length,
+    game.status === "LOBBY" ? undefined : game.abyss,
   );
   // Las partidas que ya estaban ante el rey solitario mantienen su formación.
   const throne = game.stage === 1 && d.room === 3;
   const enemies =
-    throne && !d.challenge && !d.difficulty && game.enemies.length === 1
+    throne &&
+    !d.formation &&
+    !d.challenge &&
+    !d.difficulty &&
+    game.enemies.length === 1
       ? formation.slice(0, 1)
       : formation;
   checkSave(
     game.enemies.length === enemies.length &&
       (!throne || game.enemies[0].id === "final-boss") &&
       enemies.every((t, i) => {
-        const e = d.challenge
-          ? game.enemies[i]
-          : game.enemies.find((e) => e.id === t.id);
+        const e =
+          d.formation || d.challenge
+            ? game.enemies[i]
+            : game.enemies.find((e) => e.id === t.id);
         return (
           !!e &&
           e.id === t.id &&
+          (!game.abyss || e.name === t.name) &&
           e.archetypeId === t.archetypeId &&
+          (!d.formation ||
+            (e.range === t.range &&
+              e.movement === t.movement &&
+              e.defense === t.defense &&
+              e.resistance === t.resistance &&
+              e.accuracy === t.accuracy &&
+              e.dodge === t.dodge &&
+              e.agility === t.agility)) &&
           e.maxHp === t.maxHp &&
+          e.hp >= 0 &&
           e.hp <= e.maxHp &&
           inside(e)
         );

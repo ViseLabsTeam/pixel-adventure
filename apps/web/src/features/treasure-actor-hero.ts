@@ -58,6 +58,27 @@ const faces = {
     "...kbilk..kbilbk",
     "...kblk...klbk",
   ],
+  necromancer: [
+    ".......kkkk",
+    ".....kkdssdk",
+    "....kdsbpdsdk",
+    "...kdspjjpssdk",
+    "..kdsjpkkpjpsdk",
+    ".kdspklyyilkpjdk",
+    ".kdjkiieeyyikpjdk",
+    "kdpkieqqeeqqikppdk",
+    "kdjkqkkkeekkkqkjdk",
+    "kdpkeimkeekmiekkpk",
+    "kdpkeqqeyyeqqekpdk",
+    "kdpkleeqeeqeelkpdk",
+    ".kdkliyqccqyilkdk",
+    ".kpdkliiyyiilkppk",
+    "..kdpklwiwwlkpdk",
+    "...kkdklwwlkdkk",
+    ".....kkliilkk",
+    ".......kllk",
+    "........kk",
+  ],
   druid: [
     "....kkkoooookk",
     "..kkcooggoooockk",
@@ -123,6 +144,16 @@ const faces = {
   ],
 };
 const mail = {
+  necromancer: [
+    "kssddppkkddkkppddssk",
+    "kpddkkbbggggbbkkddpk",
+    ".kjpdkkgihhigkkdpjk",
+    ".kpkkdggiwwiggdkpk",
+    "..kkpjppghhgppjpkk",
+    "..kdpjpgpiippgjpdk",
+    "...kdpkpjggjpkkdk",
+    "...kdpkkjjjjkkpdk",
+  ],
   druid: [
     "kLLUUULGghhgGLUUULLk",
     "kGLLLGGghmmhgGGLLLGk",
@@ -195,11 +226,28 @@ export function heroPose(
   const { stamp, line, layer, dot } = ink;
   const archer = id === "archer",
     mage = id === "mage",
+    necromancer = id === "necromancer",
     warrior = id === "warrior",
     druid = id === "druid",
     bard = id === "bard";
-  const cloak = warrior ? "v" : druid ? "G" : mage || bard ? "p" : "n",
-    fold = warrior ? "f" : druid ? "L" : mage || bard ? "j" : "t";
+  const cloak = necromancer
+      ? "d"
+      : warrior
+        ? "v"
+        : druid
+          ? "G"
+          : mage || bard
+            ? "p"
+            : "n",
+    fold = necromancer
+      ? "p"
+      : warrior
+        ? "f"
+        : druid
+          ? "L"
+          : mage || bard
+            ? "j"
+            : "t";
   const top = shoulder - (mage ? 18 : 15) + Math.round(bend * 2);
   for (const side of [-1, 1]) {
     layer(
@@ -329,15 +377,17 @@ export function heroPose(
             y = shoulder + 2,
             elbow = 15 + Math.round(reach + 2 * bend),
             ey = Math.round((y + handY) / 2 + 3 - 2 * reach);
-          const coat = druid
-            ? "L"
-            : bard
-              ? "i"
-              : mage
-                ? "j"
-                : archer
-                  ? "t"
-                  : "s";
+          const coat = necromancer
+            ? "p"
+            : druid
+              ? "L"
+              : bard
+                ? "i"
+                : mage
+                  ? "j"
+                  : archer
+                    ? "t"
+                    : "s";
           for (const [c, w] of [
             ["k", 6],
             [coat, 4],
@@ -350,26 +400,38 @@ export function heroPose(
             ey,
             handX + 1,
             handY,
-            druid ? "U" : bard ? "h" : mage ? "z" : archer ? "a" : "l",
+            necromancer
+              ? "j"
+              : druid
+                ? "U"
+                : bard
+                  ? "h"
+                  : mage
+                    ? "z"
+                    : archer
+                      ? "a"
+                      : "l",
             1,
           );
           stamp(
             x - 2,
             y - 3,
-            druid
-              ? [".kkkkk", "kUUUUUk", "kULLLGk", "kLgghgk", ".kkkkk"]
-              : bard
-                ? [".kkkkk", "kghhhgk", "kvfffvk", "kvgghgk", ".kkkkk"]
-                : mage || archer
-                  ? [".kkkkk", "kggghgk", "kppjjpk", "kpgghgk", ".kkkkk"]
-                  : [
-                      ".kkkkk",
-                      "kiwlllk",
-                      "kllbbbk",
-                      "kbbbssk",
-                      "kggghgk",
-                      ".kkkkk",
-                    ],
+            necromancer
+              ? [".kkkkk", "kdsssdk", "ksddppk", "kppjjpk", ".kk.kk"]
+              : druid
+                ? [".kkkkk", "kUUUUUk", "kULLLGk", "kLgghgk", ".kkkkk"]
+                : bard
+                  ? [".kkkkk", "kghhhgk", "kvfffvk", "kvgghgk", ".kkkkk"]
+                  : mage || archer
+                    ? [".kkkkk", "kggghgk", "kppjjpk", "kpgghgk", ".kkkkk"]
+                    : [
+                        ".kkkkk",
+                        "kiwlllk",
+                        "kllbbbk",
+                        "kbbbssk",
+                        "kggghgk",
+                        ".kkkkk",
+                      ],
           );
           stamp(elbow - 3, ey - 2, [
             ".kkkkk",
@@ -381,7 +443,7 @@ export function heroPose(
           stamp(
             handX - 3,
             handY - 2,
-            mage || archer || bard || druid
+            mage || archer || bard || druid || necromancer
               ? [".kkkkk", "kyyyeek", "keeqeek", "kghgggk", ".kkkkk"]
               : [".kkkkk", "kwilblk", "kllbbsk", "khggggk", ".kkkkk"],
           );

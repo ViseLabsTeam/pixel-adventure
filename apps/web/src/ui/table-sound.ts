@@ -1,5 +1,10 @@
 import type { Preferences } from "./shared";
-import { playScore, stopScore, type Theme } from "./table-sound-music";
+import {
+  playScore,
+  stopScore,
+  type Theme,
+  type Tension,
+} from "./table-sound-music";
 import ranges from "../../../../assets/audio/generated/actions.json";
 
 type Individual = "damage" | "equip" | "unequip" | "heal";
@@ -34,6 +39,7 @@ let enabled = true;
 let volume = 0.3;
 let playbackGeneration = 0;
 let theme: Theme | undefined;
+let tension: Tension = "steady";
 const buffers = new Map<Bank, Promise<AudioBuffer | null>>();
 const voices = new Map<AudioBufferSourceNode, GainNode>();
 
@@ -81,14 +87,18 @@ export function preloadTableSounds() {
 export function tableSoundReady() {
   return context?.state === "running";
 }
-export function setTableTheme(next: Theme | undefined) {
+export function setTableTheme(
+  next: Theme | undefined,
+  intensity: Tension = "steady",
+) {
   theme = next;
+  tension = intensity;
   syncTheme();
 }
 
 function syncTheme() {
   if (!enabled || !volume || !theme) return stopScore();
-  if (context?.state === "running") playScore(context, theme, volume);
+  if (context?.state === "running") playScore(context, theme, volume, tension);
 }
 
 export async function unlockTableSound() {
@@ -107,6 +117,7 @@ export async function unlockTableSound() {
 
 export function stopTableSounds() {
   theme = undefined;
+  tension = "steady";
   silence();
 }
 

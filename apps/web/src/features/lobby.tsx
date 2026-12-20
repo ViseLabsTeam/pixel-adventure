@@ -35,11 +35,13 @@ export function Lobby({
       <div className="section-heading">
         <div>
           <span className="eyebrow">
-            {game.stage === 2
-              ? "NIVEL 2 · SANTUARIO DE LA LUNA SUMERGIDA"
-              : "ANTES DE CRUZAR"}
+            {game.abyss
+              ? "SUPERVIVENCIA · OLEADAS INFINITAS"
+              : game.stage === 2
+                ? "NIVEL 2 · SANTUARIO DE LA LUNA SUMERGIDA"
+                : "ANTES DE CRUZAR"}
           </span>
-          <h1>La mesa está servida.</h1>
+          <h1>{game.abyss ? "El Abismo Eterno" : "La mesa está servida."}</h1>
           {game.dungeon && (
             <ChallengeBadge challenge={game.dungeon.challenge} />
           )}
@@ -108,6 +110,12 @@ export function Lobby({
             },
           )}
           <div className="lobby-start">
+            {game.abyss && (
+              <small>
+                Descanso cada 3 oleadas · Jefe cada 5 · Maldición cada 10 · Jefe
+                exclusivo cada 25
+              </small>
+            )}
             {game.dungeon && (
               <small>
                 La dificultad se ajusta a la cantidad de viajeros al comenzar.

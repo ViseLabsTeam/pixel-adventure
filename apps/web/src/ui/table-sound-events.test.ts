@@ -19,6 +19,7 @@ const classes = [
   "archer",
   "druid",
   "bard",
+  "necromancer",
 ] as const;
 const events = (...kinds: string[]) =>
   kinds.map((kind, i) => ({ kind, id: String(i), text: kind }));

@@ -117,23 +117,30 @@ export function Table({
   const active = game.players.find(
     (player) => player.id === game.activePlayerId,
   );
-  const movementLabel = game.wheel
-    ? game.wheel.kind === "attack"
-      ? "RULETA DE IMPACTO"
-      : game.wheel.ability === "ultimate"
-        ? "ESQUIVÁ EL GOLPE FUERTE"
-        : "RULETA DE ESQUIVE"
-    : movementRolling
-      ? "DADOS GIRANDO"
-      : game.phase === "MOVEMENT"
-        ? game.movementRoll === null && game.movementMode !== "EXPLORATION"
-          ? "MOVIMIENTO · TIRADA PENDIENTE"
-          : `MOVIMIENTO · ${game.movementLeft} CASILLAS`
-        : connection.animating
-          ? "ESPERANDO ANIMACIÓN"
-          : game.actionUsed
-            ? "ACCIÓN REALIZADA"
-            : "FASE DE ACCIÓN";
+  const planning =
+    game.plan && game.plan.step !== "resolve" ? game.plan : undefined;
+  const count = game.players.filter((p) => p.hp > 0 && !p.crossed).length;
+  const movementLabel = planning
+    ? planning.ready.length + "/" + count + " LISTOS"
+    : game.wheel
+      ? game.wheel.kind === "attack"
+        ? "RULETA DE IMPACTO"
+        : game.wheel.ability === "ultimate"
+          ? "ESQUIVÁ EL GOLPE FUERTE"
+          : "RULETA DE ESQUIVE"
+      : game.plan
+        ? "RESOLVIENDO ÓRDENES"
+        : movementRolling
+          ? "DADOS GIRANDO"
+          : game.phase === "MOVEMENT"
+            ? game.movementRoll === null && game.movementMode !== "EXPLORATION"
+              ? "MOVIMIENTO · TIRADA PENDIENTE"
+              : `MOVIMIENTO · ${game.movementLeft} CASILLAS`
+            : connection.animating
+              ? "ESPERANDO ANIMACIÓN"
+              : game.actionUsed
+                ? "ACCIÓN REALIZADA"
+                : "FASE DE ACCIÓN";
 
   return (
     <main className="table-view" data-large-party={game.players.length > 4}>
@@ -175,18 +182,27 @@ export function Table({
           data-urgent={game.turnDeadlineAt !== null && secondsLeft <= 5}
         >
           <span className="table-round">
+            {game.abyss && (
+              <span className="abyss-wave">Oleada {game.abyss.wave} · </span>
+            )}
             {game.encounterMode === "EXPLORATION" ? "EXPLORACIÓN · " : ""}RONDA{" "}
             {game.round}
-            {game.dungeon && " · " + challengeName(game.dungeon.challenge)}
+            {game.dungeon &&
+              !game.abyss &&
+              " · " + challengeName(game.dungeon.challenge)}
           </span>
           <strong>
             {game.status === "WON"
               ? "ENCUENTRO COMPLETADO"
               : game.status === "LOST"
                 ? "EXPEDICIÓN TERMINADA"
-                : game.wheel?.kind === "dodge"
-                  ? "FASE ENEMIGA"
-                  : `TURNO DE ${active ? travelerName(active, game.players.length) : "—"}`}
+                : planning
+                  ? planning.step === "position"
+                    ? "I · POSICIÓN"
+                    : "II · ATAQUE"
+                  : game.wheel?.kind === "dodge"
+                    ? "FASE ENEMIGA"
+                    : `TURNO DE ${active ? travelerName(active, game.players.length) : "—"}`}
           </strong>
           {game.status === "ACTIVE" && (
             <>
@@ -196,11 +212,13 @@ export function Table({
                 aria-label="Tiempo restante del turno"
                 aria-live="off"
               >
-                {game.wheel && game.animationPending
-                  ? "EN GUARDIA"
-                  : game.turnDeadlineAt === null
-                    ? `PAUSA · 00:${String(secondsLeft).padStart(2, "0")}`
-                    : `00:${String(secondsLeft).padStart(2, "0")}`}
+                {game.plan?.step === "resolve" && !game.wheel
+                  ? "EN CURSO"
+                  : game.wheel && game.animationPending
+                    ? "EN GUARDIA"
+                    : game.turnDeadlineAt === null
+                      ? `PAUSA · 00:${String(secondsLeft).padStart(2, "0")}`
+                      : `00:${String(secondsLeft).padStart(2, "0")}`}
               </span>
               <span className="table-movement" title={movementLabel}>
                 {movementLabel}
@@ -223,16 +241,30 @@ export function Table({
               ? "EN LA PUERTA"
               : !game.onlinePlayerIds.includes(player.id)
                 ? "SIN CONEXIÓN"
-                : player.id === active?.id
-                  ? "SU TURNO"
-                  : classes[player.classId].name;
+                : planning
+                  ? hp <= 0
+                    ? "CAÍDO"
+                    : planning.ready.includes(player.id)
+                      ? "✓ LISTO"
+                      : "ELIGIENDO"
+                  : player.id === active?.id
+                    ? "SU TURNO"
+                    : classes[player.classId].name;
             return (
               <article
                 data-away={!game.onlinePlayerIds.includes(player.id)}
                 key={player.id}
                 data-fallen={hp <= 0}
                 data-hero={player.classId}
-                className={player.id === active?.id ? "active" : ""}
+                className={
+                  (
+                    planning
+                      ? planning.ready.includes(player.id)
+                      : player.id === active?.id
+                  )
+                    ? "active"
+                    : ""
+                }
                 data-player-id={player.id}
                 aria-label={`${travelerName(player, game.players.length)}, ${playerState}, ${hp} de ${maxHp} de vida`}
               >

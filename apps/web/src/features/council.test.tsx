@@ -26,6 +26,8 @@ it("muestra el recuento en la mesa y los botones solo a quien aún puede votar",
   expect(screen("one")).toContain("Votaste a favor");
   expect(screen("one")).not.toContain("<button");
   expect(screen("two")).toContain("Votar en contra");
+  game.tactical = true;
+  expect(screen("two")).toContain("perder hasta 3 monedas y 100 de recurso");
   const c = game.roadStop!.council!;
   c.votes.push({ playerId: "two", accept: true });
   c.result = "won";

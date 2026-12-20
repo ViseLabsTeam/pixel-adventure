@@ -5,7 +5,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { BookOpen, Crosshair, X } from "lucide-react";
+import { BookOpen, Crosshair, FlaskConical, X } from "lucide-react";
 import { classes } from "@umbral/content";
 import { CombatWheel, wheelSectors } from "./combat-wheel";
 import {
@@ -30,11 +30,11 @@ const example = {
 const steps = [
   [
     "Tu primer turno",
-    "La mesa muestra el combate. Usá tu celular para controlar a la arquera. Tenés 45 segundos por turno en partida. Acá podés ir a tu ritmo.",
+    "En expedición todos eligen a la vez. Tenés 20 s para ubicarte y otros 20 s para atacar. Esta práctica de dados usa el movimiento clásico y podés ir a tu ritmo.",
   ],
   [
     "Avanzá dos pasos",
-    "Salió 2 en el D6. Avanzá hacia el blanco. En combate el dado te da de 2 a 4 pasos.",
+    "En esta práctica salió 2 en el D6. En una expedición nueva elegís directamente una casilla a cuatro pasos o menos. Cuidado con las trampas ocultas.",
   ],
   [
     "Elegí tu objetivo",
@@ -42,7 +42,7 @@ const steps = [
   ],
   [
     "Soltá la flecha",
-    "Tirá los dos dados con un toque. Frená la aguja en el verde para acertar. A mayor distancia, menos margen.",
+    "En la partida confirmás tu ataque. Cuando todos estén listos, se resuelven en orden. Frená tu ruleta en verde para acertar.",
   ],
   [
     "Esquivá el ataque",
@@ -69,6 +69,9 @@ export function PracticeButtons() {
         <button type="button" onClick={() => setMode("practice")}>
           <Crosshair size={17} aria-hidden /> Entrenar ruletas
         </button>
+        <a href="/laboratorio">
+          <FlaskConical size={17} aria-hidden /> Laboratorio de combate
+        </a>
       </div>
       {mode && (
         <Training

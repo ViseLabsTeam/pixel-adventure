@@ -16,6 +16,35 @@ function fight(stage: number, archetypeId: string) {
   } as unknown as GameView;
 }
 describe("Llegada del jefe", () => {
+  it.each([
+    ["veil", "Velo de ceniza", "a más de una casilla"],
+    ["ruin", "Runa de ruina", "roba 8 PV"],
+    ["fury", "Furia carmesí", "mínimo de 9"],
+  ] as const)(
+    "explica %s en la llegada, el medidor y el control",
+    (variant, name, advice) => {
+      const game = fight(3, "host");
+      game.dungeon!.finale = true;
+      game.dungeon!.variant = variant;
+      expect(
+        renderToStaticMarkup(
+          <BossIntro
+            game={game}
+            preferences={{ reducedMotion: true } as Preferences}
+          />,
+        ),
+      ).toContain(name);
+      const meter = () =>
+        renderToStaticMarkup(<BossHealth game={game} announce />);
+      expect(meter()).toContain(name);
+      expect(meter()).toContain(variant === "ruin" ? "7 de daño" : "4 de daño");
+      game.enemies[0].hp = 50;
+      expect(meter()).toContain(variant === "ruin" ? "8 de daño" : "5 de daño");
+      expect(
+        renderToStaticMarkup(<Tactics game={game} player={game.players[0]} />),
+      ).toContain(advice);
+    },
+  );
   it("explica el ajuste de la sala y distingue guardados previos", () => {
     const game = fight(1, "final-boss");
     const tactics = () =>
@@ -34,6 +63,11 @@ describe("Llegada del jefe", () => {
     expect(tactics()).toContain("+30%");
     expect(tactics()).toContain("+40%");
     expect(tactics()).toContain("Base</td>");
+    expect(tactics()).not.toContain("Formación enemiga");
+    game.dungeon!.formation = 2;
+    expect(tactics()).toContain("Formación enemiga");
+    expect(tactics()).toContain("Tropa ligera");
+    expect(tactics()).toContain("El apoyo no se acumula");
   });
   it.each([
     [1, "final-boss", "Rey de los Goblins", "Quebranto"],

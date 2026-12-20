@@ -6,6 +6,8 @@ import { clearPath, distance, ray, same } from "./targeting";
 const pairs = {
   freeze: ["mage", "warrior"],
   root: ["druid", "archer"],
+  burn: ["warrior", "bard"],
+  mark: ["archer", "paladin"],
 } as const;
 type Primer = keyof typeof pairs;
 
@@ -22,9 +24,9 @@ function prepared(game: Game, enemy: Enemy, kind: Primer) {
 
 // Si el aliado actuó antes que el lanzador, conserva la oportunidad hasta
 // su siguiente turno. Nunca añade una segunda fase de inmovilización.
-const primers: Primer[] = ["freeze", "root"];
+const immobilizers = ["freeze", "root"] as const;
 export function expireEnemyEffects(game: Game, enemy: Enemy) {
-  const pending = primers.flatMap((kind) => {
+  const pending = immobilizers.flatMap((kind) => {
     const pair = prepared(game, enemy, kind);
     return pair && pair.hero.slot < pair.caster.slot
       ? [{ kind, sourceId: pair.caster.id }]
@@ -43,7 +45,7 @@ function consume(enemy: Enemy, kind: Primer) {
 export function finishComboWindow(game: Game, player: Player) {
   if (!game.dungeon) return;
   for (const enemy of game.enemies) {
-    for (const kind of primers) {
+    for (const kind of immobilizers) {
       const pair = prepared(game, enemy, kind);
       if (pair?.hero !== player || player.slot >= pair.caster.slot) continue;
       consume(enemy, kind);
@@ -54,8 +56,62 @@ export function finishComboWindow(game: Game, player: Player) {
 
 // Capturar antes del primer golpe permite detonar el hielo o atravesar
 // incluso cuando el daño principal elimina al objetivo y limpia sus estados.
-export function preparedCombo(game: Game, player: Player, enemy: Enemy) {
-  return primers.find((kind) => prepared(game, enemy, kind)?.hero === player);
+export function preparedCombo(
+  game: Game,
+  player: Player,
+  enemy: Enemy,
+  ability: Ability,
+) {
+  // La marca y la quemadura ya duran dos activaciones. El especial del
+  // Bardo se reserva para Melodía sagrada, incluso si hay fuego en juego.
+  if (game.plan?.front && ability !== "special") {
+    if (prepared(game, enemy, "burn")?.hero === player) return "burn";
+    if (prepared(game, enemy, "mark")?.hero === player) return "mark";
+  }
+  return immobilizers.find(
+    (kind) => prepared(game, enemy, kind)?.hero === player,
+  );
+}
+
+function detonate(
+  game: Game,
+  player: Player,
+  enemy: Enemy,
+  kind: "burn" | "mark",
+) {
+  const fire = kind === "burn";
+  const name = fire ? "Acorde de brasas" : "Juicio celeste";
+  const duo = fire ? "Guerrero + Bardo" : "Arquera + Paladín";
+  consume(enemy, kind);
+  addEvent(
+    game,
+    fire ? "COMBO_EMBERS" : "COMBO_JUDGMENT",
+    duo + " · " + name,
+    undefined,
+    { actorId: player.id, targetId: enemy.id },
+  );
+  function hit(target: Enemy, power: number) {
+    const lost = damageEnemy(player, target, power, game, { kind: name });
+    statusDamage(game, target, name, lost, player.id);
+  }
+  if (enemy.hp) hit(enemy, fire ? 6 : 5);
+  // El impacto inicial puede haber matado al portador. La descarga parte
+  // de su casilla y, a igual distancia, respeta el orden de la formación.
+  const others = game.enemies.filter(
+    (other) =>
+      other !== enemy &&
+      other.hp > 0 &&
+      distance(enemy, other) <= (fire ? 1 : 2) &&
+      clearPath(game, enemy, other),
+  );
+  if (fire) {
+    for (const other of others) hit(other, 3);
+  } else if (others.length) {
+    const [nearest] = others.sort(
+      (a, b) => distance(enemy, a) - distance(enemy, b),
+    );
+    hit(nearest, 4);
+  }
 }
 
 export function strikeCombo(
@@ -68,6 +124,10 @@ export function strikeCombo(
 ) {
   const actorId = player.id,
     targetId = enemy.id;
+  if (kind === "burn" || kind === "mark") {
+    detonate(game, player, enemy, kind);
+    return;
+  }
   if (kind === "freeze") {
     consume(enemy, kind);
     addEvent(
@@ -90,7 +150,7 @@ export function strikeCombo(
         game,
         other,
         "Explosión de hielo",
-        damageEnemy(player, other, 6),
+        damageEnemy(player, other, 6, game, { kind: "Explosión de hielo" }),
         actorId,
       );
     }
@@ -122,7 +182,7 @@ export function strikeCombo(
       game,
       other,
       "Flecha de zarzas",
-      damageEnemy(player, other, power),
+      damageEnemy(player, other, power, game, { kind: "Flecha de zarzas" }),
       actorId,
     );
   }

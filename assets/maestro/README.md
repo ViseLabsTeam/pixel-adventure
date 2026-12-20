@@ -5,7 +5,7 @@ Revisión: 16 de octubre de 2026. Tres originales recibidos y conservados.
 | Archivo | Tamaño | Uso actual |
 | --- | --- | --- |
 | [maestro.PNG](maestro.PNG) | 1920 × 1080; 80.122 bytes | Inicio: imagen activa al hacer hover o foco en Crear/Unirse. |
-| [maestro2.PNG](maestro2.PNG) | 1920 × 1080; 81.569 bytes | Inicio: ilustración principal en reposo. |
+| [maestro2.PNG](maestro2.PNG) | 1920 × 1080; 81.569 bytes | Ilustración de inicio en reposo y retrato en los [comentarios de la sala del tesoro](../../docs/eventos-botin.md#la-voz-del-anfitrión). |
 | [maestro_de_seremonias.png](maestro_de_seremonias.png) | 75 × 111; 8.914 bytes | Sprite estático en lobby y tablero. |
 
 **El Anfitrión** guía al grupo hasta el epílogo. El desenlace usa el retrato original y un [actor dibujado por código](../../apps/web/src/board/host-art.ts) con levita, sombrero de copa y naipes. El personaje del maestro no es una opción jugable. Los originales se conservan intactos.

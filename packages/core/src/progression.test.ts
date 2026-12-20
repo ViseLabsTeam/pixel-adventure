@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { levelThresholds, talentTrees } from "@umbral/content";
+import { talentBonus, validProgress } from "./progression";
 import { prototype, spawnEnemy, statsAtLevel } from "@umbral/content/prototype";
 import {
   addPlayer,
@@ -74,8 +75,11 @@ const earned = (game: Game) => game.players.map((p) => p.progress?.xp);
 const awards = (game: Game) =>
   game.events.filter((e) => e.kind === "XP_GAINED");
 
-function branch(game: Game, index: number) {
-  const nodes = talentTrees[game.players[0].classId][index].nodes;
+function branch(game: Game, index: number, count = 3) {
+  const nodes = talentTrees[game.players[0].classId][index].nodes.slice(
+    0,
+    count,
+  );
   return nodes.reduce<Game>((state, node) => learn(state, node.id), game);
 }
 function damages(game: Game, ability: Ability) {
@@ -118,11 +122,11 @@ describe("aprendizaje de talentos", () => {
       expect.objectContaining({ code: "NO_TALENT_POINTS" }),
     );
   });
-  it("dos ramas de tres nodos por clase comparten cinco puntos, con requisitos independientes", () => {
-    for (const hero of ["warrior", "mage", "paladin", "archer"] as const) {
+  it("dos ramas de cuatro nodos por clase comparten cinco puntos y conservan las combinaciones previas", () => {
+    for (const hero of Object.keys(talentTrees) as ClassId[]) {
       const tree = talentTrees[hero];
       expect(tree).toHaveLength(2);
-      expect(tree.map((b) => b.nodes.length)).toEqual([3, 3]);
+      expect(tree.map((b) => b.nodes.length)).toEqual([4, 4]);
       const game = branch(ranked(hero), 0);
       const second = tree[1].nodes;
       expect(() => learn(game, second[1].id)).toThrow(
@@ -130,6 +134,10 @@ describe("aprendizaje de talentos", () => {
       );
       const full = learn(learn(game, second[0].id), second[1].id);
       expect(full.players[0].progress?.talents).toHaveLength(5);
+      expect(validProgress(full.players[0], prototype)).toBe(true);
+      expect(() => learn(full, tree[0].nodes[3].id)).toThrow(
+        expect.objectContaining({ code: "NO_TALENT_POINTS" }),
+      );
       expect(() => learn(full, second[2].id)).toThrow(
         expect.objectContaining({ code: "NO_TALENT_POINTS" }),
       );
@@ -163,6 +171,65 @@ describe("aprendizaje de talentos", () => {
       expect.objectContaining({ code: "TALENT_LOCKED" }),
     );
     expect(game.players[0].progress).toEqual({ xp: 500, talents: ["temple"] });
+  });
+});
+
+describe("especializaciones de nivel 5", () => {
+  for (const hero of Object.keys(talentTrees) as ClassId[]) {
+    for (const [index, { nodes }] of talentTrees[hero].entries()) {
+      const final = nodes[3];
+      it(
+        hero +
+          " · " +
+          final.name +
+          " requiere la tercera elección y aplica su bono al cumplir la condición",
+        () => {
+          const start = ranked(hero, 5);
+          expect(() => learn(start, final.id)).toThrow(
+            expect.objectContaining({ code: "TALENT_LOCKED" }),
+          );
+          const previous = branch(start, index);
+          const learned = learn(previous, final.id);
+          const before = previous.players[0];
+          const after = learned.players[0];
+          expect(progressView(after, prototype).points).toBe(0);
+          expect(
+            validProgress(JSON.parse(JSON.stringify(after)), prototype),
+          ).toBe(true);
+          expect(() => learn(learned, final.id)).toThrow(
+            expect.objectContaining({ code: "TALENT_LEARNED" }),
+          );
+          const change = () =>
+            talentBonus(after, prototype, final.effect) -
+            talentBonus(before, prototype, final.effect);
+          expect(change()).toBe(
+            ["wounded", "protected"].includes(final.condition)
+              ? 0
+              : final.value,
+          );
+          after.hp = Math.floor(after.stats.maxHp / 2);
+          after.consecratedBuff = {
+            percent: 75,
+            sourcePlayerId: after.id,
+            appliedRound: 1,
+          };
+          expect(change()).toBe(
+            final.condition === "healthy" ? 0 : final.value,
+          );
+          const forged = structuredClone(after);
+          forged.progress!.talents.splice(2, 1);
+          expect(validProgress(forged, prototype)).toBe(false);
+        },
+      );
+    }
+  }
+  it("el guerrero herido conserva Filo afilado y gana Berserker una vez al resolver", () => {
+    const g = branch(ranked("warrior", 5), 0);
+    g.players[0].hp = Math.floor(g.players[0].stats.maxHp / 2);
+    g.enemies[0].hp = g.enemies[0].maxHp = 300;
+    expect(damages(learn(g, "berserker"), "basic")).toEqual([
+      damages(g, "basic")[0] + 6,
+    ]);
   });
 });
 

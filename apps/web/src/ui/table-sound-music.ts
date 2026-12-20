@@ -112,6 +112,25 @@ const scores = {
   },
 };
 export type Theme = keyof typeof scores;
+export type Tension = "steady" | "wounded" | "critical";
+
+function isBattle(theme: Theme) {
+  return !["omen", "treasure", "sanctuary", "courtyard"].includes(theme);
+}
+
+// La mesa responde a quien está en mayor peligro, aunque jueguen los seis.
+export function tableTension(
+  game: GameView,
+  theme = tableTheme(game),
+): Tension {
+  if (!theme || !isBattle(theme)) return "steady";
+  let tension: Tension = "steady";
+  for (const p of game.players) {
+    if (p.hp * 4 <= p.stats.maxHp) return "critical";
+    if (p.hp * 2 <= p.stats.maxHp) tension = "wounded";
+  }
+  return tension;
+}
 
 function bossTheme(game: GameView): Theme | undefined {
   const boss = game.enemies.find(
@@ -265,15 +284,15 @@ function bossArrangement(theme: Theme) {
   if (theme === "obsidian" || theme === "inferno") return forge;
 }
 
-// Ocho compases. Las colas que cruzan el último pulso se mezclan en el
-// primero. Un único buffer en bucle mantiene el tempo aun con la pestaña oculta.
-export function renderScore(theme: Theme) {
+type Part = "theme" | "pulse" | "rush";
+
+// Ocho compases idénticos en duración para que ninguna capa se desfase.
+// Las colas que cruzan el último pulso se mezclan en el primero.
+export function renderScore(theme: Theme, part: Part = "theme") {
   const { bpm, root, bass, melody } = scores[theme];
   const beat = (scoreRate * 60) / bpm;
   const samples = new Float32Array(Math.round(32 * beat));
-  const combat = !["omen", "treasure", "sanctuary", "courtyard"].includes(
-    theme,
-  );
+  const combat = isBattle(theme);
   const glass = [
     "treasure",
     "sanctuary",
@@ -290,7 +309,7 @@ export function renderScore(theme: Theme) {
   let seed = 917,
     breeze = 0,
     crackle = 0;
-  for (let i = 0; i < samples.length; i++) {
+  for (let i = 0; part === "theme" && i < samples.length; i++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     const noise = seed / 2147483648 - 1;
     breeze += (noise - breeze) * (glass ? 0.14 : 0.042);
@@ -363,6 +382,33 @@ export function renderScore(theme: Theme) {
   for (let bar = 0; bar < 8; bar++) {
     const at = bar * 4,
       low = root + bass[bar];
+    if (part === "pulse") {
+      // Dos parches graves a modo de latido. El segundo queda a contratiempo.
+      for (const beat of [at, at + 2]) {
+        note(beat, 0.72, 33, 0.18, "drum");
+        note(beat + (glass ? 1 / 3 : 0.375), 0.46, 41, 0.14, "drum");
+      }
+      continue;
+    }
+    if (part === "rush") {
+      // La figura urgente sigue el bajo y el color de cada escenario.
+      const rhythm = glass ? [0, 1 / 3, 2 / 3] : [0, 0.5];
+      for (let i = 0; i < 4; i++) {
+        for (const offset of rhythm) {
+          const key = low + (offset ? 19 : i % 2 ? 24 : 12);
+          note(
+            at + i + offset,
+            0.48,
+            key,
+            offset ? 0.078 : 0.108,
+            lava ? "iron" : "pluck",
+          );
+        }
+      }
+      note(at + 3.5, 0.36, 48, 0.093, "snare");
+      note(at + 3.75, 0.23, 52, 0.077, "snare");
+      continue;
+    }
     note(at, 4.45, low - 12, 0.15, "bass");
     note(at + 0.04, 3.78, low + 7, 0.058, "wind");
     if (arrange) {
@@ -388,72 +434,110 @@ export function renderScore(theme: Theme) {
   return samples;
 }
 
-type Loop = {
-  theme: Theme;
+type Layer = {
+  part: Part;
   source: AudioBufferSourceNode;
   gain: GainNode;
+};
+type Loop = {
+  theme: Theme;
+  layers: Layer[];
   volume: number;
+  tension: Tension;
 };
 let playing: Loop | undefined;
-const fading = new Set<Loop>();
+const fading = new Set<Layer>();
+// Solo la melodía completa queda en caché. Las dos capas rítmicas son
+// breves de sintetizar y se liberan al salir de esa pelea.
 const cache = new Map<Theme, AudioBuffer>();
-function disconnect(loop: Loop) {
-  loop.source.disconnect();
-  loop.gain.disconnect();
-  fading.delete(loop);
+function disconnect(layer: Layer) {
+  layer.source.disconnect();
+  layer.gain.disconnect();
+  fading.delete(layer);
+}
+function stopLayer(layer: Layer) {
+  layer.source.onended = null;
+  try {
+    layer.source.stop();
+  } catch {
+    // La creación del grupo puede haberse interrumpido antes de start().
+  }
+  disconnect(layer);
 }
 export function stopScore() {
-  if (playing) fading.add(playing);
+  for (const layer of playing?.layers ?? []) stopLayer(layer);
   playing = undefined;
-  for (const loop of fading) {
-    loop.source.onended = null;
-    loop.source.stop();
-    disconnect(loop);
+  for (const layer of fading) stopLayer(layer);
+}
+
+function makeLayer(ctx: AudioContext, theme: Theme, part: Part): Layer {
+  let buffer = part === "theme" ? cache.get(theme) : undefined;
+  if (!buffer) {
+    const samples = renderScore(theme, part);
+    buffer = ctx.createBuffer(1, samples.length, scoreRate);
+    buffer.getChannelData(0).set(samples);
+    if (part === "theme") cache.set(theme, buffer);
+  }
+  const source = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  source.buffer = buffer;
+  source.loop = true;
+  source.connect(gain);
+  gain.connect(ctx.destination);
+  gain.gain.value = 0;
+  return { part, source, gain };
+}
+
+function mix(loop: Loop, at: number) {
+  const { theme, volume, tension } = loop;
+  const level = volume * (bossArrangement(theme) ? 0.52 : 0.34);
+  const levels: Record<Part, number> = {
+    theme: level * (tension === "critical" ? 0.85 : 1),
+    pulse: tension === "steady" ? 0 : level,
+    rush: tension === "critical" ? level : 0,
+  };
+  for (const { part, gain } of loop.layers) {
+    gain.gain.setTargetAtTime(levels[part], at, 0.14);
   }
 }
+
 export function playScore(
   ctx: AudioContext,
   theme: Theme | undefined,
   volume: number,
+  tension: Tension = "steady",
 ) {
   if (!theme || !volume) return stopScore();
-  const level = volume * (bossArrangement(theme) ? 0.52 : 0.34);
   if (playing?.theme === theme) {
-    if (playing.volume !== volume) {
-      playing.gain.gain.cancelScheduledValues(ctx.currentTime);
-      playing.gain.gain.setTargetAtTime(level, ctx.currentTime, 0.08);
+    if (playing.volume !== volume || playing.tension !== tension) {
       playing.volume = volume;
+      playing.tension = tension;
+      mix(playing, ctx.currentTime);
     }
     return;
   }
+  const layers: Layer[] = [];
   try {
-    let buffer = cache.get(theme);
-    if (!buffer) {
-      const samples = renderScore(theme);
-      buffer = ctx.createBuffer(1, samples.length, scoreRate);
-      buffer.getChannelData(0).set(samples);
-      cache.set(theme, buffer);
+    layers.push(makeLayer(ctx, theme, "theme"));
+    if (isBattle(theme)) {
+      layers.push(makeLayer(ctx, theme, "pulse"));
+      layers.push(makeLayer(ctx, theme, "rush"));
     }
-    const source = ctx.createBufferSource(),
-      gain = ctx.createGain();
-    source.buffer = buffer;
-    source.loop = true;
-    source.connect(gain);
-    gain.connect(ctx.destination);
+    // Un solo instante de Web Audio alinea también las capas inaudibles.
+    // Las heridas y curaciones cambian la mezcla sin reiniciar el compás.
+    const next = { theme, layers, volume, tension };
     const now = ctx.currentTime;
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(level, now + 0.65);
-    source.start();
-    const old = playing;
-    playing = { theme, source, gain, volume };
-    if (old) {
-      fading.add(old);
-      old.source.onended = () => disconnect(old);
-      old.gain.gain.cancelScheduledValues(now);
-      old.gain.gain.setTargetAtTime(0, now, 0.16);
-      old.source.stop(now + 0.72);
+    const start = now + 0.025;
+    for (const { source } of layers) source.start(start);
+    mix(next, now);
+    for (const layer of playing?.layers ?? []) {
+      fading.add(layer);
+      layer.source.onended = () => disconnect(layer);
+      layer.gain.gain.setTargetAtTime(0, now, 0.14);
+      layer.source.stop(now + 0.9);
     }
+    playing = next;
   } catch {
-    // La reproducción es opcional incluso si el navegador rechaza el buffer.
+    for (const layer of layers) stopLayer(layer);
   }
 }

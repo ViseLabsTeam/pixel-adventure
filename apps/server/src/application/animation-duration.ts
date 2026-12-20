@@ -6,8 +6,19 @@ import {
   movementStepMs,
 } from "@umbral/content";
 import type { Game, Action } from "@umbral/core";
+import { battleSpeed } from "@umbral/protocol";
 
 export function animationDuration(
+  previous: Game,
+  next: Game,
+  action: Action,
+  playerId: string | null,
+) {
+  const duration = presentationTime(previous, next, action, playerId);
+  return previous.plan ? Math.ceil(duration / battleSpeed) : duration;
+}
+
+function presentationTime(
   previous: Game,
   next: Game,
   action: Action,
@@ -21,6 +32,24 @@ export function animationDuration(
   )
     return 0;
   if (action.type === "REVIVE") return 1200;
+  // Los desplazamientos confirmados se presentan en paralelo en el tablero.
+  if (previous.plan?.step === "position") {
+    const moved = next.players.some((p, i) => {
+      const old = previous.players[i];
+      return old && (old.x !== p.x || old.y !== p.y);
+    });
+    return moved ? movementStepMs : 0;
+  }
+  if (action.type === "ADVANCE_PLAN") {
+    // El resultado confirmado manda: una orden puede quedar sin blanco.
+    const fresh = next.events.filter((e) =>
+      e.id.startsWith(`${next.id}:${next.revision}:`),
+    );
+    if (fresh.some((e) => e.kind === "CONSECRATED_IMPACT"))
+      return animationTimings.paladin.special;
+    if (fresh.some((e) => e.kind === "REVIVE")) return 1200;
+    if (fresh.some((e) => e.kind === "WALL_BREAK")) return 750;
+  }
   const player = previous.players.find((p) => p.id === playerId);
   if (next.wheel?.kind === "attack") return 0;
   if (

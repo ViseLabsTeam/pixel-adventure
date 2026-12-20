@@ -74,6 +74,18 @@ export const classes = {
     attack: "Nota punzante",
     range: 2,
   },
+  necromancer: {
+    name: "Nigromante",
+    title: "El custodio de las ánimas",
+    description:
+      "Convoca a los caídos para que luchen a su lado y le devuelvan la vida al partir.",
+    color: "#d69aff",
+    portrait: "/assets/nigromante/generated/portrait.png",
+    idlePortrait: "/assets/nigromante/generated/idle-portrait.webp",
+    demoDamage: { physical: 1, magic: 7 },
+    attack: "Dardo fúnebre",
+    range: 2,
+  },
 } as const;
 export type ClassId = keyof typeof classes;
 export const equipmentSlots = {
@@ -95,6 +107,7 @@ export const resources = {
   archer: { name: "Enfoque", color: "#acdb76" },
   druid: { name: "Savia", color: "#54e4b7" },
   bard: { name: "Inspiración", color: "#ffaf62" },
+  necromancer: { name: "Ánima", color: "#ce93ff" },
 } as const;
 export const abilities = {
   paladin: { special: "Impacto consagrado", ultimate: "Juicio del guardián" },
@@ -103,6 +116,10 @@ export const abilities = {
   archer: { special: "Disparo triple", ultimate: "Flecha del firmamento" },
   druid: { special: "Raíces ancestrales", ultimate: "Florecer eterno" },
   bard: { special: "Himno de valor", ultimate: "Acorde de trueno" },
+  necromancer: {
+    special: "Alzar a los caídos",
+    ultimate: "Legión de ultratumba",
+  },
 } as const;
 
 export { animationTimings, movementStepMs } from "./animation-timings";

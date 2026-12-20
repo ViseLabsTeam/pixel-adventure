@@ -205,6 +205,28 @@ dialog.boss-intro::backdrop {
   color: #cef296;
   padding-top: 4px;
 }
+.boss-variant {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.08;
+  color: #f3c4ff;
+  text-wrap: pretty;
+}
+.boss-script .boss-variant {
+  margin-top: 0.45em;
+  font-size: clamp(15px, 2.5vh, 23px);
+}
+.boss-variant[data-variant="ruin"] {
+  color: #ffe598;
+}
+.boss-variant[data-variant="fury"] {
+  color: #ffa89f;
+}
+.boss-variant::before {
+  content: "◆";
+  margin-right: 0.45em;
+}
 .boss-health > div {
   flex: 1;
 }

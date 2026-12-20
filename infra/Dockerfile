@@ -36,6 +36,7 @@ COPY --from=build /app/assets/mago/generated /usr/share/nginx/html/assets/mago/g
 COPY --from=build /app/assets/arquera/generated /usr/share/nginx/html/assets/arquera/generated
 COPY --from=build /app/assets/druida/generated /usr/share/nginx/html/assets/druida/generated
 COPY --from=build /app/assets/bardo/generated /usr/share/nginx/html/assets/bardo/generated
+COPY --from=build /app/assets/nigromante/generated /usr/share/nginx/html/assets/nigromante/generated
 COPY --from=build /app/assets/mapas/generated /usr/share/nginx/html/assets/mapas/generated
 COPY --from=build /app/assets/enemigos/goblin/generated /usr/share/nginx/html/assets/enemigos/goblin/generated
 COPY --from=build /app/assets/maestro /usr/share/nginx/html/assets/maestro

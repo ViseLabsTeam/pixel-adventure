@@ -152,7 +152,7 @@ function Pedestal({
               ? "✓ Listo"
               : mimic
                 ? mimic.bitten
-                  ? "75% de vida al avanzar"
+                  ? `${arrivalPercent(game, player)}% de vida al avanzar`
                   : "Arma legendaria"
                 : !online
                   ? "Sin conexión"
@@ -253,9 +253,21 @@ export function TreasureScene({ game, preferences }: SceneProps) {
   );
 }
 
+export function arrivalPercent(game: GameView, player: PlayerView) {
+  const c = game.roadStop?.council;
+  const pact =
+    c?.result === "passed" && (c.kind === "curse" || c.kind === "altar");
+  if (!game.tactical)
+    return pact || player.boon === "fury" || player.boon === "bite" ? 75 : 100;
+  const personal =
+    player.boon === "bite" ? 45 : player.boon === "fury" ? 60 : 100;
+  return pact ? (personal * 60) / 100 : personal;
+}
+
 export function TreasureProgress({ game }: { game: GameView }) {
   const d = game.dungeon!;
-  const council = game.roadStop?.council;
+  const percents = game.players.map((p) => arrivalPercent(game, p));
+  const lowest = Math.min(...percents);
   const next =
     d.room === 3
       ? game.stage === 3
@@ -275,14 +287,15 @@ export function TreasureProgress({ game }: { game: GameView }) {
       <small>
         {game.stage === 3 && d.room === 3
           ? "Todos deben confirmar para ver el desenlace."
-          : council?.result === "passed" &&
-              (council.kind === "curse" || council.kind === "altar")
-            ? "El pacto grupal deja al grupo con 75% de vida al entrar."
-            : game.roadStop?.kind === "mimic"
-              ? "Si te muerde, empezás la fase con el 75% de vida."
-              : game.players.some((p) => p.boon === "fury" || p.boon === "bite")
-                ? "El pacto y la mordida reducen la vida inicial al 75%."
-                : "Al avanzar, todo el grupo recupera la vida."}
+          : game.roadStop?.kind === "mimic"
+            ? game.tactical
+              ? "Una mordida deja el 45% de vida, o el 27% si hay pacto grupal."
+              : "Si te muerde, empezás la fase con el 75% de vida."
+            : lowest === 100
+              ? "Al avanzar, todo el grupo recupera la vida."
+              : percents.every((n) => n === lowest)
+                ? `Todo el grupo entra con el ${lowest}% de vida.`
+                : `Vida al entrar · Entre ${lowest}% y ${Math.max(...percents)}% según los riesgos de cada viajero.`}
       </small>
     </div>
   );

@@ -20,9 +20,13 @@ function lobby() {
 }
 function session() {
   const game = resolve(lobby(), null, { type: "START" }, prototype, () => 1);
+  return finishRoom(game);
+}
+function finishRoom(game: Game) {
   const actor = game.players[0];
   Object.assign(game.enemies[0], { x: actor.x + 1, y: actor.y, hp: 1 });
-  game.enemies[1].hp = 0;
+  if (game.dungeon?.room !== 3)
+    for (const enemy of game.enemies.slice(1)) enemy.hp = 0;
   const d20 = resolve(
     game,
     actor.id,
@@ -61,6 +65,42 @@ function draw(game: Game, roll: number) {
 }
 
 describe("seguridad y recuperación del tesoro", () => {
+  it("guarda la victoria sobre el rey sin detonar la escolta ni repetir el premio", () => {
+    let game = session();
+    for (let room = 1; room <= 2; room++) {
+      if (room === 2) game = finishRoom(game);
+      for (const p of game.players) {
+        game = resolve(
+          game,
+          p.id,
+          { type: "OPEN_TREASURE", potion: null },
+          prototype,
+          () => 1,
+        );
+        game = resolve(game, p.id, { type: "READY_ROOM" }, prototype, () => 1);
+      }
+    }
+    expect(game.dungeon?.room).toBe(3);
+    const hero = game.players[0];
+    Object.assign(game.enemies[1], {
+      elite: "explosive",
+      x: hero.x,
+      y: hero.y - 1,
+    });
+    const saved = reload(finishRoom(reload(game)));
+    expect(saved.enemies.map((e) => e.id)).toEqual(
+      game.enemies.map((e) => e.id),
+    );
+    expect(saved.enemies.every((e) => !e.hp)).toBe(true);
+    expect(saved.events.some((e) => e.kind === "DETONATE")).toBe(false);
+    expect(view(saved, null).dungeon?.treasure).toBe(true);
+    expect(view(saved, hero.id).treasureSlot).toBe("weapon");
+    const opened = reload(draw(saved, 1));
+    expect(() => draw(opened, 1)).toThrow(
+      expect.objectContaining({ code: "ALREADY_CLAIMED" }),
+    );
+  });
+
   it("mantiene la dificultad y la vida al recargar, sin admitir ajustes del cliente", () => {
     const party = addPlayer(lobby(), randomUUID(), "Cora", "archer", prototype);
     const active = resolve(party, null, { type: "START" }, prototype, () => 1);
@@ -87,6 +127,7 @@ describe("seguridad y recuperación del tesoro", () => {
       expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
     );
     const old = structuredClone(saved);
+    delete old.dungeon!.formation;
     delete old.dungeon!.difficulty;
     old.enemies = structuredClone(party.enemies);
     old.enemies[0].hp = 7;

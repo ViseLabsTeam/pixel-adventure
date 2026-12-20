@@ -1,3 +1,14 @@
+import { assignBossVariant, furyBonus } from "./boss-variants";
+import { takeCharm, type Charm } from "./secret-room";
+import {
+  abyssVote,
+  abyssBuy,
+  enableAbyss,
+  readyWave,
+  waveCleared,
+  type Abyss,
+} from "./abyss";
+export { enableAbyss, type Abyss };
 import {
   aimWindow,
   dodgeWindow,
@@ -19,6 +30,7 @@ import {
   type Elite,
 } from "./elites";
 import { finishComboWindow, expireEnemyEffects } from "./combos";
+import { spiritPhase, validateSpirits } from "./necromancy";
 import {
   addEvent,
   damage,
@@ -40,6 +52,8 @@ import {
 export { validPendingAttack };
 import {
   clearRoom,
+  defeatEscort,
+  roomBossFallen,
   beginFinale,
   enableDungeon,
   dungeonAttackBonus,
@@ -51,7 +65,20 @@ import {
   treasureSlot,
   type Dungeon,
 } from "./dungeon";
-export { enableDungeon, treasureSlot } from "./dungeon";
+export { enableDungeon, roomMap, treasureSlot } from "./dungeon";
+import {
+  initLab,
+  resolveLab,
+  type LabCommands,
+  type LabConfig,
+  type LabRolls,
+} from "./lab";
+export {
+  labEnemies,
+  type LabCommands,
+  type LabConfig,
+  type LabRolls,
+} from "./lab";
 import {
   beginStop,
   stopIndex,
@@ -63,8 +90,33 @@ import {
 } from "./road";
 import { offerCouncil, pendingCurse, vote } from "./council";
 import { resolveHits } from "./resolve-hits";
+import { recordImpact, type LabDamage } from "./lab-damage";
+export type { LabDamage };
 import { changePause, validatePause } from "./pause";
+import {
+  beginPlan,
+  breakWall,
+  commitPlan,
+  nextOrder,
+  validatePlan,
+  restartPlan,
+  type BattlePlan,
+  type PlanAction,
+} from "./battle-plan";
+import { coverPenalty, enemyOrder, inspectField } from "./battlefield";
+import { incomingStrike } from "./tactical-balance";
+export { planView } from "./battle-plan";
+export type { BattleOrder, BattlePlan } from "./battle-plan";
 import { castRoyalHex, intercept, resolveHazards } from "./dungeon-tactics";
+import {
+  enemyRole,
+  enemySteps,
+  flankBonus,
+  magicAttack,
+  supportBonus,
+  tacticalScore,
+} from "./enemy-tactics";
+export { enemyRole, supportBonus };
 export { dangerTiles } from "./dungeon-tactics";
 import {
   enableSanctuary,
@@ -132,7 +184,8 @@ export type ClassId =
   | "mage"
   | "archer"
   | "druid"
-  | "bard";
+  | "bard"
+  | "necromancer";
 export type EquipmentSlot =
   | "helmet"
   | "chest"
@@ -162,6 +215,7 @@ export interface Player extends Point {
   comboShield?: number;
   coins?: number;
   rune?: string;
+  charm?: Charm;
   boon?: "fury" | "ward" | "might" | "grace" | "bite";
   tonic?: number;
   crossed?: true;
@@ -184,6 +238,9 @@ export interface Player extends Point {
     criticals?: number;
     dodges?: number;
     equipmentFound?: number;
+    counters?: number;
+    revives?: number;
+    wallsBroken?: number;
   };
   consecratedBuff?: {
     // Los guardados previos mantienen su bonificación hasta que venza.
@@ -210,6 +267,7 @@ export interface Item {
   magicDamage?: number;
 }
 export interface Enemy extends Point {
+  bound?: { sourceId: string; rounds: number };
   elite?: Elite;
   revived?: true;
   awareness?: Awareness;
@@ -327,6 +385,12 @@ export interface Content {
   };
 }
 export interface Game {
+  labNoTraps?: true;
+  // Solo se inicializa en el laboratorio. Queda fuera de la partida persistida.
+  labDamage?: LabDamage[];
+  tactical?: true;
+  abyss?: Abyss;
+  plan?: BattlePlan;
   wheel?: Wheel;
   enemySequence?: { counters: string[]; opportunities: string[]; hex: boolean };
   bossIntroUntil?: number;
@@ -387,11 +451,15 @@ export interface Game {
   fountainUsed: string[];
 }
 export type Action =
+  | PlanAction
   | { type: "REMATCH" }
   | { type: "HOST_DUEL" }
   | { type: "PAUSE" | "RESUME" }
   | { type: "STOP_WHEEL"; frameMs?: number }
   | { type: "ROAD_DEAL"; choice: RoadChoice }
+  | { type: "ABYSS_BUY"; service: Abyss["purchases"][number]["service"] }
+  | { type: "ABYSS_VOTE"; curse: keyof Abyss["curses"] }
+  | { type: "TAKE_CHARM"; kind: Charm["kind"] }
   | { type: "ROAD_VOTE"; accept: boolean }
   | { type: "OPEN_TREASURE"; potion: "potion" | "tonic" | "cleanse" | null }
   | { type: "READY_ROOM" }
@@ -407,6 +475,18 @@ export type Action =
   | { type: "EQUIP" | "USE_ITEM" | "DISCARD_ITEM"; itemId: string }
   | { type: "UNEQUIP"; slot: EquipmentSlot };
 export type Dice = (sides: number) => number;
+export function createLab(config: LabConfig, content: Content, dice: Dice) {
+  return initLab(config, content, dice, createGame, addPlayer);
+}
+export function runLab(
+  game: Game,
+  commands: LabCommands,
+  options: LabRolls,
+  content: Content,
+  dice: Dice,
+) {
+  return resolveLab(game, commands, options, content, dice, resolve);
+}
 export function rollDamage(
   dice: Dice,
   defense: number,
@@ -680,7 +760,7 @@ function passable(game: Game, content: Content, p: Point, exceptId: string) {
   );
 }
 function consumeAction(game: Game) {
-  if (game.dungeon?.treasure) return;
+  if (game.dungeon?.treasure || game.plan?.step === "position") return;
   requireRule(
     !game.actionUsed,
     "ACTION_USED",
@@ -908,33 +988,50 @@ function enemyRoute(game: Game, content: Content, enemy: Enemy) {
       ...game.enemies.filter((e) => e.hp > 0 && e.id !== enemy.id),
     ].map(pointKey),
   );
-  const queue: { point: Point; parent: number }[] = [
-    { point: enemy, parent: -1 },
-  ];
+  const score = game.dungeon?.formation
+    ? tacticalScore(game, enemy, targets, effectiveStats)
+    : undefined;
+  const queue: {
+    point: Point;
+    parent: number;
+    depth: number;
+    exposed: boolean;
+  }[] = [{ point: enemy, parent: -1, depth: 0, exposed: false }];
+  let best:
+    | { head: number; target: Player | undefined; score: number }
+    | undefined;
   const visited = new Set([pointKey(enemy)]);
   for (let head = 0; head < queue.length; head++) {
     const node = queue[head];
-    const target = targets.find(
-      (p) =>
-        distance(node.point, p) <= enemy.range &&
-        clearPath(game, node.point, p),
-    );
-    if (
-      target ||
-      (trail &&
-        (same(node.point, trail) ||
-          (blocked.has(pointKey(trail)) && distance(node.point, trail) === 1)))
-    ) {
-      const path: Point[] = [];
-      for (
-        let cursor = head;
-        queue[cursor].parent !== -1;
-        cursor = queue[cursor].parent
+    for (const target of targets) {
+      if (
+        distance(node.point, target) > enemy.range ||
+        !clearPath(game, node.point, target)
       )
-        path.push(queue[cursor].point);
-      return { target, trail, path: path.reverse() };
+        continue;
+      const value = score?.(node.point, node.depth, node.exposed, target) ?? 0;
+      if (!best || value > best.score) best = { head, target, score: value };
     }
-    for (const point of neighbors(node.point)) {
+    if (!score && best) break;
+    if (
+      trail &&
+      (same(node.point, trail) ||
+        (blocked.has(pointKey(trail)) && distance(node.point, trail) === 1))
+    ) {
+      best = { head, target: undefined, score: 0 };
+      break;
+    }
+    const options = neighbors(node.point);
+    const exposed = (point: Point) =>
+      !!game.fissure?.cells.some((p) => same(p, point));
+    if (
+      score &&
+      game.fissure &&
+      game.dungeon?.challenge &&
+      game.dungeon.challenge !== "normal"
+    )
+      options.sort((a, b) => Number(exposed(a)) - Number(exposed(b)));
+    for (const point of options) {
       const key = pointKey(point);
       if (
         visited.has(key) ||
@@ -950,10 +1047,27 @@ function enemyRoute(game: Game, content: Content, enemy: Enemy) {
       )
         continue;
       visited.add(key);
-      queue.push({ point, parent: head });
+      queue.push({
+        point,
+        parent: head,
+        depth: node.depth + 1,
+        exposed: node.exposed || (!!score && exposed(point)),
+      });
     }
   }
-  return null;
+  if (!best) return null;
+  const path: Point[] = [];
+  for (
+    let cursor = best.head;
+    queue[cursor].parent !== -1;
+    cursor = queue[cursor].parent
+  )
+    path.push(queue[cursor].point);
+  return { target: best.target, trail, path: path.reverse() };
+}
+
+export function battlefield(game: Game, content: Content) {
+  return inspectField(game, (enemy) => enemyRoute(game, content, enemy));
 }
 
 function updateEncounter(game: Game, newTurn = false) {
@@ -1118,6 +1232,7 @@ function beginAttack(
   label: string,
   dice: Dice,
   timedHit?: boolean,
+  chance?: number,
 ) {
   const targets = (attack.targetIds ?? [attack.targetId]).map(
     (id) => game.enemies.find((e) => e.id === id)!,
@@ -1127,6 +1242,17 @@ function beginAttack(
   if (timedHit !== undefined) {
     const d6 = dice(6);
     if (!timedHit) {
+      if (game.labDamage) {
+        const target = targets.find((e) => e.id === attack.targetId)!;
+        recordImpact(game, target, 0, 0, {
+          kind: "Fallo",
+          actorId: player.id,
+          ability: attack.ability,
+          d20: attack.d20,
+          d6,
+          chance,
+        });
+      }
       addEvent(
         game,
         "ATTACK_MISS_ROLL",
@@ -1141,7 +1267,7 @@ function beginAttack(
       );
       return;
     }
-    resolveHits(game, content, player, targets, attack, d6, true);
+    resolveHits(game, content, player, targets, attack, d6, true, chance);
     safeLoot(game, content);
     return;
   }
@@ -1177,7 +1303,9 @@ function enemyTurn(
       game,
       enemy,
       "Quemadura",
-      damageEnemy(source, enemy, burn.kind === "blaze" ? 6 : 3),
+      damageEnemy(source, enemy, burn.kind === "blaze" ? 6 : 3, game, {
+        kind: "Quemadura",
+      }),
     );
     if (!enemy.hp) return;
   }
@@ -1185,13 +1313,7 @@ function enemyTurn(
   const route = enemyRoute(game, content, enemy);
   if (!route) return;
   const { target, trail, path } = route;
-  const steps =
-    findEffect(enemy, "freeze") || findEffect(enemy, "root")
-      ? 0
-      : Math.min(
-          Math.max(0, enemy.movement - (findEffect(enemy, "slow") ? 1 : 0)),
-          path.length,
-        );
+  const steps = Math.min(enemySteps(enemy), path.length);
   const bleed = findEffect(enemy, "bleed");
   const source = bleed && game.players.find((p) => p.id === bleed.sourceId);
   let bloodLoss = 0;
@@ -1205,7 +1327,8 @@ function enemyTurn(
     face(enemy, path[i]);
     enemy.x = path[i].x;
     enemy.y = path[i].y;
-    if (bleed) bloodLoss += damageEnemy(source, enemy, 2);
+    if (bleed)
+      bloodLoss += damageEnemy(source, enemy, 2, game, { kind: "Sangrado" });
     if (
       enemy.hp &&
       fissure &&
@@ -1219,7 +1342,7 @@ function enemyTurn(
         game,
         enemy,
         "Fisura",
-        damageEnemy(caster, enemy, 3 + extra),
+        damageEnemy(caster, enemy, 3 + extra, game, { kind: "Fisura" }),
       );
       scorched = true;
     }
@@ -1263,15 +1386,11 @@ function enemyHit(
   counters: Set<string>,
   damageBonus: number,
   reaction?: WheelResult,
+  wheelChance?: number,
 ) {
   const evaded = reaction === undefined ? undefined : reaction !== "miss";
   const species = enemy.archetypeId ?? enemy.id;
-  const magic =
-    species === "wisp" ||
-    species === "moon-specter" ||
-    species === "abyss-siren" ||
-    species === "selene" ||
-    (game.dungeon && (species === "lava-imp" || species === "ember-smith"));
+  const magic = magicAttack(game, enemy);
   const defense = effectiveStats(game, target),
     chance = hitChance(
       { ...enemy, damageType: magic ? "magic" : "physical" },
@@ -1279,16 +1398,45 @@ function enemyHit(
       distance(enemy, target),
     );
   const strong = evaded !== undefined && strongAttack(enemy);
+  const fury = strong ? furyBonus(game) : 0;
   const roll = evaded === undefined ? dice(100) : 0;
   if (evaded === undefined ? roll <= chance : !evaded) {
-    const result = rollDamage(
-      dice,
-      (magic ? defense.resistance : defense.defense) -
-        damageBonus -
-        rageBonus(enemy) -
-        (strong ? 6 : evaded === false ? 2 : 0),
-    );
-    if (strong) result.amount = Math.max(6, result.amount);
+    const support = supportBonus(game, enemy);
+    const flank = flankBonus(game, enemy, target);
+    const cover = coverPenalty(game, enemy, target);
+    if (cover)
+      addEvent(game, "TACTICS", target.name + " · Cobertura −3", undefined, {
+        actorId: enemy.id,
+        targetId: target.id,
+        ability: strong ? "ultimate" : "basic",
+      });
+    const mitigation = magic ? defense.resistance : defense.defense;
+    const flat =
+      damageBonus +
+      support +
+      flank +
+      rageBonus(enemy) +
+      (strong ? 6 + fury : evaded === false ? 2 : 0) -
+      cover;
+    const result = rollDamage(dice, mitigation - flat);
+    if (strong) result.amount = Math.max(6 + fury, result.amount);
+    const base = result.amount;
+    result.amount = incomingStrike(game, target, result.amount);
+    if (
+      target.charm?.kind === "bastion" &&
+      game.plan?.moves.some((m) => m.playerId === target.id && !m.moved)
+    ) {
+      const blocked = Math.min(3, result.amount);
+      result.amount -= blocked;
+      if (blocked)
+        addEvent(
+          game,
+          "TACTICS",
+          target.name + " · Escudo de piedra −" + blocked,
+          undefined,
+          { actorId: enemy.id, targetId: target.id },
+        );
+    }
     const protection = guardFor(
       game,
       target,
@@ -1297,7 +1445,37 @@ function enemyHit(
     );
     const incoming = result.amount - (protection?.share ?? 0);
     const amount = Math.max(0, incoming - (target.comboShield ?? 0));
-    const lostHp = damagePlayer(target, incoming);
+    const critical = isCritical(result.dice[1], amount);
+    const lostHp = damagePlayer(
+      target,
+      incoming,
+      game,
+      game.labDamage
+        ? {
+            kind: magic ? "Golpe mágico" : "Golpe físico",
+            actorId: enemy.id,
+            ability: strong ? "ultimate" : "basic",
+            defense: mitigation,
+            flat,
+            critical,
+            d20: result.dice[0],
+            d6: result.dice[1],
+            chance: wheelChance,
+            note:
+              [
+                strong && "Mínimo " + (6 + fury),
+                support && "Apoyo +" + support,
+                flank && "Flanqueo +" + flank,
+                cover && "Cobertura −3",
+                result.amount > base &&
+                  "Vulnerabilidad +" + (result.amount - base),
+                protection && "Desvío −" + protection.share,
+              ]
+                .filter(Boolean)
+                .join(" · ") || undefined,
+          }
+        : undefined,
+    );
     let drained = lostHp;
     if (game.dungeon && amount === 0)
       addEvent(
@@ -1322,7 +1500,11 @@ function enemyHit(
       );
     if (protection) {
       const { guard, share } = protection;
-      drained += damagePlayer(guard, share);
+      drained += damagePlayer(guard, share, game, {
+        actorId: enemy.id,
+        kind: "Daño desviado",
+        note: "Protege a " + target.name,
+      });
       addEvent(
         game,
         "GUARD",
@@ -1331,11 +1513,12 @@ function enemyHit(
         { actorId: guard.id, targetId: target.id, amount: share },
       );
     }
-    const critical = isCritical(result.dice[1], amount);
     addEvent(
       game,
       "ENEMY",
-      `${critical ? "¡Crítico! " : ""}${enemy.name}${strong ? " · Golpe devastador" : ""} inflige ${amount}${magic ? " de daño mágico" : ""} a ${target.name}.`,
+      `${critical ? "¡Crítico! " : ""}${enemy.name}${strong ? " · Golpe devastador" : ""} inflige ${amount}${magic ? " de daño mágico" : ""} a ${target.name}.` +
+        (support ? ` Apoyo +${support}.` : "") +
+        (flank ? " Flanqueo +2." : ""),
       result.dice,
       {
         actorId: enemy.id,
@@ -1351,6 +1534,13 @@ function enemyHit(
     );
   } else {
     const dodge = evaded ?? dodged(roll, chance, defense);
+    if (game.labDamage)
+      recordImpact(game, target, 0, 0, {
+        kind: dodge ? "Esquiva" : "Fallo",
+        actorId: enemy.id,
+        ability: strong ? "ultimate" : "basic",
+        chance: wheelChance,
+      });
     addEvent(
       game,
       "MISS",
@@ -1366,6 +1556,19 @@ function enemyHit(
         ability: strong ? "ultimate" : "basic",
       },
     );
+    if (dodge && target.charm?.kind === "moon") {
+      const amount = Math.min(50, content.resource.max - target.resource);
+      if (amount > 0) {
+        target.resource += amount;
+        addEvent(
+          game,
+          "RESOURCE",
+          target.name + " · Luna hueca +" + amount + " de recurso.",
+          undefined,
+          { actorId: target.id, targetId: target.id, amount },
+        );
+      }
+    }
     if (dodge && (reaction === undefined || reaction === "blue"))
       counterattack(
         game,
@@ -1412,15 +1615,22 @@ function enemyPhase(
   delete game.enemySequence;
   const counters = new Set(seq?.counters),
     opportunities = new Set(seq?.opportunities);
-  if (!seq) resolveHazards(game);
+  if (!seq) {
+    if (spiritPhase(game, content)) safeLoot(game, content);
+    if (endOnCasualty(game) || roomBossFallen(game)) return;
+    resolveHazards(game);
+  }
   if (endOnCasualty(game)) return;
   if (game.dungeon && !game.players.some(onBoard)) return;
   const hex = seq ? seq.hex : !!castRoyalHex(game);
   const king = game.enemies.find((e) => e.id === "final-boss");
+  // Los soportes actúan al final. Su aturdimiento cubre toda la tanda de
+  // ataques y el orden no depende de bajas ni de pausas entre ruletas.
+  const order = enemyOrder(game);
   const start = reaction
-    ? game.enemies.findIndex((e) => e.id === reaction.wheel.enemyId)
+    ? order.findIndex((e) => e.id === reaction.wheel.enemyId)
     : 0;
-  for (const enemy of game.enemies.slice(start)) {
+  for (const enemy of order.slice(start)) {
     if (!enemy.hp) continue;
     const searching =
       game.perceptionVersion && !visibleHeroes(game, enemy).length;
@@ -1440,6 +1650,7 @@ function enemyPhase(
         counters,
         damageBonus,
         reaction.outcome,
+        reaction.wheel.chance,
       );
     } else {
       enemyTurn(
@@ -1453,6 +1664,7 @@ function enemyPhase(
         now,
       );
     }
+    if (!enemy.hp && roomBossFallen(game)) return;
     if (!enemy.hp) detonateElite(game, enemy);
     if (endOnCasualty(game)) return;
     if (game.wheel) {
@@ -1485,6 +1697,7 @@ function endTurn(
   now?: number,
   reaction?: Reaction,
 ) {
+  if (roomBossFallen(game) && game.players.some(onBoard)) return;
   const current = game.players.find((p) => p.id === game.activePlayerId)!;
   if (!reaction) {
     const poison = findEffect(current, "poison");
@@ -1493,7 +1706,10 @@ function endTurn(
         game,
         current,
         "Veneno",
-        damagePlayer(current, poison.remaining === 2 ? 2 : 4),
+        damagePlayer(current, poison.remaining === 2 ? 2 : 4, game, {
+          kind: "Veneno",
+          actorId: poison.sourceId,
+        }),
       );
     }
     if (endOnCasualty(game)) return;
@@ -1508,6 +1724,7 @@ function endTurn(
     if (game.players.some(onBoard))
       enemyPhase(game, content, dice, now, reaction);
     if (game.wheel || game.status === "LOST") return;
+    if (roomBossFallen(game) && game.players.some(onBoard)) return;
     game.round++;
     if (
       !game.players.some(onBoard) &&
@@ -1550,6 +1767,8 @@ function endTurn(
   addEvent(game, "TURN", `Es el turno de ${next.name}.`);
 }
 export function validateCombat(game: Game, content: Content) {
+  validateSpirits(game);
+  validatePlan(game, content);
   validatePause(game);
   validateWheel(game, effectiveStats);
   const w = game.wheel;
@@ -1612,6 +1831,65 @@ export function resolve(
   validateCombat(input, content);
   assertInventory(input, content);
   assertPerception(input);
+  const plan = input.plan;
+  if (
+    intent.type === "PLAN_MOVE" ||
+    intent.type === "PLAN_ATTACK" ||
+    intent.type === "ADVANCE_PLAN"
+  ) {
+    requireRule(
+      plan && !input.wheel && input.pausedAt === undefined,
+      "WRONG_PHASE",
+      "La ronda no admite órdenes ahora.",
+    );
+    if (plan.step !== "resolve") {
+      return commitPlan(input, actorId, intent, content);
+    }
+    requireRule(
+      intent.type === "ADVANCE_PLAN" && actorId === null && now !== undefined,
+      "FORBIDDEN",
+      "La resolución es automática.",
+    );
+    actorId = input.activePlayerId;
+    intent = nextOrder(input, content);
+  } else if (
+    plan &&
+    intent.type !== "PAUSE" &&
+    intent.type !== "RESUME" &&
+    intent.type !== "STOP_WHEEL"
+  ) {
+    requireRule(
+      plan.step === "position" &&
+        !plan.moves.some((m) => m.playerId === actorId) &&
+        ["USE_ITEM", "EQUIP", "UNEQUIP", "DISCARD_ITEM"].includes(intent.type),
+      "WRONG_PHASE",
+      "Confirmá tu orden desde la etapa actual.",
+    );
+    if (intent.type === "USE_ITEM")
+      requireRule(
+        actorId && !plan.usedPotions.includes(actorId),
+        "ACTION_USED",
+        "Ya usaste una poción esta ronda.",
+      );
+  }
+  const next = resolveAction(input, actorId, intent, content, dice, now);
+  if (next.tactical) {
+    if (next.status !== "ACTIVE" || next.dungeon?.treasure) delete next.plan;
+    else if (!plan) beginPlan(next, dice);
+    else if (input.round !== next.round) restartPlan(next);
+    else if (intent.type === "USE_ITEM") next.plan!.usedPotions.push(actorId!);
+  }
+  return next;
+}
+
+function resolveAction(
+  input: Game,
+  actorId: string | null,
+  intent: Action,
+  content: Content,
+  dice: Dice,
+  now?: number,
+): Game {
   if (intent.type === "REMATCH") {
     requireRule(
       actorId === null,
@@ -1624,15 +1902,23 @@ export function resolve(
       "Primero debe terminar la expedición.",
     );
     let next = createGame(input.id, input.code, content);
+    if (input.tactical) next.tactical = true;
     next.mode = input.mode;
     enableDungeon(next, content, 1, input.dungeon.challenge);
+    if (input.abyss) enableAbyss(next);
     // Las sesiones y el historial durable siguen perteneciendo a esta mesa.
     // No se vuelven a reservar las clases de un grupo antiguo.
     for (const p of input.players)
       next = seatPlayer(next, p.id, p.name, p.classId, content);
     next.events = [];
     next.revision = input.revision;
-    addEvent(next, "REMATCH", "La compañía vuelve a reunirse en el patio.");
+    addEvent(
+      next,
+      "REMATCH",
+      input.abyss
+        ? "La compañía regresa a la boca del Abismo."
+        : "La compañía vuelve a reunirse en el patio.",
+    );
     next.revision++;
     return next;
   }
@@ -1645,6 +1931,7 @@ export function resolve(
       "Solo la mesa puede aceptar el desafío.",
     );
     beginFinale(game, content);
+    assignBossVariant(game, dice);
     game.revision++;
     return game;
   }
@@ -1718,7 +2005,12 @@ export function resolve(
       if (timing !== undefined) assignElite(game, dice);
     }
     for (const player of game.players) {
-      player.battleStats = { damageDealt: 0, damageTaken: 0, kills: 0 };
+      player.battleStats = {
+        damageDealt: 0,
+        damageTaken: 0,
+        kills: 0,
+        ...(game.dungeon && { counters: 0, revives: 0, wallsBroken: 0 }),
+      };
     }
     game.round = 1;
     game.activePlayerId = game.players[0].id;
@@ -1738,7 +2030,10 @@ export function resolve(
   );
   const treasure = game.dungeon?.treasure;
   requireRule(
-    actorId && (treasure || actorId === game.activePlayerId),
+    actorId &&
+      (treasure ||
+        game.plan?.step === "position" ||
+        actorId === game.activePlayerId),
     "NOT_YOUR_TURN",
     "Esperá tu turno.",
   );
@@ -1747,22 +2042,29 @@ export function resolve(
   if (treasure) {
     requireRule(
       !game.dungeon!.ready.includes(player.id) &&
-        [
-          "ROAD_DEAL",
-          "ROAD_VOTE",
-          "OPEN_TREASURE",
-          "READY_ROOM",
-          "LEARN_TALENT",
-          "EQUIP",
-          "UNEQUIP",
-          "DISCARD_ITEM",
-        ].includes(action.type),
+        (game.abyss
+          ? ["ABYSS_BUY", "ABYSS_VOTE", "LEARN_TALENT", "READY_ROOM"]
+          : [
+              "ROAD_DEAL",
+              "TAKE_CHARM",
+              "ROAD_VOTE",
+              "OPEN_TREASURE",
+              "READY_ROOM",
+              "LEARN_TALENT",
+              "EQUIP",
+              "UNEQUIP",
+              "DISCARD_ITEM",
+            ]
+        ).includes(action.type),
       "WRONG_PHASE",
       "La sala de tesoros no permite esa acción.",
     );
   } else {
     requireRule(
       action.type !== "ROAD_DEAL" &&
+        action.type !== "ABYSS_BUY" &&
+        action.type !== "ABYSS_VOTE" &&
+        action.type !== "TAKE_CHARM" &&
         action.type !== "ROAD_VOTE" &&
         action.type !== "OPEN_TREASURE" &&
         action.type !== "READY_ROOM" &&
@@ -1784,8 +2086,17 @@ export function resolve(
     "Primero tirá el D6 del ataque pendiente.",
   );
   switch (action.type) {
+    case "ABYSS_BUY":
+      abyssBuy(game, player, action.service, content);
+      break;
+    case "ABYSS_VOTE":
+      abyssVote(game, player, action.curse);
+      break;
     case "ROAD_VOTE":
       vote(game, player, action.accept, dice, content);
+      break;
+    case "TAKE_CHARM":
+      takeCharm(game, player, action.kind, content);
       break;
     case "ROAD_DEAL":
       makeDeal(game, player, action.choice, dice, content, giveItem);
@@ -1833,12 +2144,16 @@ export function resolve(
       break;
     }
     case "READY_ROOM":
-      // Clientes anteriores que confirman sin votar cuentan como un «paso».
-      vote(game, player, false, dice, content, true);
-      readyRoom(game, player, content);
+      if (game.abyss) readyWave(game, player, content);
+      else {
+        // Clientes anteriores que confirman sin votar cuentan como un «paso».
+        vote(game, player, false, dice, content, true);
+        readyRoom(game, player, content);
+      }
       if (!game.dungeon?.treasure) {
         leaveStop(game);
         if (timing !== undefined) assignElite(game, dice);
+        assignBossVariant(game, dice);
       }
       break;
     case "LEARN_TALENT":
@@ -2030,6 +2345,7 @@ export function resolve(
         "Juicio del guardián",
         dice,
         result,
+        wheel?.chance,
       );
       break;
     }
@@ -2112,6 +2428,7 @@ export function resolve(
           label,
           dice,
           result,
+          wheel?.chance,
         );
       } else {
         observe(game, { actor: player, targets: [enemy] });
@@ -2477,6 +2794,7 @@ export function resolve(
       });
       break;
     case "END_TURN":
+      breakWall(game, player);
       endTurn(game, content, dice, input, timing);
       break;
   }
@@ -2484,7 +2802,8 @@ export function resolve(
     game.dungeon &&
     !treasure &&
     action.type !== "END_TURN" &&
-    action.type !== "STOP_WHEEL"
+    action.type !== "STOP_WHEEL" &&
+    !roomBossFallen(game)
   ) {
     const fallen = game.enemies.find(
       (enemy) => enemy.elite === "explosive" && !enemy.hp,
@@ -2535,10 +2854,16 @@ export function resolve(
         );
     }
   }
+  // Un reflejo puede haber terminado el turno y disparado la fase enemiga.
+  // La escolta debe caer antes de calcular la recompensa de la sala.
+  const bossFell =
+    !treasure && game.status === "ACTIVE" && roomBossFallen(game);
+  if (bossFell) defeatEscort(game);
   if (
     !fatality &&
     input.stage === game.stage &&
-    (action.type === "ATTACK" ||
+    (bossFell ||
+      action.type === "ATTACK" ||
       action.type === "CAST_PALADIN" ||
       action.type === "ROLL_ATTACK_D6" ||
       action.type === "STOP_WHEEL" ||
@@ -2548,7 +2873,10 @@ export function resolve(
     awardProgress(input, game, content);
   if (!treasure) {
     clearRoom(game);
-    if (game.dungeon?.treasure) beginStop(game, dice);
+    if (game.dungeon?.treasure) {
+      if (game.abyss) waveCleared(game);
+      else beginStop(game, dice);
+    }
   }
   recordResults(input, game);
   if (game.status === "ACTIVE" && !game.dungeon?.treasure)

@@ -856,7 +856,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       expect((await read()).enemies).toHaveLength(2);
       await play(host.token, 2, "START");
       const started = await read();
-      expect(started.enemies).toHaveLength(4);
+      expect(started.enemies).toHaveLength(8);
       expect(started).toMatchObject({
         trickUntil: 106500,
         turnDeadlineAt: null,
@@ -1089,7 +1089,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       y: game.players[0].y,
       hp: 1,
     });
-    game.enemies[1].hp = 0;
+    for (const enemy of game.enemies.slice(1)) enemy.hp = 0;
     game.phase = "ACTION";
     game.actionUsed = true;
     game.pendingAttack = {
@@ -1477,6 +1477,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       ).toHaveLength(1);
       const room = await api.readGame(game.id);
       expect(room.dungeon).toEqual({
+        formation: 2,
         room: 2,
         treasure: false,
         claimed: [],
@@ -1866,6 +1867,29 @@ describe("PostgreSQL real: integridad y recuperación", () => {
     });
     return { host, campaignId, code, players };
   }
+  it("permite reservar al nigromante y cierra la séptima opción al ocupar seis plazas", async () => {
+    const { code, campaignId } = await fourPlayers("LOCAL");
+    const request = {
+      code,
+      classId: "necromancer",
+      reservationToken: "e".repeat(64),
+    };
+    await api.reserveClass(request);
+    await expect(
+      api.joinCampaign({ code, classId: "necromancer", name: "Otro" }),
+    ).rejects.toMatchObject({ code: "CLASS_TAKEN" });
+    const { session } = await api.joinCampaign({ ...request, name: "Mortis" });
+    await api.joinCampaign({ code, classId: "druid", name: "Elyra" });
+    const saved = await api.readGame(campaignId);
+    expect(saved.players[4]).toMatchObject({
+      classId: "necromancer",
+      id: session.playerId,
+    });
+    expect((await api.classAvailability({ code })).occupied).toContain("bard");
+    await expect(
+      api.joinCampaign({ code, classId: "bard", name: "Acorde" }),
+    ).rejects.toMatchObject({ code: "LOBBY_FULL" });
+  });
   it("reserva un solo último asiento y conserva el turno al recuperar la sexta sesión", async () => {
     const { host, campaignId, code, players } = await fourPlayers("LOCAL");
     const druid = { code, classId: "druid", reservationToken: "f".repeat(64) };
@@ -1980,6 +2004,12 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       api.projectView(game, auth, [online[0]], null),
     );
     expect(solo.dungeon?.difficulty).toEqual(difficulty);
+    expect(solo.dungeon?.formation).toBe(2);
+    expect(solo.enemies).toHaveLength(18);
+    expect(new Set(solo.enemies.map((e) => e.role))).toEqual(
+      new Set(["tank", "rogue", "ranged", "support"]),
+    );
+    expect(solo.enemies.some((e) => e.supportBonus === 1)).toBe(true);
     expect(solo.enemies[0].maxHp).toBe(game.enemies[0].maxHp);
     expect(await api.execute(host.session.token, start, [online[0]])).toEqual(
       started,
@@ -2003,7 +2033,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
     game.players[4].x = 1;
     game.players[4].y = 5;
     Object.assign(game.enemies[0], { x: 2, y: 3, hp: 1 });
-    game.enemies[1].hp = 0;
+    for (const enemy of game.enemies.slice(1)) enemy.hp = 0;
     game.phase = "ACTION";
     game.actionUsed = true;
     game.pendingAttack = {

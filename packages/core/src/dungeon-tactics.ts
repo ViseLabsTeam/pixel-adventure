@@ -3,6 +3,8 @@ import { addEvent, damageEnemy, damagePlayer, royalProtection } from "./combat";
 import { applyEffect, findEffect } from "./status-effects";
 import { clearPath, distance, same } from "./targeting";
 import { suddenDeath } from "./dungeon";
+import { coverPenalty, rearStrike } from "./battlefield";
+import { minion } from "./elites";
 
 // Estas bonificaciones comparten el mismo cálculo de daño que el resto
 // de las piezas de equipo. No conceden un segundo ataque ni otro D6.
@@ -28,7 +30,10 @@ export function tacticalDamage(
   ability: Ability,
 ) {
   if (!game.dungeon) return 0;
+  const rear = rearStrike(game, player, enemy);
+  const cover = coverPenalty(game, player, enemy);
   const flank =
+    !rear &&
     distance(player, enemy) === 1 &&
     game.players.some(
       (p) =>
@@ -44,11 +49,20 @@ export function tacticalDamage(
   );
   const affinity = element(player, ability, enemy);
   const protection = royalProtection(game, enemy);
+  const veil =
+    game.dungeon.variant === "veil" &&
+    !minion(enemy) &&
+    distance(player, enemy) > 1
+      ? 3
+      : 0;
   const reasons: string[] = [];
+  if (rear) reasons.push("Espalda +4");
   if (flank) reasons.push("Flanqueo +3");
+  if (cover) reasons.push("Cobertura −3");
   if (cooperation) reasons.push("Sinergia +2");
   if (affinity) reasons.push(affinity > 0 ? "Debilidad +3" : "Resistencia −3");
   if (protection) reasons.push(`Guardia real −${protection}`);
+  if (veil) reasons.push("Velo de ceniza −3");
   if (reasons.length)
     addEvent(
       game,
@@ -57,7 +71,14 @@ export function tacticalDamage(
       undefined,
       { actorId: player.id, targetId: enemy.id, ability },
     );
-  return (flank ? 3 : 0) + (cooperation ? 2 : 0) + affinity - protection;
+  return (
+    (rear ? 4 : flank ? 3 : 0) +
+    (cooperation ? 2 : 0) +
+    affinity -
+    protection -
+    veil -
+    cover
+  );
 }
 
 // La brujería dura solo esta fase. Capturamos al lanzador antes de que
@@ -107,6 +128,8 @@ export function intercept(
       player,
       enemy,
       enemy.elite === "armored" ? 1 : 3,
+      game,
+      { kind: "Intercepción" },
     );
     addEvent(
       game,
@@ -197,14 +220,16 @@ export function resolveHazards(game: Game) {
       (p) => p.hp > 0 && !p.crossed && same(p, point),
     );
     if (!target) continue;
-    const boss =
-      game.dungeon?.room === 3 &&
-      ["final-boss", "selene", "varkhul", "host"].includes(
-        enemy.archetypeId ?? enemy.id,
-      );
+    const boss = game.dungeon?.room === 3 && !minion(enemy);
     const empowered = boss && empoweredAtStart.has(enemy);
     const hp = target.hp;
-    const amount = damagePlayer(target, empowered ? 5 : boss ? 4 : 2);
+    const markDamage =
+      (empowered ? 5 : boss ? 4 : 2) +
+      (boss && game.dungeon?.variant === "ruin" ? 3 : 0);
+    const amount = damagePlayer(target, markDamage, game, {
+      kind: "Marca de área",
+      actorId: enemy.id,
+    });
     const detail = { actorId: enemy.id, targetId: target.id };
     addEvent(
       game,

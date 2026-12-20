@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import type { EnemyView } from "@umbral/protocol";
 import { tileCenter } from "./camera-geometry";
+import { soul } from "./spirit-fx";
 
 const relics = {
   bones: [
@@ -170,6 +171,16 @@ export function drawRemains(
       pixel(-3, 2, 1, 3, "y");
       pixel(-2, 3, 5, 1, "m");
       pixel(2, 3, 1, 1, "w");
+    }
+    if (e.bound?.rounds) {
+      soul(g, x + 10, y - 17);
+      for (let i = 0; i < e.bound.rounds; i++) {
+        g.fillStyle(0x281738).fillRect(x - 19 + 6 * i, y - 21, 6, 9);
+        g.fillStyle(0xa7ffdc).fillRect(x - 18 + 6 * i, y - 20, 4, 6);
+      }
+    } else if (e.bound) {
+      // Los restos agotados conservan la silueta de su especie.
+      g.fillStyle(0x0e0e19, 0.56).fillEllipse(x, y, 50, 34);
     }
   }
 }

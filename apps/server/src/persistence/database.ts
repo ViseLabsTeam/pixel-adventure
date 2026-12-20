@@ -191,6 +191,20 @@ export async function writeGame(
       "STALE_REVISION",
       "La mesa cambió. Actualizá tu vista.",
     );
+  // Tanto los comandos como los vencimientos pasan por esta transacción.
+  // El intento queda registrado solo al confirmar su derrota.
+  if (previous.status === "ACTIVE" && next.status === "LOST" && next.abyss)
+    await client.query(
+      `INSERT INTO abyss_results(campaign_id, revision, cleared, challenge, classes)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        next.id,
+        next.revision,
+        next.abyss.wave - 1,
+        next.dungeon?.challenge ?? "normal",
+        next.players.map((p) => p.classId),
+      ],
+    );
   for (const event of added)
     await client.query(
       "INSERT INTO campaign_events(event_id,campaign_id,revision,event) VALUES($1,$2,$3,$4)",

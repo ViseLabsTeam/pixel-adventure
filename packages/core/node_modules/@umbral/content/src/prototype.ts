@@ -87,6 +87,19 @@ const basePrototype = {
     },
   },
   classes: {
+    necromancer: {
+      maxHp: 34,
+      accuracy: 8,
+      dodge: 3,
+      agility: 4,
+      defense: 1,
+      resistance: 5,
+      range: 2,
+      damageType: "magic" as const,
+      damageMultiplier: 1,
+      physicalDamage: 1,
+      magicDamage: 7,
+    },
     druid: {
       maxHp: 36,
       accuracy: 8,
@@ -264,6 +277,16 @@ const basePrototype = {
 // Curvas provisionales de la campaña. Los incrementos se aplican antes del equipo.
 // El nivel 1 usa exactamente las cifras del fixture actual.
 export const classGrowth = {
+  necromancer: {
+    maxHp: 4,
+    accuracy: 0.4,
+    dodge: 0.35,
+    agility: 0.4,
+    defense: 0.25,
+    resistance: 0.65,
+    physicalDamage: 0.1,
+    magicDamage: 0.65,
+  },
   druid: {
     maxHp: 5,
     accuracy: 0.4,
@@ -374,6 +397,7 @@ export const prototype = {
       archer: levelsFor("archer"),
       druid: levelsFor("druid"),
       bard: levelsFor("bard"),
+      necromancer: levelsFor("necromancer"),
     },
   },
 };

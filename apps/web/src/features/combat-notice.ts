@@ -10,6 +10,8 @@ export function combatNotice(
   let notice = "";
   for (const e of game.events) {
     if (!e.id.startsWith(prefix)) continue;
+    if (e.kind === "TRAP" && e.targetId === playerId)
+      return `¡Trampa! −${e.amount ?? 0} PV`;
     if (e.kind === "REVIVE" && e.amount && e.targetId === playerId)
       return `¡Volviste! · +${e.amount} PV`;
     if (e.kind === "REVIVE" && e.amount && e.actorId === playerId)

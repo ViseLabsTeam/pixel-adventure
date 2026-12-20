@@ -167,17 +167,19 @@ describe("dificultad de la expedición", () => {
         players === 2
           ? undefined
           : { players, enemyHpPercent, bossHpPercent, enemyAttack, bossAttack };
-      for (const count of [2, 3, 4, 2, 3, 1, 2, 3, 1]) {
+      for (let room = 1; room <= 9; room++) {
         formation(game);
         expect(game.dungeon?.difficulty).toEqual(expected);
-        expect(game.enemies).toHaveLength(count);
+        expect(game.enemies).toHaveLength(players * 3);
         for (const enemy of game.enemies) {
           const base = templates.find(
             (t) => t.archetypeId === enemy.archetypeId,
           )!;
           const boss = ["final-boss", "selene", "varkhul"].includes(enemy.id);
           const percent = boss ? bossHpPercent : enemyHpPercent;
-          const hp = Math.round((base.maxHp * percent) / 100);
+          const hp = enemy.id.startsWith("squad-")
+            ? Math.round(base.maxHp / 2)
+            : Math.round((base.maxHp * percent) / 100);
           expect(enemy).toMatchObject({ hp, maxHp: hp });
         }
         if (game.stage === 1 && game.dungeon!.room === 3) {
@@ -188,14 +190,22 @@ describe("dificultad de la expedición", () => {
           for (const p of combat.players) if (p !== mage) p.hp = 0;
           Object.assign(mage, { x: 5, y: 3 });
           combat.activePlayerId = mage.id;
-          for (const e of combat.enemies) e.movement = 0;
+          for (const e of combat.enemies) {
+            e.movement = 0;
+            if (e.id.startsWith("squad-")) e.hp = 0;
+          }
           const result = act(combat, { type: "END_TURN" });
           const recent = result.events.slice(combat.events.length);
           const amount = (id: string) =>
             recent.find((e) => e.kind === "ENEMY" && e.actorId === id)?.amount;
           const base = 20 - effectiveStats(combat, mage).defense;
           expect(amount("final-boss")).toBe(base + bossAttack);
-          expect(amount("royal-guard-1")).toBe(base + enemyAttack + 2);
+          // Los dos guardias flanquean a la maga desde (5,2) y (5,4).
+          const hex = 2,
+            flank = 2;
+          expect(amount("royal-guard-1")).toBe(
+            base + enemyAttack + hex + flank,
+          );
           expect(recent.find((e) => e.kind === "HAZARD")).toMatchObject({
             amount: 4,
           });
@@ -227,13 +237,17 @@ describe("dificultad de la expedición", () => {
   it("conserva la vida de una sala anterior y ajusta recién al entrar en la siguiente", () => {
     const legacy = begin(1);
     delete legacy.dungeon!.difficulty;
-    legacy.enemies = begin(1, 2).enemies;
+    delete legacy.dungeon!.formation;
+    legacy.enemies = lobby(1, 2).enemies;
     legacy.enemies[0].hp = 7;
     validateStage(legacy, prototype);
     const next = act(legacy, { type: "END_TURN" });
     expect(next.enemies).toEqual(legacy.enemies);
     expect(next.dungeon?.difficulty).toBeUndefined();
+    expect(next.dungeon?.formation).toBeUndefined();
     const second = advance(legacy);
+    expect(second.dungeon?.formation).toBe(2);
+    expect(second.enemies).toHaveLength(18);
     expect(second.dungeon?.difficulty?.players).toBe(6);
     expect(second.enemies[0].hp).toBe(
       Math.round(advance(begin(1, 2)).enemies[0].hp * 2.2),
@@ -260,6 +274,27 @@ describe("dificultad de la expedición", () => {
     const changed = structuredClone(valid);
     changed.enemies[0].maxHp++;
     reject(changed);
+    const missing = structuredClone(valid);
+    missing.enemies.pop();
+    reject(missing);
+    const duplicate = structuredClone(valid);
+    duplicate.enemies[3].id = duplicate.enemies[2].id;
+    reject(duplicate);
+    const forged = structuredClone(valid);
+    forged.enemies[3].range++;
+    reject(forged);
+    const swapped = structuredClone(valid);
+    [swapped.enemies[1], swapped.enemies[2]] = [
+      swapped.enemies[2],
+      swapped.enemies[1],
+    ];
+    reject(swapped);
+    const unmarked = structuredClone(valid);
+    delete unmarked.dungeon!.formation;
+    reject(unmarked);
+    const invalidVersion = structuredClone(valid);
+    Object.assign(invalidVersion.dungeon!, { formation: 3 });
+    reject(invalidVersion);
     delete valid.dungeon!.difficulty;
     reject(valid);
   });

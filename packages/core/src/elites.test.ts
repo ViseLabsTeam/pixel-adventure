@@ -21,6 +21,7 @@ function fight(classes: ClassId[] = ["warrior", "mage"], roll = 1) {
   for (const p of g.players) p.resource = prototype.resource.max;
   Object.assign(g.enemies[0], { x: 2, y: 3 });
   Object.assign(g.enemies[1], { x: 3, y: 3 });
+  for (const enemy of g.enemies.slice(2)) enemy.hp = 0;
   return g;
 }
 function act(g: Game, action: Action) {

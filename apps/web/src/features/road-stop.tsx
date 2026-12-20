@@ -258,6 +258,15 @@ export function RoadStop({
   const stop = game.roadStop;
   if (!stop) return null;
   const entry = stops[stop.kind];
+  const c = stop.council;
+  const pact =
+    c?.result === "passed" && (c.kind === "altar" || c.kind === "curse");
+  const hint =
+    game.tactical && stop.kind === "altar"
+      ? `+4 de daño durante la próxima fase. Entrás con el ${pact ? 36 : 60}% de vida.`
+      : game.tactical && stop.kind === "mimic"
+        ? `50% de ganar un arma legendaria. Una mordida te quita hasta 2 monedas y entrás con el ${pact ? 27 : 45}% de vida.`
+        : entry.hint;
   const result = stop.deals.find(
     (d) => d.playerId === player?.id || stop.kind === "shrine",
   );
@@ -301,7 +310,18 @@ export function RoadStop({
               {(stop.kind === "smith" || stop.kind === "merchant") && (
                 <span className="road-balance">{coins(player.coins ?? 0)}</span>
               )}
-              <p>{entry.hint}</p>
+              <p>{hint}</p>
+              {game.tactical &&
+                c &&
+                !c.result &&
+                (c.kind === "altar" || c.kind === "curse") &&
+                (stop.kind === "mimic" || stop.kind === "altar") && (
+                  <p className="road-warning">
+                    Si gana el pacto grupal, el costo se acumula. Te queda un{" "}
+                    {stop.kind === "mimic" ? 27 : 36}% de vida si asumís ambos
+                    riesgos.
+                  </p>
+                )}
               {rune && (
                 <p className="road-warning">
                   La nueva runa reemplaza la de {rune.name}.

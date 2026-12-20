@@ -12,15 +12,55 @@ import { gameViewSchema } from "@umbral/protocol";
 import { projectView } from "../src/application/campaigns";
 import { validateSave } from "../src/persistence/database";
 
-function encounter() {
+function encounter(first: "bard" | "necromancer" = "bard") {
   let g = createGame(randomUUID(), "ABC234", prototype);
   enableDungeon(g, prototype, 1);
-  g = addPlayer(g, randomUUID(), "Ada", "bard", prototype);
+  g = addPlayer(g, randomUUID(), "Ada", first, prototype);
   g = addPlayer(g, randomUUID(), "Bea", "paladin", prototype);
   g = resolve(g, null, { type: "START" }, prototype, () => 6, 1000);
   return g;
 }
 const reload = (g: Game) => validateSave(JSON.parse(JSON.stringify(g)));
+
+it("recupera los vínculos activos y gastados sin permitir que un vivo o un jugador ajeno controle el espíritu", () => {
+  const g = encounter("necromancer");
+  const [owner, other] = g.players;
+  const [, fallen, spent] = g.enemies;
+  for (const corpse of [fallen, spent]) {
+    corpse.hp = 0;
+    corpse.bound = { sourceId: owner.id, rounds: corpse === spent ? 0 : 2 };
+  }
+  const saved = reload(g);
+  for (const playerId of [null, owner.id, other.id]) {
+    const v = gameViewSchema.parse(
+      projectView(
+        saved,
+        {
+          campaignId: g.id,
+          playerId,
+          role: playerId ? "PLAYER" : "DISPLAY",
+          tokenHash: "test",
+        },
+        [],
+        null,
+      ),
+    );
+    expect(v.players[0].passive).toEqual({ kind: "necromancer", spirits: 1 });
+    expect(v.enemies[1].bound).toEqual(fallen.bound);
+    expect(v.enemies[2].bound).toEqual(spent.bound);
+  }
+  for (const link of [
+    { sourceId: other.id, rounds: 1 },
+    { sourceId: owner.id, rounds: 4 },
+    { sourceId: owner.id, rounds: -1 },
+  ]) {
+    fallen.bound = link;
+    expect(() => reload(g)).toThrow();
+  }
+  fallen.bound = { sourceId: owner.id, rounds: 2 };
+  fallen.hp = 1;
+  expect(() => reload(g)).toThrow();
+});
 
 it("recupera un élite, su reanimación gastada y un escudo parcial en mesa y controles", () => {
   const g = encounter();

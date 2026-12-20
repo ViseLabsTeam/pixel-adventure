@@ -24,7 +24,7 @@ function openChest(stop = 3, inscription = 1) {
     y: g.players[0].y,
     hp: 1,
   });
-  g.enemies[1].hp = 0;
+  for (const enemy of g.enemies.slice(1)) enemy.hp = 0;
   g = resolve(
     g,
     id,

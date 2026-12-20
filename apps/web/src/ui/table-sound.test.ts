@@ -16,11 +16,13 @@ class FakeSource {
   onended: (() => void) | null = null;
   buffer: unknown;
   starts = 0;
+  startedAt?: number;
   stops = 0;
   connect() {}
   disconnect() {}
   segment?: [number, number];
-  start(_at: number, offset: number, duration: number) {
+  start(at: number, offset: number, duration: number) {
+    this.startedAt = at;
     this.segment = [offset, duration];
     this.starts++;
   }
@@ -98,6 +100,44 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("sonidos de acciones confirmadas en la mesa", () => {
+  it("las capas comparten el reloj de la partitura y cambian de intensidad sin reiniciar", async () => {
+    const sound = await import("./table-sound");
+    sound.configureTableSounds(preferences);
+    sound.setTableTheme("ruins", "wounded");
+    await sound.unlockTableSound();
+    const audio = FakeAudioContext.instances[0];
+    const levels = () => audio.gains.map((g) => g.gain.value);
+    const level = preferences.volume * 0.34;
+    expect(levels()).toEqual([level, level, 0]);
+    expect(new Set(audio.sources.map((s) => s.startedAt)).size).toBe(1);
+    audio.currentTime = 8;
+    sound.setTableTheme("ruins", "critical");
+    expect(levels()).toEqual([level * 0.85, level, level]);
+    sound.configureTableSounds({
+      ...preferences,
+      volume: preferences.volume / 2,
+    });
+    expect(levels()).toEqual([(level * 0.85) / 2, level / 2, level / 2]);
+    sound.setTableTheme("ruins", "steady");
+    expect(levels()).toEqual([level / 2, 0, 0]);
+    expect(audio.sources.map((s) => [s.starts, s.stops])).toEqual([
+      [1, 0],
+      [1, 0],
+      [1, 0],
+    ]);
+    sound.setTableTheme("boss", "critical");
+    expect(audio.sources.map((s) => s.stops)).toEqual([1, 1, 1, 0, 0, 0]);
+    sound.configureTableSounds({ ...preferences, tableSound: false });
+    expect(audio.sources.every((s) => s.stops === 1)).toBe(true);
+    sound.configureTableSounds(preferences);
+    expect(levels().slice(-3)).toEqual([
+      0.52 * preferences.volume * 0.85,
+      0.52 * preferences.volume,
+      0.52 * preferences.volume,
+    ]);
+    sound.stopTableSounds();
+    expect(audio.sources.every((s) => s.stops === 1)).toBe(true);
+  });
   it("inicia la música solo tras desbloquear, cambia de tema sin apilar bucles y respeta el silencio", async () => {
     const sound = await import("./table-sound");
     sound.configureTableSounds(preferences);

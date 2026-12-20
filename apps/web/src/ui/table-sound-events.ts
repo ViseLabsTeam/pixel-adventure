@@ -1,8 +1,9 @@
 import { bardRelease, druidRelease } from "../animation/support-spells";
+import { necromancerRelease } from "../animation/necromancer-spells";
 import { useEffect, useRef } from "react";
 import type { GameView } from "@umbral/protocol";
 import type { Preferences } from "./shared";
-import { tableTheme } from "./table-sound-music";
+import { tableTheme, tableTension } from "./table-sound-music";
 import {
   configureTableSounds,
   setTableTheme,
@@ -21,6 +22,7 @@ const steps = {
   mage: "mageStep",
   druid: "druidStep",
   bard: "bardStep",
+  necromancer: "necromancerStep",
   paladin: "paladinStep",
 } satisfies Record<Hero, TableSoundKind>;
 export function stepSound(actor: string): TableSoundKind {
@@ -53,6 +55,11 @@ const attacks = {
     basic: ["bardBasic", bardRelease.basic],
     special: ["bardSpecial", bardRelease.special],
     ultimate: ["bardUltimate", bardRelease.ultimate],
+  },
+  necromancer: {
+    basic: ["necromancerBasic", necromancerRelease("basic")],
+    special: ["necromancerSpecial", necromancerRelease("special")],
+    ultimate: ["necromancerUltimate", necromancerRelease("ultimate")],
   },
   mage: {
     basic: ["mageBasic", 0.52],
@@ -122,6 +129,7 @@ export function attackAudio(
           : actor === "mage" ||
               actor === "druid" ||
               actor === "bard" ||
+              actor === "necromancer" ||
               (actor === "paladin" && action !== "basic")
             ? "spellDraw"
             : "steelDraw",
@@ -147,14 +155,21 @@ const cues = new Map<string, TableSoundKind>([
   ["POTION_BUFF", "buff"],
   ["POTION_CLEANSE", "cleanse"],
   ["PILLAR", "pillar"],
+  ["WALL_BREAK", "pillar"],
+  ["SPIRIT_STRIKE", "spiritStrike"],
+  ["SPIRIT_TITHE", "spiritTithe"],
   ["BOSS_SUMMONED", "boss"],
   ["BLOCK", "guard"],
   ["OPPORTUNITY", "counter"],
   ["HAZARD", "reaction"],
+  ["TRAP", "reaction"],
   ["ALARM", "alarm"],
   ["CROSS", "gate"],
   ["STATUS_DAMAGE", "ailment"],
   ["TALENT_LEARNED", "talent"],
+  ["CHARM_TAKEN", "equip"],
+  ["ABYSS_BUY", "equip"],
+  ["ABYSS_VOTE", "ready"],
 ]);
 export function boardAudio(events: readonly Event[], game: GameView) {
   const sounds = new Set<TableSoundKind>();
@@ -269,15 +284,15 @@ export function useTableSoundEvents(
       game.status !== "ACTIVE" ||
       game.paused
     )
-      setTableTheme(next);
+      setTableTheme(next, tableTension(game, next));
     // La presentación termina aunque aún no haya llegado otra revisión.
     // El cambio de sala, pausa o desconexión cancela la transición pendiente.
     const until = game.bossIntroUntil;
     if (next !== "omen" || !until) return;
-    const timer = window.setTimeout(
-      () => setTableTheme(tableTheme({ ...game, serverNow: until })),
-      until - game.serverNow,
-    );
+    const timer = window.setTimeout(() => {
+      const theme = tableTheme({ ...game, serverNow: until });
+      setTableTheme(theme, tableTension(game, theme));
+    }, until - game.serverNow);
     return () => window.clearTimeout(timer);
   }, [game, finishing]);
   useEffect(() => {

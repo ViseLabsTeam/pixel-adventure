@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { animationGraceMs, combatPresentation } from "@umbral/content";
 import type { GameView } from "@umbral/protocol";
+import { battleSpeed } from "@umbral/protocol";
 
-export function impactWindow(kind: string, remaining: number) {
+export function impactWindow(kind: string, remaining: number, speed = 1) {
   const d20 = kind === "ATTACK_D20" || kind === "ATTACK_MISS_ROLL";
   const reveal = d20
     ? combatPresentation.rollResultMs
@@ -10,8 +11,10 @@ export function impactWindow(kind: string, remaining: number) {
       ? combatPresentation.counterMs - combatPresentation.counterImpactMs
       : combatPresentation.totalMs;
   return {
-    result: Math.max(0, remaining - reveal),
-    health: d20 ? null : Math.max(0, remaining - combatPresentation.lingerMs),
+    result: Math.max(0, remaining - reveal / speed),
+    health: d20
+      ? null
+      : Math.max(0, remaining - combatPresentation.lingerMs / speed),
   };
 }
 
@@ -46,6 +49,7 @@ export function useImpactPresentation(game: GameView | null) {
       ? impactWindow(
           lastImpact.kind,
           game.animationUntil - game.serverNow - animationGraceMs,
+          game.tactical ? battleSpeed : 1,
         )
       : null;
   const result = timing?.result,

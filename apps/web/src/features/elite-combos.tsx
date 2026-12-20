@@ -8,20 +8,37 @@ const hints = [
   {
     source: "mage",
     finisher: "warrior",
+    effect: "freeze",
     title: "Explosión de hielo",
     tip: "El Guerrero golpea a un enemigo congelado por el especial del Mago. Causa 6 de daño a los enemigos vecinos.",
   },
   {
     source: "druid",
     finisher: "archer",
+    effect: "root",
     title: "Flecha de zarzas",
     tip: "La Arquera atraviesa al objetivo enredado por el especial de la Druida y alcanza hasta 3 casillas más.",
   },
   {
     source: "bard",
     finisher: "paladin",
+    effect: null,
     title: "Melodía sagrada",
     tip: "Con el Paladín vivo, el especial del Bardo otorga 8 de escudo al grupo si hace daño.",
+  },
+  {
+    source: "warrior",
+    finisher: "bard",
+    effect: "burn",
+    title: "Acorde de brasas",
+    tip: "La ulti del Guerrero quema. El básico o la ulti del Bardo consume la quemadura y suma 6 de daño al blanco y 3 a cada enemigo contiguo en cruz.",
+  },
+  {
+    source: "archer",
+    finisher: "paladin",
+    effect: "mark",
+    title: "Juicio celeste",
+    tip: "El especial de la Arquera marca. El básico o la ulti del Paladín consume la marca y suma 5 de daño al blanco y 4 al enemigo visible más cercano a dos casillas o menos.",
   },
 ] as const;
 
@@ -35,23 +52,51 @@ export function ComboHint({
   enemy?: EnemyView;
 }) {
   if (!game.dungeon) return null;
-  const pair = hints.find(
-    ({ source, finisher }) =>
-      (source === player.classId || finisher === player.classId) &&
-      [source, finisher].every((id) =>
-        game.players.some((p) => p.classId === id && p.hp > 0),
-      ),
-  );
+  // Solo mostramos estados que ya existen en el tablero público. Una orden
+  // de otro viajero aún sin resolver nunca anticipa una combinación.
+  const pairs = hints.flatMap((pair) => {
+    const { source, finisher, effect } = pair;
+    if ((effect === "burn" || effect === "mark") && !game.field) return [];
+    if (player.classId !== source && player.classId !== finisher) return [];
+    const caster = game.players.find((p) => p.classId === source);
+    if (
+      !caster ||
+      !game.players.some((p) => p.classId === finisher && p.hp > 0)
+    )
+      return [];
+    const primed =
+      player.classId === finisher &&
+      enemy &&
+      enemy.hp > 0 &&
+      enemy.effects?.some((e) => e.kind === effect && e.sourceId === caster.id);
+    return caster.hp > 0 || primed ? [{ ...pair, primed }] : [];
+  });
+  const ready = pairs.find((p) => p.primed);
+  const first = ready ?? pairs[0];
   const elite = enemy?.elite && effectSymbols[enemy.elite];
-  if (!elite && !pair) return null;
+  if (!elite && !first) return null;
   return (
     <details className="combo-hint">
       <summary>
         {elite && <span style={{ color: elite.color }}>★ {elite.name}</span>}
-        {pair && <> ✦ {pair.title}</>}
+        {first && (
+          <span data-primed={!!ready}>
+            {" "}
+            ✦ {first.title}
+            {ready && " · Preparado"}
+            {pairs.length > 1 && " +" + (pairs.length - 1)}
+          </span>
+        )}
       </summary>
       {elite && <p>{elite.detail}</p>}
-      {pair && <p>{pair.tip}</p>}
+      {pairs.map((pair) => (
+        <p key={pair.title}>
+          {pairs.length > 1 && (
+            <strong data-primed={!!pair.primed}>{pair.title} · </strong>
+          )}
+          {pair.tip}
+        </p>
+      ))}
     </details>
   );
 }
@@ -78,6 +123,20 @@ const cues = {
     icon: "melody",
     color: "#ffdd75",
   },
+  COMBO_EMBERS: {
+    pair: hints[3],
+    title: hints[3].title,
+    detail: "Guerrero + Bardo",
+    icon: "burn",
+    color: "#ff9a56",
+  },
+  COMBO_JUDGMENT: {
+    pair: hints[4],
+    title: hints[4].title,
+    detail: "Arquera + Paladín",
+    icon: "mark",
+    color: "#afeaff",
+  },
   DETONATE: {
     title: "Estallido",
     detail: "Élite explosivo",
@@ -96,7 +155,7 @@ export function comboResult(events: GameView["events"], index: number) {
   const cue = events[index];
   if (cue.kind === "COMBO_MELODY" && cue.amount)
     return "+" + cue.amount + " de escudo";
-  if (cue.kind !== "COMBO_ICE" && cue.kind !== "COMBO_PIERCE") return;
+  if (!cue.kind.startsWith("COMBO_")) return;
   let damage = 0;
   for (let i = index + 1; events[i]?.kind === "STATUS_DAMAGE"; i++) {
     if (events[i].actorId === cue.actorId) damage += events[i].amount ?? 0;

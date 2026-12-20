@@ -3,6 +3,8 @@ import { z } from "zod";
 export const SESSION_REPLACED = 4401;
 export const maxPlayers = 6;
 export const turnDurationMs = 45_000;
+export const planDurationMs = 20_000;
+export const battleSpeed = 1.5;
 export const campaignModeSchema = z.enum(["LOCAL", "ONLINE"]);
 export type CampaignMode = z.infer<typeof campaignModeSchema>;
 export const challengeSchema = z.enum([
@@ -18,10 +20,15 @@ export const createCampaignSchema = z
     challenge: challengeSchema.optional(),
     mode: campaignModeSchema.default("LOCAL"),
     dungeon: z.literal(true).optional(),
+    tactical: z.literal(true).optional(),
+    abyss: z.literal(true).optional(),
     stage: z.literal(2).optional(),
   })
   .strict()
-  .refine((v) => !v.challenge || v.dungeon === true);
+  .refine((v) => (!v.challenge && !v.tactical) || v.dungeon === true)
+  .refine(
+    (v) => !v.abyss || (v.tactical && v.dungeon && v.stage === undefined),
+  );
 export const classSchema = z.enum([
   "paladin",
   "warrior",
@@ -29,7 +36,40 @@ export const classSchema = z.enum([
   "archer",
   "druid",
   "bard",
+  "necromancer",
 ]);
+const curseSchema = z.enum(["fury", "hide", "famine"]);
+const serviceSchema = z.enum(["heal", "mana", "weapon", "chest"]);
+const stacks = z.int().nonnegative();
+export const abyssSchema = z.strictObject({
+  wave: z.int().positive(),
+  curses: z.strictObject({ fury: stacks, hide: stacks, famine: stacks }),
+  votes: z
+    .array(z.strictObject({ playerId: z.string().min(1), curse: curseSchema }))
+    .max(maxPlayers),
+  purchases: z
+    .array(
+      z.strictObject({ playerId: z.string().min(1), service: serviceSchema }),
+    )
+    .max(2 * maxPlayers),
+});
+export const abyssRankingSchema = z.strictObject({
+  best: stacks,
+  entries: z
+    .array(
+      z.strictObject({
+        wave: stacks,
+        challenge: challengeSchema,
+        classes: z.array(classSchema).min(2).max(maxPlayers),
+        mine: z.boolean(),
+      }),
+    )
+    .max(10),
+});
+export const spiritSchema = z.strictObject({
+  sourceId: z.string().min(1).max(80),
+  rounds: z.int().min(0).max(3),
+});
 export const roadChoiceSchema = z.enum([
   "potion",
   "gear",
@@ -41,7 +81,13 @@ export const roadChoiceSchema = z.enum([
   "grace",
   "risk",
 ]);
+const charmKind = z.enum(["stride", "bastion", "moon", "chalice"]);
+const charmSchema = z.strictObject({
+  kind: charmKind,
+  room: z.int().min(1).max(8),
+});
 export const roadStopSchema = z.strictObject({
+  discovery: z.enum(["crypt", "forge", "eclipse", "comet"]).optional(),
   council: z
     .strictObject({
       kind: z.enum(["merchant", "altar", "secret", "wager", "curse"]),
@@ -68,6 +114,7 @@ export const roadStopSchema = z.strictObject({
     .max(maxPlayers),
 });
 export const travelSchema = {
+  charm: charmSchema.optional(),
   coins: z.number().int().min(0).max(50).optional(),
   rune: z.string().min(1).optional(),
   boon: z.enum(["fury", "ward", "might", "grace", "bite"]).optional(),
@@ -84,7 +131,15 @@ export const wheelSchema = z.strictObject({
   startsAt: z.number().int().nonnegative(),
   endsAt: z.number().int().positive(),
 });
+const cell = {
+  x: z.number().int().min(0).max(10),
+  y: z.number().int().min(0).max(6),
+};
+const plannedCell = z.strictObject(cell);
 export const dungeonSchema = z.strictObject({
+  variant: z.enum(["veil", "ruin", "fury"]).optional(),
+  broken: z.array(plannedCell).min(1).max(77).optional(),
+  formation: z.literal(2).optional(),
   finale: z.literal(true).optional(),
   bloodPact: z.literal(true).optional(),
   cursedRooms: z.array(z.number().int().min(1).max(8)).min(1).max(8).optional(),
@@ -158,6 +213,7 @@ const passiveSchema = z.discriminatedUnion("kind", [
     targetId: z.string().min(1).nullable(),
   }),
   z.object({ kind: z.literal("bard"), targetId: z.string().min(1).nullable() }),
+  z.object({ kind: z.literal("necromancer"), spirits: z.int().min(0).max(77) }),
   z.object({
     kind: z.literal("mage"),
     reactions: z.array(
@@ -261,10 +317,90 @@ const progressViewSchema = z
     points: z.number().int().min(0).max(5),
   })
   .refine((p) => p.level === p.points + p.talents.length + 1);
+const participant = z.string().min(1).max(80);
+const front = {
+  enemyId: participant,
+  facing: z.enum(["N", "S", "E", "W"]),
+};
+export const battlefieldSchema = z.strictObject({
+  threats: z
+    .array(
+      z.strictObject({
+        ...front,
+        targetId: participant.nullable(),
+        kind: z.enum(["strike", "strong", "move", "stun", "idle", "raise"]),
+        end: plannedCell,
+      }),
+    )
+    .max(77),
+  cover: z.array(plannedCell).max(77),
+  rubble: z.array(plannedCell).max(77),
+  options: z
+    .array(
+      z.strictObject({
+        playerId: participant,
+        walls: z.array(plannedCell).max(77),
+        rear: z.array(participant).max(77),
+      }),
+    )
+    .max(maxPlayers),
+});
+export type Battlefield = z.infer<typeof battlefieldSchema>;
+const battleOrderSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("break"), ...cell }),
+  z.strictObject({
+    kind: z.literal("attack"),
+    ability: z.enum(["basic", "special", "ultimate"]),
+    targetId: participant,
+  }),
+  z.strictObject({
+    kind: z.literal("paladin"),
+    ability: z.enum(["special", "ultimate"]),
+  }),
+  z.strictObject({ kind: z.literal("revive"), targetId: participant }),
+  z.strictObject({ kind: z.literal("pass") }),
+]);
+export type BattleOrder = z.infer<typeof battleOrderSchema>;
+const sharedPlan = {
+  step: z.enum(["position", "attack", "resolve"]),
+  since: z.number().int().nonnegative(),
+  moves: z
+    .array(
+      z.strictObject({
+        playerId: participant,
+        ...cell,
+        moved: z.literal(true).optional(),
+      }),
+    )
+    .max(maxPlayers),
+  sprung: z.array(plannedCell).max(77),
+};
+// Las trampas sin detonar y las órdenes de otros jugadores solo existen en el guardado.
+export const battlePlanSchema = z.strictObject({
+  ...sharedPlan,
+  front: z.array(z.strictObject(front)).max(77).optional(),
+  traps: z.array(plannedCell).max(77),
+  orders: z
+    .array(z.strictObject({ playerId: participant, order: battleOrderSchema }))
+    .max(maxPlayers),
+  usedPotions: z.array(participant).max(maxPlayers),
+});
+const planViewSchema = z.strictObject({
+  ...sharedPlan,
+  ready: z.array(participant).max(maxPlayers),
+  options: z.array(plannedCell).max(77),
+  order: battleOrderSchema.optional(),
+  potionUsed: z.boolean(),
+});
 export const commandSchema = z.strictObject({
   commandId: z.uuid(),
   expectedRevision: z.number().int().nonnegative(),
   action: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("PLAN_MOVE"), ...cell }),
+    z.strictObject({
+      type: z.literal("PLAN_ATTACK"),
+      order: battleOrderSchema,
+    }),
     z.strictObject({ type: z.literal("START") }),
     z.strictObject({ type: z.literal("REMATCH") }),
     z.strictObject({ type: z.literal("HOST_DUEL") }),
@@ -284,7 +420,10 @@ export const commandSchema = z.strictObject({
     }),
     z.strictObject({ type: z.literal("READY_ROOM") }),
     z.strictObject({ type: z.literal("ROAD_DEAL"), choice: roadChoiceSchema }),
+    z.strictObject({ type: z.literal("ABYSS_BUY"), service: serviceSchema }),
+    z.strictObject({ type: z.literal("ABYSS_VOTE"), curse: curseSchema }),
     z.strictObject({ type: z.literal("ROAD_VOTE"), accept: z.boolean() }),
+    z.strictObject({ type: z.literal("TAKE_CHARM"), kind: charmKind }),
     z.strictObject({
       type: z.literal("LEARN_TALENT"),
       talentId: talentIdSchema,
@@ -362,6 +501,7 @@ export type EliteView = z.infer<typeof eliteSchema>;
 export const comboShieldSchema = z.number().int().min(1).max(8);
 
 export interface PlayerView {
+  charm?: z.infer<typeof charmSchema>;
   comboShield?: number;
   coins?: number;
   rune?: string;
@@ -387,6 +527,9 @@ export interface PlayerView {
     criticals?: number;
     dodges?: number;
     equipmentFound?: number;
+    counters?: number;
+    revives?: number;
+    wallsBroken?: number;
   };
   consecratedBuff?: {
     percent: z.infer<typeof consecratedPercentSchema>;
@@ -417,9 +560,13 @@ export interface ItemView {
   physicalDamage?: number;
   magicDamage?: number;
 }
+const enemyRoleSchema = z.enum(["tank", "rogue", "ranged", "support", "boss"]);
 export interface EnemyView {
+  role?: z.infer<typeof enemyRoleSchema>;
+  supportBonus?: number;
   elite?: EliteView;
   revived?: true;
+  bound?: z.infer<typeof spiritSchema>;
   lunarPhase?: 1 | 2 | 3;
   vision?: z.infer<typeof visionSchema>;
   effects?: StatusEffectView[];
@@ -432,6 +579,10 @@ export interface EnemyView {
   maxHp: number;
 }
 export interface GameView {
+  tactical?: true;
+  abyss?: z.infer<typeof abyssSchema>;
+  plan?: z.infer<typeof planViewSchema>;
+  field?: Battlefield;
   wheel?: z.infer<typeof wheelSchema>;
   dangerTiles?: { x: number; y: number }[];
   bossIntroUntil?: number;
@@ -681,6 +832,10 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
     .optional(),
   bossIntroUntil: nonnegative.optional(),
   trickUntil: nonnegative.optional(),
+  tactical: z.literal(true).optional(),
+  abyss: abyssSchema.optional(),
+  plan: planViewSchema.optional(),
+  field: battlefieldSchema.optional(),
   dangerTiles: z.array(pointSchema).max(100).optional(),
   roadStop: roadStopSchema.optional(),
   dungeon: dungeonSchema.optional(),
@@ -743,6 +898,9 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
             criticals: nonnegative.optional(),
             dodges: nonnegative.optional(),
             equipmentFound: nonnegative.optional(),
+            counters: nonnegative.optional(),
+            revives: nonnegative.optional(),
+            wallsBroken: nonnegative.optional(),
           })
           .optional(),
         stats: z.object({
@@ -780,9 +938,12 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
     .max(maxPlayers),
   enemies: z.array(
     pointSchema.extend({
+      role: enemyRoleSchema.optional(),
+      supportBonus: z.number().int().min(1).max(4).optional(),
       effects: enemyEffectsSchema.optional(),
       elite: eliteSchema.optional(),
       revived: z.literal(true).optional(),
+      bound: spiritSchema.optional(),
       vision: visionSchema.optional(),
       lunarPhase: z
         .union([z.literal(1), z.literal(2), z.literal(3)])
@@ -854,7 +1015,234 @@ export const failureSchema = z.object({
 
 export const storageErrorSchema = z.object({ message: z.string() });
 
+// El laboratorio es una simulación aislada. Ninguna de estas opciones es un comando de campaña.
+const labLevel = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+const hpPercent = z.int().min(1).max(100);
+const labKind = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
+export const labConfigSchema = z.strictObject({
+  stage: labLevel,
+  room: labLevel,
+  challenge: challengeSchema,
+  traps: z.boolean(),
+  seed: z.int().min(1).max(999999),
+  heroes: z
+    .array(
+      z.strictObject({
+        ...cell,
+        classId: classSchema,
+        hpPercent,
+        resource: z.int().min(0).max(300),
+      }),
+    )
+    .min(1)
+    .max(maxPlayers),
+  enemies: z
+    .array(
+      z.strictObject({ ...cell, kind: labKind, hpPercent, light: z.boolean() }),
+    )
+    .min(1)
+    .max(18),
+});
+export type LabConfig = z.infer<typeof labConfigSchema>;
+const adjustment = z.int().min(-10).max(10);
+const labTeamSchema = z
+  .array(
+    z.strictObject({
+      classId: classSchema,
+      damage: z.int().min(-50).max(100),
+      armor: adjustment,
+      resistance: adjustment,
+      accuracy: adjustment,
+    }),
+  )
+  .min(1)
+  .max(maxPlayers)
+  .refine((team) => new Set(team.map((h) => h.classId)).size === team.length);
+export type LabTeam = z.infer<typeof labTeamSchema>;
+const sampleCount = z.union([z.literal(10), z.literal(100), z.literal(1000)]);
+export const simulationInputSchema = z
+  .strictObject({
+    config: labConfigSchema,
+    count: sampleCount,
+    mode: z.enum(["random", "hit"]),
+    teams: z.array(labTeamSchema).min(1).max(2),
+  })
+  .refine(({ config, teams }) =>
+    teams.every((team) => team.length === config.heroes.length),
+  );
+export type SimulationInput = z.infer<typeof simulationInputSchema>;
+const tally = z.int().nonnegative();
+export const simulationViewSchema = z
+  .strictObject({
+    status: z.enum(["running", "done", "cancelled", "failed"]),
+    count: sampleCount,
+    completed: tally,
+    teams: z
+      .array(
+        z.strictObject({
+          wins: tally,
+          losses: tally,
+          limits: tally,
+          rounds: tally,
+          heroes: z
+            .array(
+              z.strictObject({
+                classId: classSchema,
+                dealt: tally,
+                taken: tally,
+                survived: tally,
+              }),
+            )
+            .min(1)
+            .max(maxPlayers),
+        }),
+      )
+      .min(1)
+      .max(2),
+  })
+  .refine(
+    ({ completed, count, teams, status }) =>
+      completed <= count &&
+      (status !== "done" || completed === count) &&
+      teams.every(
+        (t) =>
+          t.wins + t.losses + t.limits === completed &&
+          t.heroes.every((h) => h.survived <= completed),
+      ),
+  );
+export type SimulationView = z.infer<typeof simulationViewSchema>;
+export const labRollsSchema = z.strictObject({
+  attack: z.enum(["hit", "miss", "random"]),
+  defense: z.enum(["take", "dodge", "counter", "random"]),
+  d20: z.int().min(0).max(20),
+  d6: z.int().min(0).max(6),
+});
+export type LabRolls = z.infer<typeof labRollsSchema>;
+const labStep = { revision: z.int().nonnegative() };
+export const labInputSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("start"), config: labConfigSchema }),
+  z.strictObject({ type: z.literal("back"), ...labStep }),
+  z.strictObject({
+    type: z.literal("position"),
+    ...labStep,
+    commands: z
+      .array(z.strictObject({ playerId: classSchema, ...cell }))
+      .min(1)
+      .max(maxPlayers),
+  }),
+  z.strictObject({
+    type: z.literal("attack"),
+    ...labStep,
+    rolls: labRollsSchema,
+    commands: z
+      .array(
+        z.strictObject({ playerId: classSchema, order: battleOrderSchema }),
+      )
+      .min(1)
+      .max(maxPlayers),
+  }),
+]);
+export type LabInput = z.infer<typeof labInputSchema>;
+const labStats = {
+  maxHp: z.number(),
+  range: z.number(),
+  defense: z.number(),
+  resistance: z.number(),
+};
+const labFoe = {
+  ...labStats,
+  kind: labKind,
+  name: z.string(),
+  role: z.string(),
+};
+export const labCatalogSchema = z.strictObject({
+  enemies: z.array(z.strictObject(labFoe)),
+  maps: z.array(
+    z.strictObject({
+      stage: labLevel,
+      room: labLevel,
+      width: z.number(),
+      height: z.number(),
+      walls: z.array(plannedCell),
+    }),
+  ),
+  maxResource: z.number(),
+  specialCost: z.number(),
+  ultimateCost: z.number(),
+});
+export type LabCatalog = z.infer<typeof labCatalogSchema>;
+const labDamageSchema = z.strictObject({
+  actorId: participant.optional(),
+  targetId: participant,
+  kind: z.string(),
+  before: z.number(),
+  after: z.number(),
+  amount: z.number(),
+  absorbed: z.number().optional(),
+  defense: z.number().optional(),
+  flat: z.number().optional(),
+  power: z.number().optional(),
+  d20: z.number().optional(),
+  d6: z.number().optional(),
+  critical: z.boolean().optional(),
+  ability: z.enum(["basic", "special", "ultimate"]).optional(),
+  chance: z.number().optional(),
+  note: z.string().optional(),
+});
+export type LabDamage = z.infer<typeof labDamageSchema>;
+const labUnit = {
+  ...cell,
+  id: participant,
+  hp: z.number(),
+  accuracy: z.number(),
+  agility: z.number(),
+  dodge: z.number(),
+  effects: z.array(z.string()),
+};
+export const labViewSchema = z.strictObject({
+  field: battlefieldSchema.optional(),
+  broken: z.array(plannedCell).max(77).optional(),
+  token: z.uuid(),
+  revision: z.int().nonnegative(),
+  round: z.int(),
+  step: z.enum(["position", "attack", "won", "lost"]),
+  canBack: z.boolean(),
+  heroes: z.array(
+    z.strictObject({
+      ...labUnit,
+      ...labStats,
+      classId: classSchema,
+      resource: z.number(),
+      moves: z.array(plannedCell),
+      targets: z.array(
+        z.strictObject({
+          id: participant,
+          valid: z.boolean(),
+          chance: z.number(),
+          ultimate: z.boolean(),
+          area: z.array(participant),
+        }),
+      ),
+    }),
+  ),
+  enemies: z.array(
+    z.strictObject({
+      ...labFoe,
+      ...labUnit,
+      boost: z.number(),
+      bound: spiritSchema.optional(),
+    }),
+  ),
+  damage: z.array(labDamageSchema),
+  events: z.array(z.string()),
+  sprung: z.array(plannedCell),
+});
+export type LabView = z.infer<typeof labViewSchema>;
+
 export const apiResponseSchemas = {
+  "abyss-ranking": abyssRankingSchema,
+  "lab/catalog": labCatalogSchema,
+  lab: labViewSchema,
   campaigns: z.object({ session: sessionSchema, recoveryCode: z.string() }),
   join: z.object({ session: sessionSchema }),
   recover: z.object({ session: sessionSchema }),

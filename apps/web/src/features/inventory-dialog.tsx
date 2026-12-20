@@ -29,6 +29,7 @@ export function InventoryDialog({
   bagPosition,
   hasSpace,
   enabled,
+  plan,
   onConfirm,
   onCancel,
 }: {
@@ -41,6 +42,7 @@ export function InventoryDialog({
   bagPosition: number;
   hasSpace: boolean;
   enabled: boolean;
+  plan?: GameView["plan"];
   onConfirm: (action: InventoryAction) => void;
   onCancel: () => void;
 }) {
@@ -60,16 +62,20 @@ export function InventoryDialog({
     cancel.current?.focus();
     return () => element?.close();
   }, []);
-  const blocked = operation === "UNEQUIP" && !hasSpace;
+  const blocked =
+    (operation === "UNEQUIP" && !hasSpace) ||
+    (operation === "USE_ITEM" && plan?.potionUsed);
   const description =
     operation === "DISCARD_ITEM"
       ? `El objeto se eliminará de ${selection.origin === "potion" ? "tus casillas de pociones" : "tu bolsa"} y no podrá recuperarse.`
       : operation === "USE_ITEM"
-        ? item.definitionId === "tonic"
-          ? "Recuperás 6 PV y ganás +3 de daño en tus dos próximos turnos."
-          : item.definitionId === "cleanse"
-            ? "Recuperás 8 PV y eliminás veneno y raíces."
-            : "Recuperás hasta 12 PV y 100 de recurso."
+        ? blocked
+          ? "Ya usaste una poción esta ronda."
+          : item.definitionId === "tonic"
+            ? "Recuperás 6 PV y ganás +3 de daño en tus dos próximos turnos."
+            : item.definitionId === "cleanse"
+              ? "Recuperás 8 PV y eliminás veneno y raíces."
+              : "Recuperás hasta 12 PV y 100 de recurso."
         : operation === "UNEQUIP"
           ? blocked
             ? "La bolsa está llena. Liberá un espacio antes de desequipar."
@@ -157,11 +163,15 @@ export function InventoryDialog({
       <p id="inventory-dialog-description">
         {enabled
           ? description
-          : "Podés modificar el equipo en tu turno si tenés una acción disponible."}
+          : plan
+            ? "Podés modificar el equipo antes de confirmar tu posición."
+            : "Podés modificar el equipo en tu turno si tenés una acción disponible."}
       </p>
       {enabled && !blocked && (
         <p className="inventory-dialog-cost">
-          Gastás tu acción y cerrás el movimiento.
+          {plan
+            ? "Una poción por ronda. Conservás tu ataque."
+            : "Gastás tu acción y cerrás el movimiento."}
         </p>
       )}
       <div className="inventory-dialog-buttons">

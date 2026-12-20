@@ -1,8 +1,10 @@
 import { z } from "zod";
 import {
+  abyssSchema,
   classSchema,
   consecratedPercentSchema,
   dungeonSchema,
+  battlePlanSchema,
   wheelSchema,
   maxPlayers,
   turnDurationMs,
@@ -10,6 +12,7 @@ import {
   travelSchema,
   enemyEffectsSchema,
   eliteSchema,
+  spiritSchema,
   comboShieldSchema,
   playerEffectsSchema,
   fissureSchema,
@@ -42,6 +45,9 @@ export const saveSchema = z.object({
   potionSlotsVersion: z.literal(1).optional(),
   paladinShieldVersion: z.literal(1).optional(),
   dungeon: dungeonSchema.optional(),
+  tactical: z.literal(true).optional(),
+  abyss: abyssSchema.optional(),
+  plan: battlePlanSchema.optional(),
   wheel: wheelSchema.optional(),
   enemySequence: z
     .strictObject({
@@ -116,6 +122,9 @@ export const saveSchema = z.object({
             criticals: integer.optional(),
             dodges: integer.optional(),
             equipmentFound: integer.optional(),
+            counters: integer.optional(),
+            revives: integer.optional(),
+            wallsBroken: integer.optional(),
           })
           .optional(),
         consecratedBuff: z
@@ -146,6 +155,7 @@ export const saveSchema = z.object({
       effects: enemyEffectsSchema.optional(),
       elite: eliteSchema.optional(),
       revived: z.literal(true).optional(),
+      bound: spiritSchema.optional(),
       awareness: z
         .strictObject({
           facing: facingSchema,
