@@ -6,7 +6,7 @@ Estado: **despliegue público activo y flujo multijugador básico verificado**. 
 
 ## Alcance y recursos
 
-La restricción confirmada es usar únicamente planes gratuitos. El diseño conserva un solo proceso Node.js/Colyseus como autoridad y PostgreSQL durable, según la [guía del servidor persistente](despliegue-servidor-persistente.md) y la [arquitectura](arquitectura.md).
+La restricción confirmada es usar únicamente planes gratuitos. El diseño conserva un solo proceso Node.js/Colyseus como autoridad y PostgreSQL durable, según la [guía del servidor persistente](docs/despliegue-servidor-persistente.md) y la [arquitectura](docs/arquitectura.md).
 
 | Componente | Recurso previsto o existente | Responsabilidad |
 | --- | --- | --- |
@@ -47,11 +47,11 @@ La conexión de GitHub disponible durante esta preparación tiene permiso de lec
 
 ## Arranque, guardado y actualizaciones
 
-El [servidor actual](../apps/server/src/index.ts) ejecuta las migraciones antes de escuchar y restaura las campañas activas desde PostgreSQL al iniciar. Ese comportamiento implementado debe comprobarse contra Neon en el despliegue remoto.
+El [servidor actual](apps/server/src/index.ts) ejecuta las migraciones antes de escuchar y restaura las campañas activas desde PostgreSQL al iniciar. Ese comportamiento implementado debe comprobarse contra Neon en el despliegue remoto.
 
 Mantener un único proceso Node por base de datos y **desactivar autodeploy**. Una única réplica no garantiza ausencia de solapamiento durante una actualización: un proveedor puede iniciar el nuevo proceso antes de detener el anterior. Hasta implementar un lease de ownership entre procesos, las actualizaciones requieren detener y drenar el backend anterior antes de restaurar campañas en el nuevo. No actualizar durante una partida activa sin coordinar esa interrupción.
 
-Un éxito de build no verifica persistencia. La reconexión WebSocket y la recuperación durable desde PostgreSQL son comprobaciones distintas. Consultar las [buenas prácticas](buenas-practicas-desarrollo.md) antes de ejecutar pruebas que interrumpan servicios.
+Un éxito de build no verifica persistencia. La reconexión WebSocket y la recuperación durable desde PostgreSQL son comprobaciones distintas. Consultar las [buenas prácticas](docs/buenas-practicas-desarrollo.md) antes de ejecutar pruebas que interrumpan servicios.
 
 ## Límites del modo gratuito
 
@@ -79,4 +79,4 @@ Las pestañas representan clientes separados, pero no constituyen una prueba fí
 1. Probar desde celulares físicos y completar combate, loot y cambio de sala.
 2. Verificar explícitamente la idempotencia del mismo comando y la conservación de una tirada dentro del mismo turno al reconectar.
 3. Con una campaña de prueba, detener el backend y recuperarla desde Neon después del reinicio; comprobar que no se duplican acciones ni objetos. No ejecutar un redeploy superpuesto durante partidas activas.
-4. Incorporar estos archivos al repositorio con permisos de escritura. Actualizar el [estado del MVP](estado-mvp.md) únicamente con evidencia obtenida, según la [guía de documentación](documentacion.md).
+4. Incorporar estos archivos al repositorio con permisos de escritura. Actualizar el [estado del MVP](docs/estado-mvp.md) únicamente con evidencia obtenida, según la [guía de documentación](docs/documentacion.md).
