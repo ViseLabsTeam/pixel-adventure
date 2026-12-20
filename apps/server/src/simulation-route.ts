@@ -9,11 +9,9 @@ export function simulationRoute(): RequestHandler {
   let occupied = false;
   return (req, res) => {
     if (occupied) {
-      res
-        .status(429)
-        .json({
-          message: "Ya hay una simulación en curso. Probá al terminar.",
-        });
+      res.status(429).json({
+        message: "Ya hay una simulación en curso. Probá al terminar.",
+      });
       return;
     }
     const input = validateSimulation(req.body);
