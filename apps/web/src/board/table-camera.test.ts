@@ -30,6 +30,7 @@ function setup(
     grid: true,
     sound: false,
     tableSound: false,
+    homeMusic: false,
     volume: 0.3,
   };
   const game = {

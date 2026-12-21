@@ -58,15 +58,23 @@ const steps = [
   ],
 ] as const;
 
-export function PracticeButtons() {
+export function PracticeButtons({
+  onOpenChange,
+}: {
+  onOpenChange?: (open: boolean) => void;
+}) {
   const [mode, setMode] = useState<Mode>();
+  function changeMode(next?: Mode) {
+    setMode(next);
+    onOpenChange?.(!!next);
+  }
   return (
     <>
       <div className="training-links">
-        <button type="button" onClick={() => setMode("guide")}>
+        <button type="button" onClick={() => changeMode("guide")}>
           <BookOpen size={17} aria-hidden /> Cómo jugar
         </button>
-        <button type="button" onClick={() => setMode("practice")}>
+        <button type="button" onClick={() => changeMode("practice")}>
           <Crosshair size={17} aria-hidden /> Entrenar ruletas
         </button>
         <a href="/laboratorio">
@@ -77,8 +85,8 @@ export function PracticeButtons() {
         <Training
           key={mode}
           mode={mode}
-          onClose={() => setMode(undefined)}
-          onTrain={() => setMode("practice")}
+          onClose={() => changeMode()}
+          onTrain={() => changeMode("practice")}
         />
       )}
     </>

@@ -91,8 +91,12 @@ function App() {
   }
   function configure(next: Preferences) {
     setPreferences(next);
-    localStorage.setItem("umbral.preferences", JSON.stringify(next));
-    clickSound(next);
+    try {
+      localStorage.setItem("umbral.preferences", JSON.stringify(next));
+    } catch {
+      // Sin almacenamiento, la preferencia sigue vigente en esta pestaña.
+    }
+    if (next.homeMusic === preferences.homeMusic) clickSound(next);
   }
   const activeConnection = {
     ...connection,
@@ -123,7 +127,13 @@ function App() {
         </div>
       )}
       {!session ? (
-        <Home onSession={enter} />
+        <Home
+          onSession={enter}
+          preferences={preferences}
+          onMusicChange={(homeMusic) =>
+            configure({ ...preferences, homeMusic })
+          }
+        />
       ) : !connection.game ? (
         <main className="loading">
           <span className="loading-rune">✦</span>Conectando con tu mesa…

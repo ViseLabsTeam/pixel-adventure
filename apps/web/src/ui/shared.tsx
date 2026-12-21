@@ -53,6 +53,7 @@ export interface Preferences {
   vibration?: boolean;
   sound: boolean;
   tableSound: boolean;
+  homeMusic: boolean;
   volume: number;
   reducedMotion: boolean;
   grid: boolean;
@@ -62,6 +63,7 @@ const defaultPreferences: Preferences = {
   vibration: true,
   sound: false,
   tableSound: true,
+  homeMusic: true,
   volume: 0.3,
   reducedMotion: false,
   grid: true,
@@ -79,6 +81,10 @@ export function readPreferences(): Preferences {
       sound: typeof value.sound === "boolean" ? value.sound : false,
       tableSound:
         typeof value.tableSound === "boolean" ? value.tableSound : true,
+      homeMusic:
+        typeof value.homeMusic === "boolean"
+          ? value.homeMusic
+          : value.tableSound !== false,
       volume:
         typeof value.volume === "number" && Number.isFinite(value.volume)
           ? Math.max(0, Math.min(1, value.volume))
