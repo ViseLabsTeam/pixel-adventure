@@ -49,20 +49,26 @@ En cada sala aparecen **tres enemigos por viajero**, antes de sumar los refuerzo
 | 5 | 15 | 190 % | +1 | 220 % | +2 |
 | 6 | 18 | 220 % | +2 | 260 % | +2 |
 
-El [núcleo de cada sala](demo.md#expedición-por-fases) y los refuerzos de dificultad usan el porcentaje de vida de la tabla. Las tropas que completan el mínimo de tres por viajero se identifican con un número tras el nombre y tienen la mitad de sus PV base con cualquier tamaño de grupo. Después se aplica la [dificultad elegida](../rpg-cooperativo-reglas-v01.md#nivel-de-dificultad-de-la-expedición). Con cuatro viajeros en Normal, el goblin del núcleo de la primera sala tiene 32 PV y el «Goblin de las ruinas · 2» tiene 10 PV.
+El [núcleo de cada sala](demo.md#expedición-por-fases) y los refuerzos de dificultad usan el porcentaje de vida de la tabla. Las tropas que completan el mínimo de tres por viajero se identifican con un número tras el nombre y tienen la mitad de sus PV base con cualquier tamaño de grupo. Después se aplica la [dificultad elegida](../rpg-cooperativo-reglas-v01.md#nivel-de-dificultad-de-la-expedición). Con cuatro viajeros en Normal, un goblin de las ruinas tiene 32 PV si sale en el núcleo y 10 PV si sale como tropa ligera.
 
 El Rey de los Goblins, Selene, Varkhul y el Anfitrión usan las columnas de jefe. Los bonos de ataque se suman a los del golpe directo y a la [Brujería real](#la-guardia-del-rey). El daño de cada marca y la experiencia por sala se mantienen iguales para cualquier tamaño de grupo.
 
 ## Cómo leer la formación
 
+Cada fase sortea sus tropas entre los rivales de ese nivel. Siempre hay al menos un tanque, un pícaro, un tirador y un apoyo. Para cubrir las plazas restantes, en la primera fase tienen más chances de salir pícaros y tiradores. En la segunda ganan peso los tanques y en la tercera se prioriza proteger al jefe. Tanto el jefe como la [guardia del rey](#la-guardia-del-rey) conservan sus puestos.
+
+En **Ataque**, tocá un rival para leer su nombre y su rol. Cada enemigo y su [variante](../packages/content/src/enemy-variants.ts) comparten aspecto, habilidades, [afinidades](#afinidades) y vida base, pero tienen atributos de combate distintos. Cada tropa sorteada tiene una probabilidad de un tercio de salir en su versión alternativa. Pueden tocarte las dos versiones en la misma pelea.
+
 | Rol | Patio | Santuario | Forjas del Abismo |
 | --- | --- | --- | --- |
-| Tanque | Centinela del umbral | Guardián de cristal | Carcelero de hierro |
-| Pícaro | Goblin cuerpo a cuerpo | Espectro lunar | Minero de ceniza |
-| Tirador | Goblin arquero | Sirena abisal | Diablillo de lava |
-| Apoyo | Eco errante | Sauce maldito | Herrero de las brasas |
+| Tanque | Centinela del umbral / Centinela de granito | Guardián de cristal / Guardián de nácar | Carcelero de hierro / Custodio de escoria |
+| Pícaro | Goblin de las ruinas / Goblin cuchillero | Espectro lunar / Sombra de la marea | Minero de ceniza / Buscador de azufre |
+| Tirador | Goblin arquero / Ballestero goblin | Sirena abisal / Sirena de la bruma | Diablillo de lava / Diablillo de hollín |
+| Apoyo | Eco errante / Eco del vendaval | Sauce maldito / Sauce espinoso | Herrero de las brasas / Forjador de cadenas |
 
-Para dos viajeros en Normal, la primera fase reúne un tanque, dos pícaros, dos tiradores y un apoyo. En la segunda, un tanque reemplaza a un tirador. En la tercera, el jefe ocupa el lugar de ese segundo tanque. Cada viajero adicional suma un pícaro y un tirador. El tercer y el quinto viajero también suman un tanque. El cuarto y el sexto suman un apoyo.
+Antes de moverte, consultá las intenciones enemigas en **Tácticas**. El **Ballestero goblin** dispara a cuatro pasos en vez de tres, pero esquiva menos que el arquero. En el Santuario, el **Sauce espinoso** también llega a cuatro pasos y tiene menos defensa física que el sauce maldito. En las Forjas, el **Buscador de azufre** puede avanzar cuatro pasos y alcanzarte antes que el minero.
+
+El sorteo también elige casillas libres según el rol. Si un muro te cubre de los tiradores, podés aprovecharlo para atacar el frente. Si los tiradores empiezan dentro del aura de un apoyo, conviene neutralizar al apoyo primero. Cada revancha tiene un sorteo nuevo, aunque una combinación puede repetirse por azar. Reconectar conserva la pelea en curso.
 
 - **Frente.** El tanque intenta cerrarte el paso. Los pícaros buscan rodearte por los costados. Un pícaro suma 2 de daño cuerpo a cuerpo si otro enemigo vivo y sin aturdir ocupa la casilla junto a vos del lado opuesto. Evitá terminar entre dos rivales.
 - **Retaguardia.** Tiradores y apoyos móviles intentan conservar distancia al atacar. El sauce permanece fijo. Rompé su línea de tiro con un muro.

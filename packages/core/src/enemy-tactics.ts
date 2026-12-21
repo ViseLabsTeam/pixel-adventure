@@ -67,7 +67,11 @@ function canBoost(enemy: Enemy) {
   return role !== "boss" && role !== "support";
 }
 
-function inAura(game: Game, source: Point, unit: Point) {
+export function inAura(
+  game: { map: { walls: Point[] } },
+  source: Point,
+  unit: Point,
+) {
   return distance(source, unit) <= 3 && clearPath(game, source, unit);
 }
 

@@ -102,6 +102,7 @@ describe("escolta del Rey de los Goblins", () => {
       expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
     );
     delete game.dungeon!.formation;
+    delete game.dungeon!.encounterSeed;
     expect(() => validateStage(game, prototype)).not.toThrow();
     const next = act(act(game, end), end);
     expect(next.enemies).toHaveLength(1);

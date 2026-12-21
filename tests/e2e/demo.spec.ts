@@ -311,12 +311,16 @@ test("pantalla compartida, tres clases únicas, inventario y recarga", async ({
     );
   }
   await two.getByRole("button", { name: /^Especial · Corte furioso/ }).click();
-  const goblin = two
-    .locator(".target-list button")
-    .filter({ hasText: /^(?:[!?] )?Goblin de las ruinas(?! ·)/ });
-  await goblin.click();
-  await expect(goblin).toHaveAttribute("aria-pressed", "true");
-  const targetLife = goblin.locator("small");
+  // El primer tanque cubre la casilla central (4,3), junto a Bruno.
+  const front = two.locator(".target-list button").first();
+  await expect(front).toHaveText(/^Centinela (del umbral|de granito)/);
+  const enemyName = await front
+    .locator("span")
+    .first()
+    .evaluate((label) => label.firstChild!.textContent!);
+  await front.click();
+  await expect(front).toHaveAttribute("aria-pressed", "true");
+  const targetLife = front.locator("small");
   const armored = await targetLife
     .getByRole("img", { name: /^Élite Acorazado/ })
     .isVisible();
@@ -329,40 +333,46 @@ test("pantalla compartida, tres clases únicas, inventario y recarga", async ({
   await expect(attack).toBeEnabled();
   await attack.click();
   await expect(
-    two.getByRole("dialog", { name: /Atacá.*Goblin de las ruinas/ }),
+    two.getByRole("dialog", { name: "¡Atacá! " + enemyName, exact: true }),
   ).toBeVisible();
-  const order = await two.evaluateHandle((initialHp) => {
-    const trace = {
-      result: "",
-      resultAt: null as number | null,
-      healthAt: null as number | null,
-      hp: initialHp,
-    };
-    new MutationObserver(() => {
-      const dice = document.querySelector(".dice-presentation.resolved strong");
-      if (trace.resultAt === null && dice?.textContent?.includes("d20:")) {
-        trace.result = dice.textContent;
-        trace.resultAt = performance.now();
-      }
-      const targets = document.querySelector(".target-list");
-      if (!targets || trace.healthAt !== null) return;
-      // Si el golpe es letal desaparece el objetivo, y el control puede
-      // seleccionar automáticamente otro enemigo.
-      const target = [...targets.querySelectorAll("button")].find((button) =>
-        /^(?:[!?] )?Goblin de las ruinas(?! ·)/.test(button.textContent ?? ""),
-      );
-      const life = target
-        ?.querySelector("small")
-        ?.textContent?.match(/(\d+)\/\d+ vida/);
-      trace.hp = life ? Number(life[1]) : 0;
-      if (trace.hp !== initialHp) trace.healthAt = performance.now();
-    }).observe(document.body, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-    });
-    return trace;
-  }, hp);
+  const order = await two.evaluateHandle(
+    ({ initialHp, enemyName }) => {
+      const trace = {
+        result: "",
+        resultAt: null as number | null,
+        healthAt: null as number | null,
+        hp: initialHp,
+      };
+      new MutationObserver(() => {
+        const dice = document.querySelector(
+          ".dice-presentation.resolved strong",
+        );
+        if (trace.resultAt === null && dice?.textContent?.includes("d20:")) {
+          trace.result = dice.textContent;
+          trace.resultAt = performance.now();
+        }
+        const targets = document.querySelector(".target-list");
+        if (!targets || trace.healthAt !== null) return;
+        // Si el golpe es letal desaparece el objetivo, y el control puede
+        // seleccionar automáticamente otro enemigo.
+        const target = [...targets.querySelectorAll("button")].find(
+          (button) =>
+            button.querySelector("span")?.firstChild?.textContent === enemyName,
+        );
+        const life = target
+          ?.querySelector("small")
+          ?.textContent?.match(/(\d+)\/\d+ vida/);
+        trace.hp = life ? Number(life[1]) : 0;
+        if (trace.hp !== initialHp) trace.healthAt = performance.now();
+      }).observe(document.body, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      });
+      return trace;
+    },
+    { initialHp: hp, enemyName },
+  );
   const started = Date.now();
   await stopInGreen(two);
   await expect(two.locator(".dice-presentation img")).toHaveCount(2);
@@ -389,9 +399,11 @@ test("pantalla compartida, tres clases únicas, inventario y recarga", async ({
     .match(/d20: (\d+) · d6: (\d+) · (\d+) de daño final/)!
     .map(Number);
   // Primer Corte furioso con vida completa, espada inicial (+2) y sin
-  // flanqueo. El goblin tiene 1 de defensa y Acorazado añade 4.
+  // flanqueo. Acorazado añade 4 a la defensa del centinela sorteado.
   const multiplier = 1 + Math.floor((d6 - 1) / 2) * 0.25;
-  const expected = Math.floor(d20 * 1.5 * multiplier) + 2 - (armored ? 5 : 1);
+  const defense = enemyName.includes("granito") ? 4 : 2;
+  const expected =
+    Math.floor(d20 * 1.5 * multiplier) + 2 - defense - (armored ? 4 : 0);
   expect(damage).toBe(Math.max(0, expected));
   await host.screenshot({ path: "artifacts/attack-desktop.png" });
   await expect

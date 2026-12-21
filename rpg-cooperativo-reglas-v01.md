@@ -1,6 +1,6 @@
 # RPG cooperativo web — Reglas y guardado v0.4
 
-Actualizado el 20 de diciembre de 2026.
+Actualizado el 21 de diciembre de 2026.
 
 Este documento consolida las decisiones de la conversación. Las reglas marcadas como confirmadas proceden de decisiones explícitas del usuario. Las interpretaciones, recomendaciones y pendientes no se consideran reglas aprobadas. Las clases, las cifras de estadísticas y el catálogo de ítems permanecen en desarrollo.
 
@@ -25,7 +25,9 @@ La campaña por fases usa [tres niveles de tres fases](docs/demo.md#expedición-
 
 **Confirmado el 19 de diciembre de 2026.** Cada sala debe tener al menos tres enemigos por viajero. Los tanques van al frente, los pícaros intentan flanquear, los tiradores buscan mantener distancia y los apoyos potencian a sus aliados desde atrás. La presión táctica aumenta con la dificultad.
 
-En la demo, el [recuento](docs/combate-dungeon.md#dificultad-según-el-grupo) incluye a los héroes caídos y desconectados. La base es de tres enemigos por héroe más los refuerzos del nivel de dificultad. El jefe y su escolta cuentan dentro de la base, también en el desafío opcional del Anfitrión. La [composición por fase y las tácticas](docs/combate-dungeon.md#cómo-leer-la-formación) son parámetros de prueba.
+**Confirmado el 21 de diciembre de 2026.** Cada fase sortea sus enemigos entre los del nivel y los distribuye según la estrategia de cada rol. La combinación puede favorecer al grupo o complicarle el combate.
+
+En la demo, el [recuento](docs/combate-dungeon.md#dificultad-según-el-grupo) incluye a los héroes caídos y desconectados. La base es de tres enemigos por héroe más los refuerzos del nivel de dificultad. El jefe y su escolta cuentan dentro de la base, también en el desafío opcional del Anfitrión. El catálogo de variantes, el reparto entre roles y los atributos de las [formaciones](docs/combate-dungeon.md#cómo-leer-la-formación) son parámetros de prueba.
 
 ### Nivel de dificultad de la expedición
 

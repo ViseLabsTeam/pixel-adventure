@@ -128,6 +128,7 @@ describe("seguridad y recuperación del tesoro", () => {
     );
     const old = structuredClone(saved);
     delete old.dungeon!.formation;
+    delete old.dungeon!.encounterSeed;
     delete old.dungeon!.difficulty;
     old.enemies = structuredClone(party.enemies);
     old.enemies[0].hp = 7;

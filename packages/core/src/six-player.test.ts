@@ -238,6 +238,7 @@ describe("dificultad de la expedición", () => {
     const legacy = begin(1);
     delete legacy.dungeon!.difficulty;
     delete legacy.dungeon!.formation;
+    delete legacy.dungeon!.encounterSeed;
     legacy.enemies = lobby(1, 2).enemies;
     legacy.enemies[0].hp = 7;
     validateStage(legacy, prototype);
@@ -247,6 +248,7 @@ describe("dificultad de la expedición", () => {
     expect(next.dungeon?.formation).toBeUndefined();
     const second = advance(legacy);
     expect(second.dungeon?.formation).toBe(2);
+    expect(second.dungeon?.encounterSeed).toBe(1);
     expect(second.enemies).toHaveLength(18);
     expect(second.dungeon?.difficulty?.players).toBe(6);
     expect(second.enemies[0].hp).toBe(

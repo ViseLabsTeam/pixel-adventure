@@ -17,7 +17,15 @@ function fight(classes: ClassId[] = ["warrior", "mage"], roll = 1) {
   let g = createGame("test", "ABC234", prototype);
   enableDungeon(g, prototype, 1);
   for (const id of classes) g = addPlayer(g, id, id, id, prototype);
-  g = resolve(g, null, { type: "START" }, prototype, () => roll, 1000);
+  // Comparar los rasgos de élite sobre una misma formación.
+  g = resolve(
+    g,
+    null,
+    { type: "START" },
+    prototype,
+    (sides) => (sides === 2 ** 32 ? 1 : roll),
+    1000,
+  );
   for (const p of g.players) p.resource = prototype.resource.max;
   Object.assign(g.enemies[0], { x: 2, y: 3 });
   Object.assign(g.enemies[1], { x: 3, y: 3 });

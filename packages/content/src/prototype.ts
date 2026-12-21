@@ -11,6 +11,7 @@ import enemyRecipes from "../enemy-recipes.json";
 import { moonSanctuary } from "./moon-sanctuary";
 import { moonEnemies } from "./moon-enemies";
 import { forgeEnemies } from "./forge-enemies";
+import { enemyVariants } from "./enemy-variants";
 import { roadPrices, treasureCoins } from "./road-economy";
 import { moonSites } from "./moon-sites";
 import lunarPlan from "../moon-sanctuary.json";
@@ -384,6 +385,7 @@ function levelsFor(id: keyof typeof basePrototype.classes) {
 
 export const prototype = {
   ...basePrototype,
+  enemyVariants,
   roadPrices,
   treasureCoins,
   progression: {

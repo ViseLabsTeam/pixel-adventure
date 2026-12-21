@@ -4,6 +4,7 @@ import { addEvent } from "./combat";
 import { same } from "./targeting";
 import { partyLimit } from "./party";
 import { squad } from "./squad";
+import { fillEncounter } from "./encounter";
 import { validBossVariant, type BossVariant } from "./boss-variants";
 import {
   waveAttackBonus,
@@ -27,6 +28,7 @@ export type Challenge = keyof typeof challenges;
 export interface Dungeon {
   variant?: BossVariant;
   formation?: 2;
+  encounterSeed?: number;
   broken?: Point[];
   finale?: true;
   bloodPact?: true;
@@ -226,16 +228,12 @@ export function scaledEnemyHp(
   return Math.round((partyHp * challenges[challenge].hpPercent) / 100);
 }
 
-function roster(
-  stage: Stage,
-  room: Room,
-  content: Content,
-  challenge: Challenge,
-  difficulty?: Difficulty,
-  finale = false,
-  squadSize?: number,
-  abyss?: Game["abyss"],
-): Enemy[] {
+function roster(game: Game, content: Content): Enemy[] {
+  const stage = game.stage!;
+  const { room, difficulty, finale, formation, encounterSeed } = game.dungeon!;
+  const squadSize = formation && game.players.length;
+  const abyss = game.status === "LOBBY" ? undefined : game.abyss;
+  const challenge = encounterChallenge(game);
   const rules = challenges[challenge];
   const templates =
     stage === 3
@@ -278,8 +276,9 @@ function roster(
     );
     return { ...enemy, maxHp, hp: maxHp };
   }
-  const formation = finale ? ["host"] : layouts[stage][room - 1];
-  const enemies = formation.map((kind, index) => {
+  const fixed =
+    encounterSeed !== undefined && room !== 3 ? [] : layouts[stage][room - 1];
+  const enemies = (finale ? ["host"] : fixed).map((kind, index) => {
     const [x, y] = positions[index];
     return spawn(kind, x, y);
   });
@@ -290,16 +289,27 @@ function roster(
   }
   const [rogue, ranged] = layouts[stage][0];
   const [tank, support] = layouts[stage][1];
+  const kinds = { tank, rogue, ranged, support };
+  const map = roomMap(room, stage);
+  if (encounterSeed !== undefined) {
+    fillEncounter(enemies, {
+      seed: encounterSeed,
+      stage,
+      room,
+      players: game.players.length,
+      reinforcements: rules.reinforcements,
+      kinds,
+      variants: content.enemyVariants,
+      map,
+      spawn,
+    });
+    return enemies;
+  }
+  // El Abismo y las salas guardadas sin semilla usan la distribución original.
   const formationPlan =
     squadSize === undefined
       ? undefined
-      : squad(
-          room,
-          squadSize,
-          { tank, rogue, ranged, support },
-          roomMap(room, stage).walls,
-          enemies,
-        );
+      : squad(room, squadSize, kinds, map.walls, enemies);
   for (const [i, unit] of (formationPlan?.additions ?? []).entries()) {
     const enemy = spawn(unit.kind, unit.x, unit.y, true);
     enemies.push({
@@ -326,9 +336,9 @@ function roster(
     if (sovereign) enemies[0].name = sovereign;
     waveReinforcements(
       abyss.wave,
-      roomMap(room, stage),
+      map,
       enemies,
-      { tank, rogue, ranged, support },
+      kinds,
       spawn,
       rules.reinforcements,
     );
@@ -338,21 +348,29 @@ function roster(
 
 // La primera sala se crea antes de que se unan los jugadores. Al iniciar
 // y al cambiar de fase siempre se parte de las plantillas originales.
-export function prepareDungeonEnemies(game: Game, content: Content) {
+export function prepareDungeonEnemies(
+  game: Game,
+  content: Content,
+  dice: Dice | undefined,
+) {
   const d = game.dungeon!;
   const difficulty = difficultyFor(game.players.length);
   if (difficulty) d.difficulty = difficulty;
   if (game.status !== "LOBBY") d.formation = 2;
-  game.enemies = roster(
-    game.stage!,
-    d.room,
-    content,
-    encounterChallenge(game),
-    difficulty,
-    d.finale,
-    d.formation && game.players.length,
-    game.status === "LOBBY" ? undefined : game.abyss,
-  );
+  if (game.status !== "LOBBY" && !game.abyss) {
+    const seed = dice?.(2 ** 32);
+    requireRule(
+      seed !== undefined && validSeed(seed),
+      "INVALID_ROLL",
+      "La tirada de formación no es válida.",
+    );
+    d.encounterSeed = seed;
+  }
+  game.enemies = roster(game, content);
+}
+
+function validSeed(seed: number) {
+  return Number.isInteger(seed) && seed >= 1 && seed <= 2 ** 32;
 }
 
 function prepareRoom(
@@ -360,6 +378,7 @@ function prepareRoom(
   content: Content,
   stage: Stage,
   room: Room,
+  dice: Dice | undefined,
   challenge = game.dungeon?.challenge,
   finale = false,
 ) {
@@ -374,7 +393,7 @@ function prepareRoom(
     ...(challenge && { challenge }),
   };
   game.map = roomMap(room, stage);
-  prepareDungeonEnemies(game, content);
+  prepareDungeonEnemies(game, content, dice);
   game.chests = [];
   game.interactables = [];
   game.zones = [];
@@ -416,7 +435,7 @@ export function enableDungeon(
     "INVALID_CHALLENGE",
     "La dificultad no está disponible.",
   );
-  prepareRoom(game, content, stage, 1, challenge);
+  prepareRoom(game, content, stage, 1, undefined, challenge);
 }
 
 export function dungeonSpawn(slot: number) {
@@ -426,12 +445,12 @@ export function dungeonSpawn(slot: number) {
 export function prepareWave(game: Game, content: Content) {
   const { wave } = game.abyss!;
   const { stage, room } = waveLayout(wave);
-  prepareRoom(game, content, stage, room);
+  prepareRoom(game, content, stage, room, undefined);
   game.round = 1;
   game.activePlayerId = game.players[0].id;
 }
 
-export function beginFinale(game: Game, content: Content) {
+export function beginFinale(game: Game, content: Content, dice: Dice) {
   const d = game.dungeon;
   requireRule(
     game.status === "WON" &&
@@ -444,7 +463,7 @@ export function beginFinale(game: Game, content: Content) {
     "La última apuesta solo se abre al salir de las Forjas.",
   );
   game.status = "ACTIVE";
-  prepareRoom(game, content, 3, 3, d.challenge, true);
+  prepareRoom(game, content, 3, 3, dice, d.challenge, true);
   game.round = 1;
   game.activePlayerId = game.players[0].id;
   addEvent(
@@ -577,7 +596,12 @@ export function rollTreasure(
   return ids[roll - 1];
 }
 
-export function readyRoom(game: Game, player: Player, content: Content) {
+export function readyRoom(
+  game: Game,
+  player: Player,
+  content: Content,
+  dice: Dice,
+) {
   const d = game.dungeon!;
   requireRule(
     d.claimed.includes(player.id),
@@ -596,7 +620,7 @@ export function readyRoom(game: Game, player: Player, content: Content) {
   }
   const stage = d.room === 3 ? (game.stage === 1 ? 2 : 3) : game.stage!;
   const room = d.room === 3 ? 1 : d.room === 1 ? 2 : 3;
-  prepareRoom(game, content, stage, room);
+  prepareRoom(game, content, stage, room, dice);
   game.round = 1;
   game.activePlayerId = game.players[0].id;
   addEvent(
@@ -612,6 +636,13 @@ export function validateDungeon(game: Game, content: Content) {
     requireRule(ok, "INCOMPATIBLE_SAVE", "La sala guardada es incompatible.");
   }
   checkSave(validBossVariant(game));
+  if (d.encounterSeed !== undefined)
+    checkSave(
+      validSeed(d.encounterSeed) &&
+        d.formation === 2 &&
+        !game.abyss &&
+        !game.labDamage,
+    );
   if (game.abyss) {
     const layout = waveLayout(game.abyss.wave);
     checkSave(
@@ -716,16 +747,7 @@ export function validateDungeon(game: Game, content: Content) {
     game.players.length > 2
   )
     checkSave(!!d.difficulty);
-  const formation = roster(
-    game.stage!,
-    d.room,
-    content,
-    encounterChallenge(game),
-    d.difficulty,
-    d.finale,
-    d.formation && game.players.length,
-    game.status === "LOBBY" ? undefined : game.abyss,
-  );
+  const formation = roster(game, content);
   // Las partidas que ya estaban ante el rey solitario mantienen su formación.
   const throne = game.stage === 1 && d.room === 3;
   const enemies =
@@ -747,7 +769,8 @@ export function validateDungeon(game: Game, content: Content) {
         return (
           !!e &&
           e.id === t.id &&
-          (!game.abyss || e.name === t.name) &&
+          ((!game.abyss && d.encounterSeed === undefined) ||
+            e.name === t.name) &&
           e.archetypeId === t.archetypeId &&
           (!d.formation ||
             (e.range === t.range &&

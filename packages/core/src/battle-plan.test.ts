@@ -16,6 +16,7 @@ import {
 import { applyEffect } from "./status-effects";
 import { focused } from "./passives";
 import { nextOrder } from "./battle-plan";
+import { captureFront } from "./battlefield";
 
 function step(g: Game, id: string | null, action: Action, now = 1000) {
   const next = resolve(g, id, action, prototype, () => 1, now);
@@ -33,7 +34,14 @@ function start(
   enableDungeon(g, prototype, 1, challenge);
   g.tactical = true;
   for (const id of heroes) g = addPlayer(g, id, id, id, prototype);
-  return step(g, null, { type: "START" });
+  g = step(g, null, { type: "START" });
+  // Ordenar el ataque al goblin requiere que quede a tiro desde la salida.
+  const goblin = g.enemies.find((e) => e.id === "goblin")!;
+  const tank = g.enemies.find((e) => e.x === 4 && e.y === 3)!;
+  Object.assign(tank, { x: goblin.x, y: goblin.y });
+  Object.assign(goblin, { x: 4, y: 3 });
+  g.plan!.front = captureFront(g);
+  return g;
 }
 
 const move = (g: Game, id: string, x: number, y: number) =>
@@ -182,6 +190,9 @@ it("un caído por trampa se puede revivir sin concederle una orden extra", () =>
 it("respeta los asientos al disparar y reasigna el blanco eliminado sin repetir el ataque", () => {
   const g = start();
   g.enemies[0].hp = 1;
+  // El mago necesita un segundo blanco al alcance desde (3,3).
+  Object.assign(g.enemies[1], { x: 4, y: 4 });
+  g.plan!.front = captureFront(g);
   const attack = advance(move(g, "mage", 3, 3));
   const waiting = order(attack, "mage", basic);
   expect(planView(waiting, "mage")!.order).toEqual(basic);

@@ -31,8 +31,35 @@ test("el ataque enemigo muestra el resultado antes de cambiar la vida", async ({
     await expect(second).toBeEnabled();
     await expect(board).toHaveAttribute("data-board-status", "ready");
 
-    // Sin mover a nadie, al cerrar la primera ronda sólo llega el segundo
-    // arquero. Observamos ambas barras antes de dar paso a los enemigos.
+    // Según la formación, los rivales pueden tardar una ronda en acercarse.
+    const wheel = host.locator(".combat-wheel--mini .wheel-heading");
+    // El botón cambia de nombre durante la esquiva. Consultar su estado sin
+    // esperar a que vuelva a aparecer «Finalizar turno» tras la ruleta.
+    const nextTurn = paladin.locator(".controller-footer .end-turn:enabled");
+    const ready = async () =>
+      (await wheel.isVisible()) || (await nextTurn.isVisible());
+    await second.click();
+    await expect.poll(ready).toBe(true);
+    if (!(await wheel.isVisible())) {
+      await first.click();
+      await second.click();
+    }
+    await expect(wheel).toContainText("Esquive · ");
+    const attacker = (await wheel.locator("span").innerText()).replace(
+      /^Esquive · /,
+      "",
+    );
+    const name = await wheel.locator("strong").innerText();
+    expect(["Ada", "Bruno"]).toContain(name);
+    const phone = name === "Ada" ? paladin : warrior;
+    const victim = host
+      .locator("[data-player-id]")
+      .filter({ has: host.getByRole("heading", { name, exact: true }) });
+    const id = (await victim.getAttribute("data-player-id"))!;
+    await expect(
+      phone.getByRole("dialog", { name: "¡Esquivá! " + attacker, exact: true }),
+    ).toBeVisible();
+    // Medir el primer ataque antes de que una segunda ruleta pueda cambiar los PV.
     const trace = await host.evaluateHandle(() => {
       const life = () =>
         Object.fromEntries(
@@ -58,7 +85,7 @@ test("el ataque enemigo muestra el resultado antes de cambiar la vida", async ({
       };
       const observe = () => {
         const roll = document.querySelector('[data-testid="table-dice"]');
-        if (roll) {
+        if (roll && order.resultAt === null) {
           order.actor = roll.querySelector(
             ".table-dice-content > strong",
           )!.textContent!;
@@ -91,35 +118,24 @@ test("el ataque enemigo muestra el resultado antes de cambiar la vida", async ({
       });
       return { order, life };
     });
-    await second.click();
-    const wheel = host.locator(".combat-wheel--mini .wheel-heading");
-    await expect(wheel).toContainText("Goblin arquero · 2");
-    const name = await wheel.locator("strong").innerText();
-    expect(["Ada", "Bruno"]).toContain(name);
-    const phone = name === "Ada" ? paladin : warrior;
-    const victim = host
-      .locator("[data-player-id]")
-      .filter({ has: host.getByRole("heading", { name, exact: true }) });
-    const id = (await victim.getAttribute("data-player-id"))!;
-    await expect(
-      phone.getByRole("dialog", { name: /Esquivá.*Goblin arquero · 2/ }),
-    ).toBeVisible();
     // Dejar vencer el esquive produce un ataque real, incluso si la armadura lo bloquea.
-    await expect(board).toHaveAttribute("aria-label", /Ronda 2/, {
-      timeout: 30_000,
-    });
-    await expect(first).toBeEnabled({ timeout: 30_000 });
+    await expect
+      .poll(() => trace.evaluate(({ order }) => order.resultAt))
+      .not.toBeNull();
+    await expect(host.getByTestId("table-dice")).toBeHidden();
+    await expect.poll(ready).toBe(true);
     const { before, actor, dice, healthAt, resultAt, result, after } =
       await trace.evaluate(({ order, life }) => ({
         ...order,
         after: life(),
       }));
-    expect(actor).toBe("Goblin arquero · 2 lanza los dados");
+    expect(actor).toBe(attacker + " lanza los dados");
     expect(dice).toEqual(["20", "6"]);
     expect(resultAt).not.toBeNull();
     expect(before[id]).toBeGreaterThan(0);
+    expect(result).toContain(attacker + " inflige");
     const hit = result.match(
-      /Goblin arquero · 2 inflige (\d+) a (Ada|Bruno)\./,
+      /inflige (\d+)(?: de daño mágico)? a (Ada|Bruno)\./,
     );
     expect(hit?.[2]).toBe(name);
     const damage = Number(hit![1]);

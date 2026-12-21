@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { attackPreview } from "@umbral/core";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import {
   commandSchema,
@@ -138,6 +139,7 @@ it("preserva el plazo, el secreto de las trampas y las órdenes al confirmar en 
   expect(initial.plan!.traps.length).toBeGreaterThan(0);
   for (const s of [a, b, host]) {
     const v = await view(s);
+    expect(v.dungeon).not.toHaveProperty("encounterSeed");
     expect(v.dangerTiles).toEqual([]);
     expect(v.plan).not.toHaveProperty("traps");
     expect(v.plan).not.toHaveProperty("orders");
@@ -150,6 +152,8 @@ it("preserva el plazo, el secreto de las trampas y las órdenes al confirmar en 
   const partial = await read();
   expect(partial.turnDeadlineAt).toBe(initial.turnDeadlineAt);
   expect(partial.plan!.traps).toEqual(initial.plan!.traps);
+  expect(partial.dungeon?.encounterSeed).toBe(initial.dungeon?.encounterSeed);
+  expect(partial.enemies).toEqual(initial.enemies);
   await expect(
     send(a, request(initial.revision, move(one))),
   ).rejects.toMatchObject({ code: "ALREADY_PLANNED" });
@@ -174,7 +178,8 @@ it("preserva el plazo, el secreto de las trampas y las órdenes al confirmar en 
   const order = {
     kind: "attack",
     ability: "basic",
-    targetId: attack.enemies[0].id,
+    targetId: attack.enemies.find((e) => attackPreview(attack, one, e).valid)!
+      .id,
   };
   const fire = request(attack.revision, { type: "PLAN_ATTACK", order });
   const first = await send(a, fire);
