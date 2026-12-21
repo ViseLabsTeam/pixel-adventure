@@ -93,9 +93,11 @@ Los cofres, árboles, escaleras y otros elementos visibles en el PNG del patio l
 1. Abrí [Animaciones](http://127.0.0.1:8088/animaciones) en otra pestaña con la demo de Docker en ejecución. Elegí un personaje y una animación del catálogo.
 2. Pausá, reiniciá, cambiá la velocidad o mové la línea de tiempo para revisar el gesto. En el ataque básico del goblin arquero o del Eco errante, apuntá a distintas casillas y activá o desactivá los efectos para aislar el gesto del proyectil.
 3. Con el [goblin arquero](../assets/enemigos/goblin_archer/README.md#comparación-en-el-visor), compará **Original** y **En juego**. Las vistas sincronizadas muestran las poses originales y las refinadas en Canvas para la partida. Revisá el reposo y la caminata de perfil, hacia arriba y hacia abajo. Usá el control de reflejo para mirar a la izquierda en las vistas laterales.
-4. Probá el ataque básico del arquero sobre una casilla vecina y otra lejana. Comprobá en la vista **En juego** que la punta de la flecha llegue al centro de la casilla elegida.
+4. Probá el ataque básico del arquero sobre una casilla vecina y otra lejana. Comprobá en la vista **En juego** que la punta de la flecha llegue al centro de la casilla elegida. Para el tiro hacia arriba, el [tablero](../apps/web/src/board/archer-art.ts) reserva cuadros de 192 × 192 px para que se vea la punta desde el inicio.
 5. Abrí el [goblin de las ruinas](http://127.0.0.1:8088/animaciones?personaje=goblin) y compará **Original** y **En juego** para el reposo y el ataque. La caminata lateral solo tiene la vista **En juego**. Elegí una de las cuatro casillas vecinas y pausá el ataque a los 250 ms para revisar el destello de acierto. El tablero muestra el resultado al terminar los 440 ms.
 6. También podés elegir un GIF local para verlo al lado. El GIF se reproduce en su propio bucle, independiente de los controles de las vistas sincronizadas.
+
+En reposo y caminata lateral, **Mirar a la izquierda** permite revisar el reflejo de todas las clases, incluidas la druida, el bardo y el nigromante. Para ver el margen que deja el [visor](../apps/web/src/preview/studio.tsx) a los efectos, apuntá al borde superior o inferior con el mago, el Eco errante o el goblin arquero. El margen conserva las mismas casillas de destino.
 
 La vista previa descarta el GIF cuando cambiás la selección o salís. La comparación no guarda cambios en el catálogo ni en la partida. Para incorporar una variante al juego hace falta aprobación explícita.
 
@@ -103,13 +105,15 @@ La vista previa descarta el GIF cuando cambiás la selección o salís. La compa
 
 En el [visor del mago](http://127.0.0.1:8088/animaciones?personaje=mage) compará **Original** y **En juego** para revisar las [siete animaciones aprobadas](../assets/mago/README.md#tablero-y-visor). El tablero usa iluminación refinada y efectos de fuego, hielo y electricidad que parten de la mano hacia la casilla objetivo. La asignación a básico, especial y ulti sigue siendo temporal.
 
-En el [visor del guerrero](http://127.0.0.1:8088/animaciones?personaje=warrior) compará **Original** y **En juego** para revisar las [animaciones aprobadas](../assets/guerrero/README.md#tablero-y-visor). En la ulti, el guerrero gira la espada, la baja, la clava y la retira sin saltar. Un frente de fuego avanza desde la grieta hasta el objetivo, estalla y deja brasas. La caminata lateral sigue siendo provisional.
+En el [visor del guerrero](http://127.0.0.1:8088/animaciones?personaje=warrior) compará **Original** y **En juego** para revisar las [animaciones aprobadas](../assets/guerrero/README.md#tablero-y-visor). La [caminata lateral](../assets/guerrero/README.md#caminata-lateral) reproduce 32 cuadros de perfil en dos segundos por casilla. En la ulti, el guerrero gira la espada, la baja, la clava y la retira sin saltar. Un frente de fuego avanza desde la grieta hasta el objetivo, estalla y deja brasas.
 
 ### Paladín y arquera en juego
 
 El tablero incorpora las siete animaciones aprobadas de cada clase. Abrí el [paladín](http://127.0.0.1:8088/animaciones?personaje=paladin) o la [arquera](http://127.0.0.1:8088/animaciones?personaje=archer) y compará **Original** y **En juego** para revisar el reposo, las tres caminatas y los tres ataques. En el visor podés activar y desactivar los efectos añadidos. Los GIF originales se conservan intactos y la asignación a básico, especial y ulti sigue siendo provisional.
 
-En el [paladín](../assets/paladin/README.md#tablero-y-visor), solo el básico se dirige a una casilla. El especial y la ulti tienen áreas distintas centradas en el personaje, según las [reglas de la demo](demo.md#habilidades-del-paladín). La ulti conserva el gesto de `ulti.gif` y añade una carga eléctrica en el escudo, escombros al golpear el suelo y dos ondas expansivas doradas completas.
+En el [paladín](../assets/paladin/README.md#tablero-y-visor), solo el básico se dirige a una casilla. El especial y la ulti tienen áreas distintas centradas en el personaje, según las [reglas de la demo](demo.md#habilidades-del-paladín). Al terminar el [especial](../apps/web/src/animation/paladin.ts), el paladín invierte el gesto inicial y mantiene el escudo delante del cuerpo. La ulti conserva el gesto de `ulti.gif` y añade una carga eléctrica en el escudo, escombros al golpear el suelo y dos ondas expansivas doradas completas.
+
+En el especial y la ulti de la [arquera](../apps/web/src/animation/ranger.ts), la mano y el arco se reconstruyen con poses de la misma secuencia. Apuntá hacia abajo y pausá después de la suelta para comprobar que el arco siga en la mano y que no queden restos del disparo horizontal.
 
 ### Druida y bardo
 

@@ -16,12 +16,13 @@ const contact: Record<string, number> = {
 
 // La postura y el apoyo salen de las hojas originales. Las ráfagas
 // incrustadas se sustituyen por los cuadros limpios del mismo movimiento.
-function cleanFrame(action: string, n: number) {
+function cleanFrame(action: string, n: number, count: number) {
   if (action === "basic") {
     if (n >= 18 && n < 28) return 28;
     if (n >= 40 && n < 51) return 51;
   }
-  if (action === "special" && n >= 18 && n < 163) return 17;
+  // Sostener la guardia y desandar el gesto inicial para conservar el escudo.
+  if (action === "special") return min(n, 17, count - 1 - n);
   if (action === "ultimate") {
     if (n >= 62 && n < 97) return 60;
     if (n >= 103 && n < 205) return 102;
@@ -234,7 +235,7 @@ export function renderPaladin(
   );
   ctx.scale(flip, 1);
   ctx.imageSmoothingEnabled = false;
-  drawClip(ctx, clip, ms, cleanFrame(action, n));
+  drawClip(ctx, clip, ms, cleanFrame(action, n, clip.delays.length));
   ctx.restore();
   const reflection = ultimate
     ? windowAt(t, 0.53, 0.55, 0.59, 0.66) + windowAt(t, 0.66, 0.68, 0.72, 0.81)

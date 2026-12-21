@@ -57,8 +57,15 @@ export function prepareArcher(scene: Phaser.Scene) {
       sheet.height !== 256
     )
       continue;
-    addPoseAtlas(scene, clips, archerId, action, delays, (ctx, ms) =>
-      drawArcherPose(ctx, { sheet, action, delays }, ms),
+    addPoseAtlas(
+      scene,
+      clips,
+      archerId,
+      action,
+      delays,
+      (ctx, ms) => drawArcherPose(ctx, { sheet, action, delays }, ms),
+      // En la primera pose la punta llega 94 px por encima del centro.
+      action === "basicUp" ? 192 : undefined,
     );
   }
   return clips;

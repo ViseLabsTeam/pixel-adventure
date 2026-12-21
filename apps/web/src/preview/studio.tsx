@@ -207,6 +207,11 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
   const rows = expanded ? 9 : 5;
   const plan =
     action === "basic" ? flightPlan(id, center, target, 1) : undefined;
+  // Los destellos pueden extenderse hasta 58 px desde el centro de una
+  // casilla del borde. El margen amplía el lienzo sin agregar destinos.
+  const margin = !full && (spell || plan) ? 24 : 0;
+  const width = 630 + 2 * margin;
+  const height = rows * 70 + 2 * margin;
   const direction = plan?.action ?? action;
   useEffect(() => {
     if (single) return;
@@ -326,16 +331,13 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
                 )}
                 <div
                   className="stage"
-                  style={
-                    expanded
-                      ? {
-                          aspectRatio: "1",
-                          gridTemplateRows: "repeat(9, 1fr)",
-                          maxWidth: "min(630px, 67vh)",
-                          marginInline: "auto",
-                        }
-                      : undefined
-                  }
+                  style={{
+                    aspectRatio: `${width} / ${height}`,
+                    padding: `${(margin / width) * 100}%`,
+                    gridTemplateRows: `repeat(${rows}, 1fr)`,
+                    maxWidth: expanded ? "min(630px, 67vh)" : undefined,
+                    marginInline: "auto",
+                  }}
                 >
                   {Array.from({ length: rows * 9 }, (_, i) => {
                     const x = i % 9,
@@ -384,8 +386,8 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
                   })}
                   {clip || single ? (
                     <canvas
-                      width={630}
-                      height={rows * 70}
+                      width={width}
+                      height={height}
                       ref={draft ? refined : canvas}
                       aria-label={
                         draft
@@ -494,7 +496,7 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
                 ))}
               </select>
             )}
-            {compare && (action === "idle" || action === "walk") && (
+            {(action === "idle" || action === "walk") && (
               <label>
                 <input
                   type="checkbox"
@@ -558,11 +560,6 @@ function Viewer({ id, action }: { id: Actor; action: string }) {
         <p>
           Elegí una casilla vecina en «En juego». Desactivá «Efectos» para
           revisar el movimiento de la espada.
-        </p>
-      )}
-      {warrior && action === "walk" && (
-        <p>
-          La caminata lateral usa temporalmente la vista frontal del guerrero.
         </p>
       )}
       {!full && spell && (
