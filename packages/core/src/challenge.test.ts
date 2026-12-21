@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { prototype } from "@umbral/content/prototype";
+import { prototype, spawnEnemy } from "@umbral/content/prototype";
 import {
   addPlayer,
   createGame,
@@ -7,9 +7,14 @@ import {
   resolve,
   validateStage,
   type Action,
+  type Content,
   type Game,
 } from "./index";
-import { dungeonAttackBonus, type Challenge } from "./dungeon";
+import {
+  dungeonAttackBonus,
+  prepareDungeonEnemies,
+  type Challenge,
+} from "./dungeon";
 import { enemyRole } from "./enemy-tactics";
 import { applyEffect } from "./status-effects";
 
@@ -59,6 +64,7 @@ function advance(game: Game) {
 
 function checkFormation(game: Game) {
   expect(game.dungeon?.formation).toBe(2);
+  expect(game.dungeon?.encounterSeed).toEqual(expect.any(Number));
   const all = [...game.players, ...game.enemies, ...game.map.walls];
   expect(new Set(all.map(({ x, y }) => x + "," + y)).size).toBe(all.length);
   expect(
@@ -72,16 +78,146 @@ function checkFormation(game: Game) {
   expect(group("boss")).toHaveLength(game.dungeon?.room === 3 ? 1 : 0);
   if (game.dungeon?.room === 3) expect(enemyRole(game.enemies[0])).toBe("boss");
   const tanks = group("tank");
-  expect(tanks.length).toBeGreaterThan(0);
+  expect(tanks.some((e) => e.x === 4 && e.y === 3)).toBe(true);
+  expect(tanks.every((e) => e.x >= 4 && e.x <= 5)).toBe(true);
   const front = Math.max(...tanks.map((e) => e.x));
   for (const role of ["support", "ranged"] as const) {
     const rear = group(role);
     expect(rear.length).toBeGreaterThan(0);
-    expect(rear.every((e) => e.x > front)).toBe(true);
+    expect(rear.every((e) => e.x >= 6 && e.x > front)).toBe(true);
   }
-  expect(group("rogue").some((e) => e.y !== 3)).toBe(true);
+  const rogues = group("rogue");
+  expect(rogues.length).toBeGreaterThan(0);
+  expect(
+    rogues.every((e) => e.id.startsWith("royal-") || Math.abs(e.y - 3) >= 2),
+  ).toBe(true);
+  if (rogues.length > 1) {
+    expect(rogues.some((e) => e.y < 3)).toBe(true);
+    expect(rogues.some((e) => e.y > 3)).toBe(true);
+  }
   validateStage(game, prototype);
 }
+
+describe("sorteo de la expedición", () => {
+  it("recupera la formación 2 sin semilla hasta la próxima fase", () => {
+    const legacy = begin("normal");
+    delete legacy.dungeon!.encounterSeed;
+    const troops = [
+      spawnEnemy("sentinel", 4, 2, "squad-1-1-1"),
+      spawnEnemy("goblin", 5, 1, "squad-1-1-2"),
+      spawnEnemy("goblin-archer", 6, 4, "squad-1-1-3"),
+      spawnEnemy("wisp", 7, 3, "squad-1-1-4"),
+    ];
+    for (const e of troops) e.hp = e.maxHp = Math.round(e.maxHp / 2);
+    legacy.enemies = [...lobby("normal").enemies, ...troops];
+    Object.assign(legacy.enemies[0], { x: 3, hp: 2 });
+    validateStage(legacy, prototype);
+    const next = end(legacy);
+    expect(next.enemies).toEqual(legacy.enemies);
+    expect(next.dungeon).not.toHaveProperty("encounterSeed");
+    checkFormation(advance(legacy));
+  });
+
+  it("sortea al iniciar y conserva la formación al confirmar posiciones", () => {
+    const party = lobby("normal");
+    party.tactical = true;
+    expect(party.dungeon).not.toHaveProperty("encounterSeed");
+    let rolls = 0;
+    function draw(sides: number) {
+      if (sides !== 2 ** 32) return 1;
+      rolls++;
+      return 123456;
+    }
+    const enter = () =>
+      resolve(party, null, { type: "START" }, prototype, draw, 1000);
+    const game = enter();
+    expect(game.dungeon?.encounterSeed).toBe(123456);
+    const { id, x, y } = game.players[0];
+    const next = resolve(
+      structuredClone(game),
+      id,
+      { type: "PLAN_MOVE", x, y },
+      prototype,
+      draw,
+      2000,
+    );
+    expect(rolls).toBe(1);
+    expect(next.enemies).toEqual(game.enemies);
+    expect(enter().enemies).toEqual(game.enemies);
+    const tampered = structuredClone(game);
+    tampered.dungeon!.encounterSeed = 1;
+    expect(() => validateStage(tampered, prototype)).toThrow(
+      expect.objectContaining({ code: "INCOMPATIBLE_SAVE" }),
+    );
+  });
+
+  it("rechaza una tirada inválida sin iniciar ni modificar el lobby", () => {
+    const waiting = lobby("normal");
+    const before = structuredClone(waiting);
+    for (const seed of [0, 1.5, 2 ** 32 + 1, NaN]) {
+      expect(() =>
+        resolve(waiting, null, { type: "START" }, prototype, () => seed),
+      ).toThrow(expect.objectContaining({ code: "INVALID_ROLL" }));
+      expect(waiting).toEqual(before);
+    }
+  });
+
+  it("varía tropas y casillas en cada fase sin mezclar niveles ni mover a los jefes", () => {
+    const roster = [
+      ["sentinel", "goblin", "goblin-archer", "wisp"],
+      ["crystal-guardian", "moon-specter", "abyss-siren", "cursed-willow"],
+      ["iron-warden", "ash-miner", "lava-imp", "ember-smith"],
+    ];
+    const bosses = ["final-boss", "selene", "varkhul"];
+    const catalog: Content["enemyVariants"] = prototype.enemyVariants;
+    let game = begin("tontin", 6);
+    for (let room = 1; room <= 10; room++) {
+      const index = game.stage! - 1;
+      const positions = new Set<string>();
+      const groups = new Set<string>();
+      const variants = new Set<string>();
+      for (const seed of [1, 91, 123456, 42424242, 2 ** 31, 2 ** 32]) {
+        const sample = structuredClone(game);
+        prepareDungeonEnemies(sample, prototype, () => seed);
+        checkFormation(sample);
+        expect(sample.dungeon?.encounterSeed).toBe(seed);
+        expect(sample.enemies).toHaveLength(20);
+        if (sample.dungeon!.room === 3)
+          expect(sample.enemies[0]).toMatchObject({
+            id: room === 10 ? "host" : bosses[index],
+            x: 6,
+            y: 3,
+          });
+        if (room === 3)
+          expect(sample.enemies.slice(0, 4)).toEqual(game.enemies.slice(0, 4));
+        const troops = sample.enemies.filter((e) => enemyRole(e) !== "boss");
+        expect(
+          troops.every((e) => roster[index].includes(e.archetypeId!)),
+        ).toBe(true);
+        groups.add(troops.map(enemyRole).sort().join());
+        positions.add(
+          troops
+            .map((e) => e.x + ":" + e.y)
+            .sort()
+            .join(),
+        );
+        for (const e of troops) {
+          const variant = catalog[e.archetypeId!];
+          if (e.name.startsWith(variant.name)) {
+            variants.add(e.archetypeId!);
+            expect({ ...e, name: variant.name }).toMatchObject(variant);
+          }
+        }
+      }
+      expect(groups.size).toBeGreaterThan(1);
+      expect(positions.size).toBeGreaterThan(1);
+      expect(variants).toEqual(new Set(roster[index]));
+      if (room === 10) break;
+      game = advance(game);
+      if (room === 9) game = act(game, { type: "HOST_DUEL" }, null);
+    }
+  });
+});
 
 describe("dificultad y tamaño del grupo", () => {
   it("suma el bono del desafío al mismo ataque directo tras fallar la esquiva", () => {
@@ -134,6 +270,7 @@ describe("dificultad y tamaño del grupo", () => {
   it("al recuperar una sala anterior conserva su refuerzo y cambia de formación recién en la siguiente", () => {
     const legacy = begin("dificil", 3);
     delete legacy.dungeon!.formation;
+    delete legacy.dungeon!.encounterSeed;
     legacy.enemies = legacy.enemies.filter((e) => !e.id.startsWith("squad-"));
     expect(legacy.enemies.map((e) => e.id)).toEqual([
       "goblin",

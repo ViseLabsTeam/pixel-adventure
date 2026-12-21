@@ -49,6 +49,15 @@ test("control móvil sin desplazamiento en personaje e inventario", async ({
   await expect(phones[1].locator(".watch-panel")).toContainText("¡Seguís vos!");
   await expect(phones[1].locator(".control-columns")).toHaveCount(0);
   await expect(phones[1].getByRole("timer")).toBeVisible();
+  const targets = phone.locator(".target-list button");
+  await expect(targets.first()).toHaveText(
+    /^Centinela (del umbral|de granito)/,
+  );
+  // La distancia al héroe determina qué parte de los seis rivales percibe.
+  const visible = await targets.allTextContents();
+  expect(visible.length).toBeLessThanOrEqual(6);
+  for (const label of visible)
+    expect(label).toMatch(/^(Centinela|Goblin|Ballestero|Eco) /);
   for (const [width, height] of [
     [390, 844],
     [375, 720],
@@ -121,19 +130,8 @@ test("control móvil sin desplazamiento en personaje e inventario", async ({
       .locator(".control-columns")
       .evaluate((element) => element.getBoundingClientRect().bottom);
     expect(potionTop).toBeGreaterThan(controlsBottom);
-    // La formación actual de dos viajeros tiene seis adversarios en el radio de percepción.
-    const targets = phone.locator(".target-list button");
-    const names = [
-      "Goblin de las ruinas",
-      "Centinela del umbral · 1",
-      "Goblin arquero",
-      "Goblin de las ruinas · 2",
-      "Goblin arquero · 2",
-      "Eco errante · 1",
-    ];
-    await expect(targets).toHaveCount(names.length);
-    await expect(targets).toContainText(names);
-    await expect(targets.locator("b")).toHaveText(names.map(() => "Lejos"));
+    await expect(targets).toHaveText(visible);
+    await expect(targets.locator("b")).toHaveText(visible.map(() => "Lejos"));
     await fitsViewport(phone, ".controller-footer");
     await fitsViewport(phone, ".attack-panel .special-actions");
     const attack = phone.getByRole("button", { name: /Tirar D20 y D6/ });

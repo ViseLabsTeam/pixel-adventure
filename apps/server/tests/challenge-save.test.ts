@@ -42,6 +42,47 @@ function view(game: Game) {
   );
 }
 describe("desafío de la expedición", () => {
+  it("guarda la formación sorteada sin exponer la semilla ni dejar que la elija el cliente", () => {
+    const party = lobby("dificil");
+    const encounterSeed = 2 ** 32;
+    const active = resolve(party, null, { type: "START" }, prototype, (s) => s);
+    Object.assign(active.enemies[0], { x: 3, y: 3, hp: 1 });
+    const saved = reload(active);
+    expect(saved.dungeon?.encounterSeed).toBe(encounterSeed);
+    expect(saved.enemies).toEqual(active.enemies);
+    expect(view(saved).dungeon).not.toHaveProperty("encounterSeed");
+    expect(
+      createCampaignSchema.safeParse({ dungeon: true, encounterSeed }).success,
+    ).toBe(false);
+    for (const type of ["START", "READY_ROOM", "HOST_DUEL"])
+      expect(
+        commandSchema.safeParse({
+          commandId: randomUUID(),
+          expectedRevision: party.revision,
+          action: { type, encounterSeed },
+        }).success,
+      ).toBe(false);
+    const incompatible = expect.objectContaining({ code: "INCOMPATIBLE_SAVE" });
+    expect(() =>
+      reload({ ...party, dungeon: { ...party.dungeon!, encounterSeed } }),
+    ).toThrow(incompatible);
+    for (const seed of [0, 1.5, encounterSeed + 1, "1", null])
+      expect(() =>
+        validateSave({
+          ...saved,
+          dungeon: { ...saved.dungeon, encounterSeed: seed },
+        }),
+      ).toThrow(incompatible);
+    for (const fields of [
+      { name: "Impostor" },
+      { accuracy: 99 },
+      { archetypeId: "selene" },
+    ]) {
+      const altered = structuredClone(saved);
+      Object.assign(altered.enemies[0], fields);
+      expect(() => reload(altered)).toThrow(incompatible);
+    }
+  });
   it("conserva el plazo real del Anfitrión y rechaza pausas incoherentes", () => {
     const original = start(lobby("tontin"));
     const opening = { ...original, trickUntil: 7500, animationUntil: 7500 };

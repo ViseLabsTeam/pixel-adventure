@@ -1,6 +1,6 @@
 # Umbral — RPG cooperativo web
 
-Demo para **2 a 6 jugadores**, en modo local u online. Una pantalla compartida muestra el tablero y cada celular muestra su ficha y envía acciones. En online, el anfitrión comparte la pantalla del tablero por videollamada. Revisado el **20 de diciembre de 2026**.
+Demo para **2 a 6 jugadores**, en modo local u online. Una pantalla compartida muestra el tablero y cada celular muestra su ficha y envía acciones. En online, el anfitrión comparte la pantalla del tablero por videollamada. Revisado el **21 de diciembre de 2026**.
 
 **Para probar en solitario**, abrí [Laboratorio de combate](http://127.0.0.1:8088/laboratorio) con la demo levantada o elegilo desde el inicio. Armá una pelea con 1 a 6 héroes y hasta 18 enemigos. Podés [comparar el daño golpe por golpe](docs/laboratorio.md) sin reloj o [simular hasta 1.000 combates por equipo](docs/laboratorio.md#simulá-combates-y-compará-equipos) sin crear una campaña. Para probar al **Nigromante** y sus espíritus aliados, elegí [Osario](docs/laboratorio.md#osario).
 
@@ -121,7 +121,7 @@ En la [expedición por fases](docs/demo.md#expedición-por-fases), cada nivel ti
 
 La mesa empieza con **Normal** seleccionado. Cada sala reúne **tres enemigos por viajero** más los refuerzos de la dificultad elegida. El jefe cuenta dentro de ese total. Abrí **Tácticas** en el celular para ver el [ajuste por tamaño del grupo](docs/combate-dungeon.md#dificultad-según-el-grupo). En **Hardcore** la primera baja termina la partida de todos.
 
-Antes de avanzar, mirá [cómo se organiza el enemigo](docs/combate-dungeon.md#cómo-leer-la-formación). Los tanques ocupan el frente y los pícaros buscan los costados. Si todo el grupo corre hacia el centro, los tiradores y los apoyos pueden actuar desde atrás.
+Al entrar en cada fase se sortean los enemigos del nivel y sus posiciones según el rol. Antes de avanzar, mirá [cómo se organiza el enemigo](docs/combate-dungeon.md#cómo-leer-la-formación). Los tanques ocupan el frente y los pícaros buscan los costados. Si todo el grupo corre hacia el centro, los tiradores y los apoyos pueden actuar desde atrás. Una revancha vuelve a sortear la formación. Recargar la partida conserva la que te tocó.
 
 La persona que coordina puede [pausar el combate](docs/combate-dungeon.md#pausa-de-la-mesa) desde la pantalla compartida, incluso durante una ruleta. La pausa se guarda si recargan la página.
 

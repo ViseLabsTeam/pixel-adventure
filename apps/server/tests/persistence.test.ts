@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { randomUUID } from "node:crypto";
+import { attackPreview } from "@umbral/core";
 import { moonSanctuary, talentTrees } from "@umbral/content";
 import {
   classAvailabilitySchema,
@@ -9,7 +10,12 @@ import {
 } from "@umbral/protocol";
 // Default to successful attacks. A dodge fixture overrides only the D100.
 // Keep IDs and loot draws real.
-const combatRoll = vi.hoisted(() => ({ d100: 1, drawsD3: 0, drawsD2: 0 }));
+const combatRoll = vi.hoisted(() => ({
+  d100: 1,
+  drawsD3: 0,
+  drawsD2: 0,
+  encounters: 0,
+}));
 vi.mock("node:crypto", async (importOriginal) => {
   const crypto = await importOriginal<typeof import("node:crypto")>();
   return {
@@ -17,6 +23,7 @@ vi.mock("node:crypto", async (importOriginal) => {
     randomInt: (min: number, max?: number) => {
       if (min === 1 && max === 4) combatRoll.drawsD3++;
       if (min === 1 && max === 3) combatRoll.drawsD2++;
+      if (min === 1 && max === 2 ** 32 + 1) combatRoll.encounters++;
       return min === 1 && max === 101
         ? combatRoll.d100
         : max === undefined
@@ -893,11 +900,14 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       await play(host.token, 4, "RESUME");
       expect(await api.execute(host.token, pause, ids)).toEqual(result);
       expect((await read()).turnDeadlineAt).toBe(345000);
+      const target = started.enemies.find(
+        (enemy) => attackPreview(started, started.players[0], enemy).valid,
+      )!;
       await api.execute(
         one.token,
         {
           ...command(5, "ATTACK"),
-          action: { type: "ATTACK", targetId: started.enemies[0].id },
+          action: { type: "ATTACK", targetId: target.id },
         },
         ids,
       );
@@ -939,9 +949,12 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       const online = [actor.playerId!, other.playerId!];
       await api.execute(host.session.token, command(2, "START"), online);
       const game = await api.readGame(campaignId);
+      const target = game.enemies.find(
+        (enemy) => attackPreview(game, game.players[0], enemy).valid,
+      )!;
       const attack = {
         ...command(game.revision, "ATTACK"),
-        action: { type: "ATTACK", targetId: game.enemies[0].id },
+        action: { type: "ATTACK", targetId: target.id },
       };
       const opened = await api.execute(actor.token, attack, online);
       const pending = await api.readGame(campaignId);
@@ -1298,6 +1311,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       expect(combatRoll.drawsD3).toBe(initialDraws + 1);
       await api.execute(first.token, open(after.revision + 1), online);
       const ready = command(after.revision + 2, "READY_ROOM");
+      const encounters = combatRoll.encounters;
       const advanced = await api.execute(first.token, ready, online);
       const next = await api.readGame(game.id);
       expect(next).toMatchObject({
@@ -1311,6 +1325,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       expect(await api.execute(second.token, request, online)).toEqual(gift);
       expect(await api.readGame(game.id)).toEqual(next);
       expect(combatRoll.drawsD3).toBe(initialDraws + 2);
+      expect(combatRoll.encounters).toBe(encounters + 1);
     } finally {
       clock.mockRestore();
     }
@@ -1478,6 +1493,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       const room = await api.readGame(game.id);
       expect(room.dungeon).toEqual({
         formation: 2,
+        encounterSeed: expect.any(Number),
         room: 2,
         treasure: false,
         claimed: [],
@@ -1995,6 +2011,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       );
     const online = players.map((p) => p.playerId!);
     const start = command(6, "START");
+    const encounters = combatRoll.encounters;
     const started = await api.execute(host.session.token, start, online);
     const game = await api.readGame(campaignId);
     const auth = await api.authenticate(players[0].token);
@@ -2005,6 +2022,8 @@ describe("PostgreSQL real: integridad y recuperación", () => {
     );
     expect(solo.dungeon?.difficulty).toEqual(difficulty);
     expect(solo.dungeon?.formation).toBe(2);
+    expect(solo.dungeon).not.toHaveProperty("encounterSeed");
+    expect(game.dungeon?.encounterSeed).toEqual(expect.any(Number));
     expect(solo.enemies).toHaveLength(18);
     expect(new Set(solo.enemies.map((e) => e.role))).toEqual(
       new Set(["tank", "rogue", "ranged", "support"]),
@@ -2015,6 +2034,7 @@ describe("PostgreSQL real: integridad y recuperación", () => {
       started,
     );
     expect(await api.readGame(campaignId)).toEqual(game);
+    expect(combatRoll.encounters).toBe(encounters + 1);
     const view = () =>
       gameViewSchema.parse(api.projectView(game, auth, online, null));
     [

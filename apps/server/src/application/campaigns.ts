@@ -896,6 +896,8 @@ export function projectView(
 ): GameView {
   const player = game.players.find((p) => p.id === auth.playerId);
   const reward = player && !game.dungeon && nextGearReward(player, prototype);
+  const dungeon = game.dungeon && { ...game.dungeon };
+  if (dungeon) delete dungeon.encounterSeed;
   const stop = game.roadStop && { ...game.roadStop };
   if (stop && !stop.council?.result) delete stop.discovery;
   const slot =
@@ -913,10 +915,10 @@ export function projectView(
     ...(game.tactical && { tactical: true as const }),
     ...(game.abyss && { abyss: game.abyss }),
     ...(game.plan && { plan: planView(game, auth.playerId), field }),
-    ...(game.dungeon && {
-      dungeon: game.dungeon,
+    ...(dungeon && {
+      dungeon,
       dangerTiles:
-        game.dungeon.treasure || game.plan?.step === "position"
+        dungeon.treasure || game.plan?.step === "position"
           ? []
           : dangerTiles(game),
     }),

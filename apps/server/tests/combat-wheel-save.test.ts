@@ -26,11 +26,16 @@ function encounter(
   enableDungeon(game, prototype, 1);
   game = addPlayer(game, randomUUID(), "Ada", classId, prototype);
   game = addPlayer(game, randomUUID(), "Bea", "mage", prototype);
-  game = resolve(game, null, { type: "START" }, prototype, dice, now);
+  game = resolve(game, null, { type: "START" }, prototype, () => 1, now);
   const [hero, ally] = game.players;
   hero.resource = prototype.resource.max;
   Object.assign(ally, { x: 0, y: 1 });
-  Object.assign(game.enemies[0], { x: hero.x + distance, y: hero.y });
+  const target = game.enemies[0];
+  const occupied = game.enemies.find(
+    (e) => e.x === hero.x + distance && e.y === hero.y,
+  );
+  if (occupied) Object.assign(occupied, { x: target.x, y: target.y });
+  Object.assign(target, { x: hero.x + distance, y: hero.y });
   return game;
 }
 
@@ -92,6 +97,7 @@ describe("alcance por clase", () => {
       const game = encounter(classId, 3);
       // El guardado de la ulti antigua solo tenía los dos blancos originales.
       delete game.dungeon!.formation;
+      delete game.dungeon!.encounterSeed;
       game.enemies = game.enemies.slice(0, 2);
       const hero = game.players[0],
         target = game.enemies[0];

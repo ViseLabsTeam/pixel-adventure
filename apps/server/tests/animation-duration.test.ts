@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { addPlayer, createGame, enableSanctuary, resolve } from "@umbral/core";
+import {
+  addPlayer,
+  createGame,
+  enableDungeon,
+  enableSanctuary,
+  resolve,
+} from "@umbral/core";
 import {
   animationTimings,
   combatPresentation,
@@ -19,6 +25,20 @@ const gameWithPlayer = () =>
   );
 
 describe("duración de presentación", () => {
+  it("inicia sin esperar una caminata cuando el goblin del lobby aparece en un flanco", () => {
+    let lobby = createGame("campaign", "ABC234", prototype);
+    enableDungeon(lobby, prototype, 1);
+    lobby.tactical = true;
+    lobby = addPlayer(lobby, "one", "Ada", "archer", prototype);
+    lobby = addPlayer(lobby, "two", "Bea", "mage", prototype);
+    const start = { type: "START" } as const;
+    const active = resolve(lobby, null, start, prototype, () => 1, 1000);
+    const goblin = lobby.enemies.find((e) => e.id === "goblin")!;
+    const deployed = active.enemies.find((e) => e.id === goblin.id)!;
+    expect(deployed.y).not.toBe(goblin.y);
+    expect(animationDuration(lobby, active, start, null)).toBe(0);
+  });
+
   it("reserva 900 ms por contraataque nuevo sin repetir los de otra fase", () => {
     const before = gameWithPlayer();
     const counter = {

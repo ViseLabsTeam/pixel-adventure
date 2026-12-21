@@ -24,7 +24,7 @@ function party(stage: 0 | 1 | 2 = 1) {
   game = addPlayer(game, "ada", "Ada", "warrior", prototype);
   game = addPlayer(game, "bea", "Bea", "mage", prototype);
   game = addPlayer(game, "luz", "Luz", "bard", prototype);
-  game = act(game, { type: "START" });
+  game = resolve(game, null, { type: "START" }, prototype, () => 1);
   const [actor, fallen] = game.players;
   Object.assign(fallen, { hp: 0, x: actor.x + 1, y: actor.y });
   return game;

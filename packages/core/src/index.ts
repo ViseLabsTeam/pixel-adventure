@@ -319,6 +319,13 @@ export interface Interactable extends Point {
   used: boolean;
 }
 export interface Content {
+  enemyVariants: Record<
+    string,
+    Pick<Enemy, "name"> &
+      Partial<
+        Pick<Enemy, "defense" | "resistance" | "dodge" | "range" | "movement">
+      >
+  >;
   roadPrices: Record<"gear" | "potion" | "weapon" | "chest", number>;
   treasureCoins: number;
   forgeEnemies: Enemy[];
@@ -1930,7 +1937,7 @@ function resolveAction(
       "FORBIDDEN",
       "Solo la mesa puede aceptar el desafío.",
     );
-    beginFinale(game, content);
+    beginFinale(game, content, dice);
     assignBossVariant(game, dice);
     game.revision++;
     return game;
@@ -2000,8 +2007,8 @@ function resolveAction(
     );
     game.status = "ACTIVE";
     if (game.dungeon) {
-      prepareDungeonEnemies(game, content);
-      // El modo clásico sin reloj conserva su secuencia de dados.
+      prepareDungeonEnemies(game, content, dice);
+      // El modo clásico sin reloj no asigna élites.
       if (timing !== undefined) assignElite(game, dice);
     }
     for (const player of game.players) {
@@ -2148,7 +2155,7 @@ function resolveAction(
       else {
         // Clientes anteriores que confirman sin votar cuentan como un «paso».
         vote(game, player, false, dice, content, true);
-        readyRoom(game, player, content);
+        readyRoom(game, player, content, dice);
       }
       if (!game.dungeon?.treasure) {
         leaveStop(game);

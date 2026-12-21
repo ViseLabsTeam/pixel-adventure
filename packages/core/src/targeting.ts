@@ -3,7 +3,11 @@ import type { Enemy, Game, Player, Point } from "./index";
 export const distance = (a: Point, b: Point) =>
   Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 export const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
-export function clearPath(game: Game, a: Point, b: Point) {
+export function clearPath(
+  game: { map: { walls: Point[] } },
+  a: Point,
+  b: Point,
+) {
   const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) * 4;
   for (let i = 1; i < steps; i++) {
     const p = {

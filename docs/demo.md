@@ -1,6 +1,6 @@
 # Demo implementada: contrato y políticas de prueba
 
-Revisión: 20 de diciembre de 2026. Versión de aplicación 0.1.0, reglas de demo `0.5-demo`, contenido `prototype-content-0.3.0`, formato de guardado `2`. Ver [arranque](../README.md) y [evidencia](estado-mvp.md).
+Revisión: 21 de diciembre de 2026. Versión de aplicación 0.1.0, reglas de demo `0.5-demo`, contenido `prototype-content-0.3.0`, formato de guardado `2`. Ver [arranque](../README.md) y [evidencia](estado-mvp.md).
 
 ## Flujo disponible
 
@@ -8,13 +8,13 @@ Revisión: 20 de diciembre de 2026. Versión de aplicación 0.1.0, reglas de dem
 
 Al crear una partida local u online desde la web, el grupo entra en la primera fase del patio. Para empezar en el Santuario con personajes de nivel 1, usá **Explorar el nivel 2 → Jugar nivel 2** o [el acceso directo](http://localhost:8088/#/santuario). Los mapas abiertos siguen disponibles en guardados previos. La vista previa de mapas funciona por separado.
 
-Cada sala cuenta con [tanques, pícaros, tiradores y apoyos](combate-dungeon.md#cómo-leer-la-formación). La tabla identifica el núcleo de cada formación. El resto de las tropas completa el grupo hasta alcanzar tres enemigos por viajero. Los refuerzos de dificultad se suman al final.
+Al comenzar cada combate se sortean las tropas entre los [enemigos del nivel](combate-dungeon.md#cómo-leer-la-formación). La fase determina el núcleo de la formación. Las tropas ligeras completan los roles que faltan y el resto de las plazas hasta alcanzar tres enemigos por viajero. La dificultad puede sumar un refuerzo cuerpo a cuerpo y luego otro de retaguardia.
 
-| Fase | Núcleo del patio | Núcleo del Santuario | Núcleo de las Forjas del Abismo | Equipo al superar la fase, en orden de nivel |
-| --- | --- | --- | --- | --- |
-| 1 | Goblin y goblin arquero | Espectro lunar y sirena abisal | Minero de ceniza y diablillo de lava | Casco, pechera, guantes |
-| 2 | Centinela, Eco y goblin arquero | Guardián de cristal, sauce maldito y espectro lunar | Carcelero de hierro, herrero de las brasas y minero de ceniza | Botas, corona, grebas |
-| 3 | [Rey de los Goblins, dos guardias y un arquero](combate-dungeon.md#la-guardia-del-rey) | Selene | Varkhul, señor de las brasas | Arma legendaria de la clase, más potente en cada nivel |
+| Fase | Núcleo de la formación | Equipo al superar la fase, en orden de nivel |
+| --- | --- | --- |
+| 1 | Un pícaro o tanque y un tirador o apoyo | Casco, pechera, guantes |
+| 2 | Un tanque y dos roles distintos entre apoyo, tirador y pícaro | Botas, corona, grebas |
+| 3 | En el patio, [el Rey de los Goblins, dos guardias y un arquero](combate-dungeon.md#la-guardia-del-rey). En el Santuario, Selene. En las Forjas, Varkhul. | Arma legendaria de la clase, más potente en cada nivel |
 
 En cada sala el grupo empieza en combate con el equipo puesto. En las [expediciones nuevas](combate-simultaneo.md) todos confirman primero la posición y después el ataque. Cada decisión tiene un límite común de 20 segundos. Elegí hasta cuatro pasos y cuidá la vida de tus aliados más frágiles. Hay trampas ocultas de un solo uso en los destinos. Las órdenes se ejecutan en el orden del lobby. Frená la [ruleta](combate-dungeon.md#ruleta-de-combate) en verde para acertar o esquivar.
 
@@ -22,7 +22,9 @@ En las dos primeras fases, derrotá a todos los enemigos. En la tercera, [la ca�
 
 Para probar el [auxilio entre compañeros](combate-dungeon.md#auxiliar-a-un-compañero), acercate a la cruz de un aliado caído y elegilo desde **Auxiliar**. Verificá que los PV que muestra la mesa coincidan con los del control y que no puedas atacar después de ayudarlo. Al recargar, el héroe debe conservar la vida y la posición confirmadas. Con **Reducir movimiento**, la mesa muestra la cantidad recuperada sin el haz de luz.
 
-La [dificultad según el grupo](combate-dungeon.md#dificultad-según-el-grupo) se aplica en las nueve salas, también si empezás directamente en el Santuario, y en el duelo opcional del Anfitrión. Para comprobarlo, entrá en la primera sala del patio en **Normal**. Con dos viajeros deben aparecer seis enemigos y con seis viajeros, dieciocho. En **Difícil** deben aparecer siete y diecinueve respectivamente. Desconectá un control y volvé a entrar. La cantidad de enemigos, sus posiciones y el daño recibido deben mantenerse si no hubo acciones entre tanto. Si retomás una sala anterior al cambio, conserva su formación hasta la siguiente fase.
+La [dificultad según el grupo](combate-dungeon.md#dificultad-según-el-grupo) se aplica en las nueve salas, también si empezás directamente en el Santuario, y en el duelo opcional del Anfitrión. Para comprobarlo, entrá en la primera sala del patio en **Normal**. Con dos viajeros deben aparecer seis enemigos y con seis viajeros, dieciocho. En **Difícil** deben aparecer siete y diecinueve respectivamente.
+
+Compará varias partidas con el mismo grupo y dificultad. Pueden cambiar los nombres, el reparto de roles y las casillas iniciales. Desconectá un control y volvé a entrar. Si nadie actuó entre tanto, debés encontrar los mismos rivales con la misma vida y posición. Una sala guardada antes de incorporar el sorteo conserva su formación hasta la siguiente fase.
 
 Las casillas rojas con una exclamación anuncian los golpes de zona que se resuelven al final de la ronda. En las expediciones nuevas aparecen tras elegir posición. Tratá de neutralizar a quien las amenaza. Consultá los [patrones de cada jefe, flanqueo, sinergias, oportunidades y afinidades](combate-dungeon.md). La entrada de cada jefe dura 5,5 segundos antes de que empiece a correr el reloj del turno. Al llegar a la mitad de la vida, el jefe potencia el área, pasa al [golpe fuerte](combate-dungeon.md#ataques-de-los-jefes) y cambia su música.
 

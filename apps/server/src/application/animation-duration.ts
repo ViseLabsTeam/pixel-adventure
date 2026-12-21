@@ -24,8 +24,10 @@ function presentationTime(
   action: Action,
   playerId: string | null,
 ) {
-  // Un arquetipo compartido entre dos salas es otro enemigo, no un desplazamiento.
+  // Al salir del lobby o cambiar de sala se crea otra formación. Compartir
+  // un identificador con la anterior no implica un desplazamiento.
   if (
+    action.type === "START" ||
     action.type === "READY_ROOM" ||
     action.type === "REMATCH" ||
     action.type === "HOST_DUEL"

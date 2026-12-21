@@ -44,7 +44,14 @@ export const saveSchema = z.object({
   itemClassRulesVersion: z.literal(1).optional(),
   potionSlotsVersion: z.literal(1).optional(),
   paladinShieldVersion: z.literal(1).optional(),
-  dungeon: dungeonSchema.optional(),
+  dungeon: dungeonSchema
+    .extend({
+      encounterSeed: integer
+        .positive()
+        .max(2 ** 32)
+        .optional(),
+    })
+    .optional(),
   tactical: z.literal(true).optional(),
   abyss: abyssSchema.optional(),
   plan: battlePlanSchema.optional(),
