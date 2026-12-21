@@ -1,4 +1,12 @@
-# Sonidos de la mesa
+# Audio de Umbral
+
+## Música de inicio
+
+La pantalla de selección de partida usa un tema original de ocho compases a 80 pulsos por minuto (24 segundos). La [partitura `home`](../../apps/web/src/ui/table-sound-music.ts) combina arpegios de cuerda pulsada, bajo y una melodía de viento. Web Audio sintetiza y reutiliza el bucle en memoria sin descargar el banco de efectos.
+
+El [control de música](../../apps/web/src/ui/HomeMusic.tsx) permite activar la reproducción con teclado o toque. El ajuste local `homeMusic` comparte el volumen de Configuración. Si todavía no hay una elección para el inicio, se respeta el silencio previo de la mesa. Al salir de la selección se detiene el bucle. Al volver con el audio desbloqueado, se reanuda si está habilitado.
+
+## Sonidos de la mesa
 
 En **Configuración → Sonidos de la mesa** se activan o silencian la música y los efectos del tablero compartido. La opción viene activa y el volumen inicial es 30 %. Si el navegador bloquea el audio automático, interactuá con la mesa para habilitarlo. **Sonidos de los controles** habilita por separado los clics y el yunque en los celulares.
 

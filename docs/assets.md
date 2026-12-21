@@ -26,7 +26,7 @@ Revisión de personajes del **18 de diciembre de 2026**. Este inventario cubre l
 
 El inventario incluye **61 imágenes fuente** (55 GIF y 6 PNG) y un video MP4. El recuento excluye los derivados de `generated/`, el [GIF lateral del guerrero](../assets/guerrero/README.md#caminata-lateral) derivado del video y las animaciones dibujadas por código.
 
-El [audio de la mesa](../assets/audio/README.md) incluye los cuatro WAV iniciales, 89 efectos adicionales y 18 temas instrumentales. Los 14 temas de combate incorporan dos capas que se mezclan según la salud del grupo. Proceden de un generador determinista propio sin muestras de terceros. Las partículas y los brillos de daño, equipo y poción se dibujan en Phaser.
+El [audio](../assets/audio/README.md) incluye un tema de inicio y, para la mesa, los cuatro WAV iniciales, 89 efectos adicionales y 18 temas instrumentales. Los 14 temas de combate incorporan dos capas que se mezclan según la salud del grupo. Proceden de un generador determinista propio sin muestras de terceros. Las partículas y los brillos de daño, equipo y poción se dibujan en Phaser.
 
 Los emblemas del [camino al jefe](../apps/web/src/features/room-victory.tsx) se dibujan en SVG. El [arte de la sala del tesoro](../apps/web/src/features/treasure-actor-art.ts) dibuja las recompensas en píxeles según el equipo confirmado. En el [cofre mimético](../apps/web/src/features/mimic-art.ts), las fauces y la lengua se mueven delante del héroe. Los destellos acompañan al arma legendaria y las estrellas giran en torno al personaje mordido. Estas animaciones se proyectan en la mesa. Los dibujos por código quedan fuera del recuento de imágenes fuente.
 

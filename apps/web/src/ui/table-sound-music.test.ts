@@ -105,9 +105,10 @@ describe("partitura de la mesa", () => {
       expect(tableTheme(game)).toBe("treasure");
     }
   });
-  it("mezcla dieciocho bucles diferentes sin saturación ni saltos en la unión", () => {
+  it("mezcla el inicio y los dieciocho bucles de mesa sin saturación ni saltos en la unión", () => {
     const hashes = new Set<string>();
     for (const theme of [
+      "home",
       "courtyard",
       "ruins",
       "sanctuary",
@@ -134,7 +135,9 @@ describe("partitura de la mesa", () => {
       expect(peak).toBeLessThan(0.95);
       expect(Math.abs(pcm[0] - pcm[pcm.length - 1])).toBeLessThan(0.04);
       hashes.add(createHash("sha256").update(pcm).digest("hex"));
-      if (["courtyard", "sanctuary", "treasure", "omen"].includes(theme))
+      if (
+        ["home", "courtyard", "sanctuary", "treasure", "omen"].includes(theme)
+      )
         continue;
       const pulse = renderScore(theme, "pulse");
       const rush = renderScore(theme, "rush");
@@ -156,6 +159,6 @@ describe("partitura de la mesa", () => {
       );
       expect(peakMix, theme).toBeLessThan(1);
     }
-    expect(hashes.size).toBe(18);
+    expect(hashes.size).toBe(19);
   });
 });

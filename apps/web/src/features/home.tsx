@@ -24,6 +24,8 @@ import {
   type Session,
 } from "@umbral/protocol";
 import { api, loadSession } from "../connection/use-campaign";
+import { HomeMusic } from "../ui/HomeMusic";
+import type { Preferences } from "../ui/shared";
 import { ChallengePicker } from "./challenge";
 import { JourneyPicker } from "./abyss";
 import { PracticeButtons } from "./training";
@@ -44,9 +46,14 @@ function newReservationToken() {
 }
 export function Home({
   onSession,
+  preferences,
+  onMusicChange,
 }: {
   onSession: (session: Session, recoveryCode?: string) => void;
+  preferences: Preferences;
+  onMusicChange: (enabled: boolean) => void;
 }) {
+  const [training, setTraining] = useState(false);
   const [masterActive, setMasterActive] = useState(false);
   const [challenge, setChallenge] = useState<Challenge>("normal");
   const [abyss, setAbyss] = useState(false);
@@ -199,14 +206,23 @@ export function Home({
     <main className="home" data-abyss={abyss}>
       <section className="hero" hidden={page !== "home"}>
         <div className="hero-copy">
-          <span className="eyebrow">
-            <span className="tiny-rule" />{" "}
-            {abyss
-              ? "SUPERVIVENCIA · OLEADAS INFINITAS"
-              : sanctuary
-                ? "NIVEL 2 · INICIO DIRECTO"
-                : "CAPÍTULO I · EL LLAMADO"}
-          </span>
+          <div className="hero-intro">
+            <span className="eyebrow">
+              <span className="tiny-rule" />{" "}
+              {abyss
+                ? "SUPERVIVENCIA · OLEADAS INFINITAS"
+                : sanctuary
+                  ? "NIVEL 2 · INICIO DIRECTO"
+                  : "CAPÍTULO I · EL LLAMADO"}
+            </span>
+            {page === "home" && !training && (
+              <HomeMusic
+                enabled={preferences.homeMusic}
+                volume={preferences.volume}
+                onChange={onMusicChange}
+              />
+            )}
+          </div>
           {abyss ? (
             <h1>
               El Abismo
@@ -283,7 +299,7 @@ export function Home({
               Unirse a una partida
             </button>
           </div>
-          <PracticeButtons />
+          <PracticeButtons onOpenChange={setTraining} />
           <div className="journey-links">
             {!abyss && (
               <a

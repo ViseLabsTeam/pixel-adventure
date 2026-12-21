@@ -33,6 +33,10 @@ La imagen Docker usa los recursos derivados incluidos en el árbol de trabajo. C
 
 Los valores predeterminados son para desarrollo local. `.env.example` documenta puertos y variables. PostgreSQL solo publica su puerto en `127.0.0.1:5434`; la web publica `8088`. El servidor y los WebSockets quedan detrás del proxy. El modo online usa el mismo servidor; un enlace temporal HTTPS permite acceder desde otras redes mientras el túnel está activo. No hay alojamiento permanente.
 
+### Música de inicio
+
+En la pantalla donde elegís partida, usá **Activar música** o tocá el título para escuchar el [tema de inicio](assets/audio/README.md#música-de-inicio). **Silenciar música** guarda tu elección en este dispositivo. Cambiá el volumen en **Configuración**. La música se detiene al entrar a una mesa, un formulario, la guía o el entrenamiento de ruletas. Los sonidos de la mesa y los controles mantienen sus propios ajustes.
+
 ### Vista previa de animaciones
 
 Probá [Florecer eterno de Elyra](http://127.0.0.1:8088/animaciones?personaje=druid&animacion=ultimate) y [Acorde de trueno del bardo](http://127.0.0.1:8088/animaciones?personaje=bard&animacion=ultimate) en el visor.

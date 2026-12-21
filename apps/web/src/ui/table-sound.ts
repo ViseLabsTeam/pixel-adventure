@@ -50,7 +50,7 @@ function audioContext(): AudioContext | undefined {
     context = audio;
     audio.onstatechange = () => {
       if (context !== audio) return;
-      if (audio.state === "running") syncTheme();
+      if (audio.state === "running" && theme) syncTheme();
       if (audio.state === "closed") silence();
     };
   } catch {
@@ -101,16 +101,22 @@ function syncTheme() {
   if (context?.state === "running") playScore(context, theme, volume, tension);
 }
 
-export async function unlockTableSound() {
-  if (!enabled || !volume) return false;
+// El inicio comparte el contexto, sin cargar el banco de efectos de la mesa.
+export async function resumeAudio() {
   const audio = audioContext();
-  if (!audio) return false;
+  if (!audio) return;
   try {
     await audio.resume();
   } catch {
-    return false;
+    return;
   }
-  if (audio.state !== "running") return false;
+  if (audio.state === "running") return audio;
+}
+
+export async function unlockTableSound() {
+  if (!enabled || !volume) return false;
+  const generation = playbackGeneration;
+  if (!(await resumeAudio()) || generation !== playbackGeneration) return false;
   preloadTableSounds();
   return true;
 }

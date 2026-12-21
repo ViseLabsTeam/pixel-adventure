@@ -13,6 +13,7 @@ describe("preferencias de sonido", () => {
     expect(readPreferences()).toMatchObject({
       sound: false,
       tableSound: true,
+      homeMusic: true,
       volume: 0.3,
     });
   });
@@ -31,8 +32,24 @@ describe("preferencias de sonido", () => {
     expect(readPreferences()).toMatchObject({
       sound: true,
       tableSound: false,
+      homeMusic: false,
       volume: 1,
     });
+  });
+
+  it("conserva el silencio del inicio por separado de la mesa", () => {
+    storedPreferences('{"homeMusic":false,"tableSound":true}');
+    expect(readPreferences()).toMatchObject({
+      homeMusic: false,
+      tableSound: true,
+    });
+    storedPreferences('{"homeMusic":true,"tableSound":false}');
+    expect(readPreferences()).toMatchObject({
+      homeMusic: true,
+      tableSound: false,
+    });
+    storedPreferences('{"homeMusic":"true","tableSound":false}');
+    expect(readPreferences().homeMusic).toBe(false);
   });
 
   it("usa valores seguros si los ajustes están dañados", () => {

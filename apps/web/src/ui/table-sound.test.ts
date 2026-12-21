@@ -6,6 +6,7 @@ const preferences: Preferences = {
   cameraMode: "dynamic",
   sound: false,
   tableSound: true,
+  homeMusic: true,
   volume: 0.6,
   reducedMotion: false,
   grid: true,
@@ -100,6 +101,39 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("sonidos de acciones confirmadas en la mesa", () => {
+  it("comparte el contexto con el inicio sin descargar efectos ni habilitar una mesa silenciada", async () => {
+    const sound = await import("./table-sound");
+    const { playScore, stopScore } = await import("./table-sound-music");
+    sound.configureTableSounds({ ...preferences, tableSound: false });
+    const audio = await sound.resumeAudio();
+    if (!audio) throw new Error("No se pudo iniciar el audio");
+    expect(audio.state).toBe("running");
+    expect(await sound.resumeAudio()).toBe(audio);
+    expect(await sound.unlockTableSound()).toBe(false);
+    expect(fetchSound).not.toHaveBeenCalled();
+    const ctx = FakeAudioContext.instances[0];
+    expect(playScore(audio, "home", 0.4)).toBe(true);
+    audio.onstatechange?.(new Event("statechange"));
+    playScore(audio, "home", 0.2);
+    expect(ctx.sources).toHaveLength(1);
+    expect(ctx.sources[0].stops).toBe(0);
+    expect(ctx.gains[0].gain.value).toBeCloseTo(0.2 * 0.34);
+    playScore(audio, "wager", 0.2);
+    expect(ctx.sources[0].stops).toBe(1);
+    expect(ctx.sources).toHaveLength(4);
+    playScore(audio, "home", 0.2);
+    expect(ctx.sources.slice(1).map((s) => s.stops)).toEqual([1, 1, 1, 0]);
+    stopScore();
+  });
+
+  it("descarta el desbloqueo pendiente al salir de la mesa", async () => {
+    const sound = await import("./table-sound");
+    const ready = sound.unlockTableSound();
+    sound.stopTableSounds();
+    expect(await ready).toBe(false);
+    expect(fetchSound).not.toHaveBeenCalled();
+  });
+
   it("las capas comparten el reloj de la partitura y cambian de intensidad sin reiniciar", async () => {
     const sound = await import("./table-sound");
     sound.configureTableSounds(preferences);

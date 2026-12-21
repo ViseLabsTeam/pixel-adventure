@@ -2,6 +2,12 @@ import type { GameView } from "@umbral/protocol";
 
 // Partituras propias. Cada escenario conserva su motivo al entrar en combate.
 const scores = {
+  home: {
+    root: 50,
+    bpm: 80,
+    bass: [0, -2, -4, -5, 0, 3, -2, -5],
+    melody: [19, 21, 24, 22, 19, 17, 14, 12],
+  },
   wager: {
     root: 45,
     bpm: 116,
@@ -115,7 +121,9 @@ export type Theme = keyof typeof scores;
 export type Tension = "steady" | "wounded" | "critical";
 
 function isBattle(theme: Theme) {
-  return !["omen", "treasure", "sanctuary", "courtyard"].includes(theme);
+  return !["home", "omen", "treasure", "sanctuary", "courtyard"].includes(
+    theme,
+  );
 }
 
 // La mesa responde a quien está en mayor peligro, aunque jueguen los seis.
@@ -411,6 +419,18 @@ export function renderScore(theme: Theme, part: Part = "theme") {
     }
     note(at, 4.45, low - 12, 0.15, "bass");
     note(at + 0.04, 3.78, low + 7, 0.058, "wind");
+    if (theme === "home") {
+      // El arpegio acompaña la llamada y la respuesta del viento.
+      const third = [3, 4, 4, 3, 3, 4, 4, 4][bar];
+      const phrase = [0, 7, 12, 7, 12 + third, 7];
+      phrase.forEach((step, i) =>
+        note(at + 0.5 * i, 1.45, low + step, 0.056, "pluck"),
+      );
+      note(at + 0.5, 3.35, root + melody[bar], 0.105, "wind");
+      if (bar % 2 === 0)
+        note(at + 3, 1.5, root + melody[bar + 1], 0.065, "pluck");
+      continue;
+    }
     if (arrange) {
       arrange(note, at, low, root + melody[bar], second);
       continue;
@@ -507,15 +527,20 @@ export function playScore(
   volume: number,
   tension: Tension = "steady",
 ) {
-  if (!theme || !volume) return stopScore();
+  if (!theme || !volume) {
+    stopScore();
+    return false;
+  }
   if (playing?.theme === theme) {
     if (playing.volume !== volume || playing.tension !== tension) {
       playing.volume = volume;
       playing.tension = tension;
       mix(playing, ctx.currentTime);
     }
-    return;
+    return true;
   }
+  // El fundido entre escenas solo corresponde a la música de la partida.
+  if (theme === "home" || playing?.theme === "home") stopScore();
   const layers: Layer[] = [];
   try {
     layers.push(makeLayer(ctx, theme, "theme"));
@@ -537,7 +562,9 @@ export function playScore(
       layer.source.stop(now + 0.9);
     }
     playing = next;
+    return true;
   } catch {
     for (const layer of layers) stopLayer(layer);
+    return false;
   }
 }
