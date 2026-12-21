@@ -69,9 +69,11 @@ test("el visor del mago compara siete animaciones y separa los efectos de los tr
         return game.evaluate(
           (canvas: HTMLCanvasElement, [x, y]) => {
             const ctx = canvas.getContext("2d")!;
-            return Array.from(ctx.getImageData(x, y, 1, 1).data);
+            const cx = canvas.width / 2 + (x - 5) * 70;
+            const cy = canvas.height / 2 + (y - 3) * 70;
+            return Array.from(ctx.getImageData(cx - 2, cy - 2, 5, 5).data);
           },
-          [70 * col - 35, 70 * row - 35],
+          [col, row],
         );
       };
       const flash = await contact();

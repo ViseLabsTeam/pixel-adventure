@@ -168,10 +168,8 @@
   image-rendering: pixelated;
 }
 .studio .stage {
-  aspect-ratio: 9/5;
   display: grid;
   grid-template-columns: repeat(9, 1fr);
-  grid-template-rows: repeat(5, 1fr);
 }
 .studio .stage button {
   background: none;

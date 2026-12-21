@@ -9,40 +9,59 @@ const arrows = {
   ultimate: { release: 138, contact: 0.81, color: "#446bfc", rim: "#75edff" },
 };
 type Shot = (typeof arrows)[keyof typeof arrows];
+const lowerBowFrame = 159;
 
-// El arco y las manos permanecen en la capa del actor. Desde la suelta,
-// quitar las flechas horizontales que ya vienen grabadas en cada GIF.
-function separate(
-  action: string,
-  frame: number,
-  x: number,
-  y: number,
-  r: number,
-  g: number,
-  b: number,
-) {
-  if (action === "basic") return frame >= 60 && frame <= 69 && x > 171;
-  if (action === "special")
-    return (
-      frame >= 60 &&
-      frame < 88 &&
-      (x > 174 || (x > 159 && b > r + 20 && b > 95))
-    );
-  if (action !== "ultimate" || frame < 138 || frame > 181) return false;
-  if (frame <= 168)
-    return x > 144 || (x > 129 && y < 155 && (b > r + 24 || r > 195));
-  return x > 167 || (x > 120 && y > 90 && y < 126 && (b > r + 24 || r > 195));
+function shotFrame(clip: SheetClip, t: number) {
+  // Al convertir de progreso a ms, 2040 / 4050 * 4050 queda justo por
+  // debajo del cambio de cuadro. Usar la misma tolerancia en pose y haz.
+  return frameAt(clip.delays, clip.duration * (t + Number.EPSILON));
 }
 
-function actor(
+// Los proyectiles del GIF tapan la mano. Reponer el antebrazo y el arco
+// desde la misma hoja, conservando el movimiento del pelo y la capa.
+function releasePose(
   ctx: Context,
   clip: SheetClip,
   action: string,
-  t: number,
-  flip: number,
+  frame: number,
 ) {
-  const frame = frameAt(clip.delays, clip.duration * t);
-  const size = 256 * clip.scale;
+  // Límites de cada fragmento en la celda de 256 px. Redondear los bordes
+  // comunes para que no queden costuras al escalar o reflejar la pose.
+  const x = (u: number) => round((u - 256 * clip.originX) * clip.scale);
+  const y = (v: number) => 25 + round((v - 256 * clip.originY) * clip.scale);
+  function part(n: number, left: number, right: number, top = 0, bottom = 256) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x(left), y(top), x(right) - x(left), y(bottom) - y(top));
+    ctx.clip();
+    drawClip(ctx, clip, 0, n);
+    ctx.restore();
+  }
+
+  if (action === "basic") {
+    part(frame, 0, frame <= 69 ? 171 : 256);
+  } else if (action === "special" && frame <= 75) {
+    part(frame, 0, 144);
+    part(75, 144, 169);
+  } else if (action === "ultimate" && frame < lowerBowFrame) {
+    // El cuadro 153 conserva la cuerda suelta y el 137 la empuñadura.
+    const elbow = frame < 144 ? 131 : 121;
+    part(frame, 0, elbow);
+    part(153, elbow, 142);
+    part(137, 142, 165, 0, 166);
+    part(153, 142, 150, 166);
+  } else if (action === "ultimate" && frame <= 179) {
+    // El 160 es el primer cuadro de retroceso alineado con el arco bajo
+    // del 179. Evitar las chispas incrustadas por encima del antebrazo.
+    part(Math.max(frame, 160), 0, 110);
+    part(179, 110, 126, 114);
+    part(179, 126, 142, 97);
+  } else {
+    part(frame, 0, 175);
+  }
+}
+
+function actor(ctx: Context, t: number, flip: number) {
   const width = Math.min(ctx.canvas.width, 288),
     height = Math.min(ctx.canvas.height, 288);
   const left = ctx.canvas.width / 2 - width / 2,
@@ -58,20 +77,6 @@ function actor(
     const r = p[i],
       g = p[i + 1],
       b = p[i + 2];
-    if (
-      separate(
-        action,
-        frame,
-        256 * (clip.originX + x / size),
-        256 * (clip.originY + (y - 25) / size),
-        r,
-        g,
-        b,
-      )
-    ) {
-      p[i + 3] = 0;
-      continue;
-    }
     if (Math.max(r, g, b) < 32) continue;
     const edge =
       source[i - 4 * width + 3] < 120 || source[i + flip * 4 + 3] < 120;
@@ -87,19 +92,6 @@ function actor(
     p[i + 2] = b * 1.12 + light + (silver ? 8 : 0);
   }
   ctx.putImageData(image, left, top);
-  // En la ulti la descarga cubre por completo el arco entre estos cuadros.
-  if (action === "ultimate" && frame >= 138 && frame <= 168) {
-    ctx.save();
-    ctx.translate(11, -49);
-    for (let i = -24; i <= 24; i++) {
-      const x = round(10 * cos(i / 16));
-      ctx.fillStyle = "#35263b";
-      ctx.fillRect(x - 2, i, 5, 1);
-      ctx.fillStyle = i % 7 === 0 ? "#fff1a3" : "#c48a45";
-      ctx.fillRect(x - 1, i, 2, 1);
-    }
-    ctx.restore();
-  }
 }
 
 function spark(ctx: Context, x: number, y: number, r: number, color: string) {
@@ -117,6 +109,7 @@ function fly(
   lane: number,
   after: number,
   piercing: boolean,
+  lowered: boolean,
 ) {
   const beam = shot === arrows.ultimate;
   const start = beam ? { x: 22, y: -49 } : { x: 35, y: -48 };
@@ -145,7 +138,13 @@ function fly(
   const steps = Math.ceil((u - tail) * length * 1.5);
   for (let j = 0; j < steps; j++) {
     const v = j / steps;
-    const { x, y } = path(tail + v * (u - tail));
+    let { x, y } = path(tail + v * (u - tail));
+    if (lowered) {
+      // Tras el impacto, solo la base del haz sigue el arco al bajar.
+      const weight = Math.max(0, 1 - (v * length) / Math.min(48, length));
+      x += (7 - start.x) * weight;
+      y += (-27 - start.y) * weight;
+    }
     const r = beam
       ? round(4 + 3 * sin(v * PI) + sin(14 * v + after * 100))
       : 1 + round(v * 2);
@@ -218,19 +217,24 @@ export function drawRangerPose(
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return;
   const flip = dx < 0 ? -1 : 1;
+  const shot = Object.hasOwn(arrows, action)
+    ? arrows[action as keyof typeof arrows]
+    : undefined;
+  const ms = clip.duration * t;
+  const frame = shot ? shotFrame(clip, t) : frameAt(clip.delays, round(ms));
+  const released = shot && frame >= shot.release;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (original) ctx.drawImage(original, 0, 0);
   ctx.save();
-  ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.scale(flip, 1);
-  if (!original) {
+  if (original && !released) ctx.drawImage(original, 0, 0);
+  else {
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(flip, 1);
     ctx.imageSmoothingEnabled = false;
-    const ms = clip.duration * t;
-    // El disparo y su máscara cambian de cuadro en el mismo instante.
-    drawClip(ctx, clip, Object.hasOwn(arrows, action) ? ms : round(ms));
+    if (released) releasePose(ctx, clip, action, frame);
+    else drawClip(ctx, clip, ms, frame);
   }
-  actor(ctx, clip, action, t, flip);
   ctx.restore();
+  actor(ctx, t, flip);
 }
 
 export function drawRangerEffects(
@@ -259,8 +263,19 @@ export function drawRangerEffects(
   const u = Math.min(1, (t - release) / (shot.contact - release));
   const after = t - shot.contact;
   if (u >= 0 && (after < 0 || (shot === arrows.ultimate && after < 0.09))) {
+    const lowered =
+      shot === arrows.ultimate && shotFrame(clip, t) >= lowerBowFrame;
     for (const lane of shot === arrows.special ? [-1, 1, 0] : [0]) {
-      fly(ctx, shot, end, u, lane, Math.max(0, after), route.length > 1);
+      fly(
+        ctx,
+        shot,
+        end,
+        u,
+        lane,
+        Math.max(0, after),
+        route.length > 1,
+        lowered,
+      );
     }
   }
   if (hit && route.length > 1 && shot === arrows.ultimate) {
