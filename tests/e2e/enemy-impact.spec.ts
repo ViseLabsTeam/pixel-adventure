@@ -33,10 +33,13 @@ test("el ataque enemigo muestra el resultado antes de cambiar la vida", async ({
 
     // Según la formación, los rivales pueden tardar una ronda en acercarse.
     const wheel = host.locator(".combat-wheel--mini .wheel-heading");
+    // El botón cambia de nombre durante la esquiva. Consultar su estado sin
+    // esperar a que vuelva a aparecer «Finalizar turno» tras la ruleta.
+    const nextTurn = paladin.locator(".controller-footer .end-turn:enabled");
+    const ready = async () =>
+      (await wheel.isVisible()) || (await nextTurn.isVisible());
     await second.click();
-    await expect
-      .poll(async () => (await wheel.isVisible()) || (await first.isEnabled()))
-      .toBe(true);
+    await expect.poll(ready).toBe(true);
     if (!(await wheel.isVisible())) {
       await first.click();
       await second.click();
@@ -120,9 +123,7 @@ test("el ataque enemigo muestra el resultado antes de cambiar la vida", async ({
       .poll(() => trace.evaluate(({ order }) => order.resultAt))
       .not.toBeNull();
     await expect(host.getByTestId("table-dice")).toBeHidden();
-    await expect
-      .poll(async () => (await wheel.isVisible()) || (await first.isEnabled()))
-      .toBe(true);
+    await expect.poll(ready).toBe(true);
     const { before, actor, dice, healthAt, resultAt, result, after } =
       await trace.evaluate(({ order, life }) => ({
         ...order,
