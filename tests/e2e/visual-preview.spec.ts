@@ -22,6 +22,27 @@ async function seek(page: Page, ms: number) {
   );
 }
 
+test("la arquera cambia de cuadro a la vez que el original antes de soltar la flecha", async ({
+  page,
+}) => {
+  for (const action of ["basic", "special"]) {
+    const game = await preview(page, "archer", action);
+    await page.getByRole("checkbox", { name: "Efectos" }).uncheck();
+    await seek(page, 2040);
+    const samePose = await game.evaluate((canvas: HTMLCanvasElement) => {
+      const original = document.querySelector<HTMLCanvasElement>(
+        'canvas[aria-label="Animación original"]',
+      )!;
+      const pixels = (c: HTMLCanvasElement) =>
+        c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      const before = pixels(original);
+      // El retoque cambia el color, pero conserva la silueta.
+      return pixels(canvas).every((v, i) => i % 4 !== 3 || v === before[i]);
+    });
+    expect(samePose, action).toBe(true);
+  }
+});
+
 test("la arquera conserva la empuñadura y no deja restos de flechas en el especial", async ({
   page,
 }) => {
@@ -77,6 +98,23 @@ test("en la ulti de la arquera el brazo continúa hasta el arco", async ({
       raised: ms === 6090,
     });
   }
+});
+
+test("la base del rayo acompaña al arco cuando la arquera lo baja", async ({
+  page,
+}) => {
+  const game = await preview(page, "archer", "ultimate");
+  await seek(page, 6810);
+  const beam = await game.evaluate((canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext("2d")!;
+    const x = canvas.width / 2,
+      y = canvas.height / 2;
+    // El haz debe pasar justo delante del arco bajo, no por el anterior.
+    const visible = (dx: number, dy: number) =>
+      ctx.getImageData(x + dx, y + dy, 1, 1).data[3] > 80;
+    return { low: visible(15, -29), high: visible(23, -49) };
+  });
+  expect(beam).toEqual({ low: true, high: false });
 });
 
 test("el escudo sigue delante del paladín al terminar el especial", async ({

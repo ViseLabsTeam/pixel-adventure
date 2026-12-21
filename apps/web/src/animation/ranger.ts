@@ -11,6 +11,12 @@ const arrows = {
 type Shot = (typeof arrows)[keyof typeof arrows];
 const lowerBowFrame = 159;
 
+function shotFrame(clip: SheetClip, t: number) {
+  // Al convertir de progreso a ms, 2040 / 4050 * 4050 queda justo por
+  // debajo del cambio de cuadro. Usar la misma tolerancia en pose y haz.
+  return frameAt(clip.delays, clip.duration * (t + Number.EPSILON));
+}
+
 // Los proyectiles del GIF tapan la mano. Reponer el antebrazo y el arco
 // desde la misma hoja, conservando el movimiento del pelo y la capa.
 function releasePose(
@@ -215,15 +221,16 @@ export function drawRangerPose(
     ? arrows[action as keyof typeof arrows]
     : undefined;
   const ms = clip.duration * t;
-  const frame = frameAt(clip.delays, shot ? ms : round(ms));
+  const frame = shot ? shotFrame(clip, t) : frameAt(clip.delays, round(ms));
+  const released = shot && frame >= shot.release;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
-  if (original && !shot) ctx.drawImage(original, 0, 0);
+  if (original && !released) ctx.drawImage(original, 0, 0);
   else {
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.scale(flip, 1);
     ctx.imageSmoothingEnabled = false;
-    if (shot && frame >= shot.release) releasePose(ctx, clip, action, frame);
+    if (released) releasePose(ctx, clip, action, frame);
     else drawClip(ctx, clip, ms, frame);
   }
   ctx.restore();
@@ -257,8 +264,7 @@ export function drawRangerEffects(
   const after = t - shot.contact;
   if (u >= 0 && (after < 0 || (shot === arrows.ultimate && after < 0.09))) {
     const lowered =
-      shot === arrows.ultimate &&
-      frameAt(clip.delays, clip.duration * t) >= lowerBowFrame;
+      shot === arrows.ultimate && shotFrame(clip, t) >= lowerBowFrame;
     for (const lane of shot === arrows.special ? [-1, 1, 0] : [0]) {
       fly(
         ctx,
