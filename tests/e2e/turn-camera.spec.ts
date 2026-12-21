@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { createTable } from "./campaign";
 
 async function cameraState(board: Locator) {
   return board.evaluate((element) => {
@@ -38,8 +39,12 @@ test("la mesa centra el respawn, amplía la vista y sigue la exploración", asyn
   });
   try {
     await host.goto(baseURL!);
-    await host.getByRole("button", { name: "Crear una partida" }).click();
-    const code = await host.getByTestId("room-code").innerText();
+    const code = await createTable(host, "courtyard");
+    // La copia de la invitación requiere una dirección compartible también
+    // cuando se prueba en loopback sin el lanzador de Windows.
+    await host
+      .getByLabel("Dirección para celulares")
+      .fill("http://192.168.1.10:8088");
     for (const [page, index, name] of [
       [phone, 0, "Ada"],
       [secondPhone, 1, "Bruno"],
@@ -54,7 +59,13 @@ test("la mesa centra el respawn, amplía la vista y sigue la exploración", asyn
     await expect(board).toHaveAttribute("data-board-status", "ready", {
       timeout: 45_000,
     });
-    await expect(board).toHaveAttribute("data-camera-zoom", /0\./);
+    await expect(board).toHaveAttribute(
+      "aria-label",
+      /Ada: casilla 9,-18.*Bruno: casilla 12,-18/,
+    );
+    await expect
+      .poll(async () => (await cameraState(board)).zoom)
+      .toBeCloseTo(900 / 1320, 4);
     const cones = host.getByTestId("vision-toggle");
     await expect(board).toHaveAttribute("data-vision-cells", /^[1-9]\d*$/);
     await cones.click();
@@ -87,13 +98,11 @@ test("la mesa centra el respawn, amplía la vista y sigue la exploración", asyn
       name: "Tiempo restante del turno",
     });
     await expect(timer).toBeVisible();
-    await expect(timer).toHaveText(/^(?:00:\d{2}|PAUSA)$/);
-    await expect(
-      phone.getByRole("timer", { name: "Tiempo restante del turno" }),
-    ).toHaveCount(0);
-    await expect(
-      secondPhone.getByRole("timer", { name: "Tiempo restante del turno" }),
-    ).toHaveCount(0);
+    await expect(timer).toHaveText(/^(?:PAUSA · )?00:\d{2}$/);
+    for (const control of [phone, secondPhone])
+      await expect(
+        control.getByRole("timer", { name: "Tiempo del turno" }),
+      ).toHaveText(/^00:\d{2}$/);
 
     const initial = await cameraState(board);
     expect(initial.worldWidth - initial.canvasWidth).toBeGreaterThanOrEqual(

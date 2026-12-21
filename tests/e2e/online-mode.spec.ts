@@ -61,8 +61,18 @@ test("la mesa online conserva controles separados y el enlace al comenzar", asyn
     await host.keyboard.press("Escape");
 
     await first.reload();
-    await expect(first.getByRole("heading", { name: "Ada" })).toBeVisible();
-    await expect(first.locator(".game-canvas")).toHaveCount(0);
+    for (const [control, name, hero] of [
+      [first, "Ada", "Paladín"],
+      [second, "Bruno", "Guerrero"],
+    ] as const) {
+      const status = control.locator(".battle-plan .plan-status");
+      await expect(status).toBeVisible();
+      await expect(status.locator(":scope > img + div > b")).toHaveText(name);
+      const portrait = status.locator(":scope > img");
+      await expect(portrait).toBeVisible();
+      await expect(portrait).toHaveAttribute("alt", hero);
+      await expect(control.locator(".game-canvas")).toHaveCount(0);
+    }
     await expect(host.locator(".party-bar article")).toHaveCount(2);
   } finally {
     await Promise.all([

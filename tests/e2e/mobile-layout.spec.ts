@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createTable } from "./campaign";
 
 async function fitsViewport(page: Page, selector: string) {
   const layout = await page.locator(selector).evaluate((element) => {
@@ -29,8 +30,7 @@ test("control móvil sin desplazamiento en personaje e inventario", async ({
   test.setTimeout(120_000);
   const host = await browser.newPage();
   await host.goto(baseURL!);
-  await host.getByRole("button", { name: "Crear una partida" }).click();
-  const code = await host.getByTestId("room-code").innerText();
+  const code = await createTable(host, "turns");
   const phones = [];
   for (const [index, name] of ["Ada", "Bruno"].entries()) {
     const page = await browser.newPage({
@@ -121,13 +121,19 @@ test("control móvil sin desplazamiento en personaje e inventario", async ({
       .locator(".control-columns")
       .evaluate((element) => element.getBoundingClientRect().bottom);
     expect(potionTop).toBeGreaterThan(controlsBottom);
-    // Los dos goblins de la primera sala están a la vista, fuera del
-    // alcance del paladín. No se puede iniciar la ruleta desde su salida.
-    await expect(phone.locator(".target-list button")).toHaveCount(2);
-    await expect(phone.locator(".target-list button b")).toHaveText([
-      "Lejos",
-      "Lejos",
-    ]);
+    // La formación actual de dos viajeros tiene seis adversarios en el radio de percepción.
+    const targets = phone.locator(".target-list button");
+    const names = [
+      "Goblin de las ruinas",
+      "Centinela del umbral · 1",
+      "Goblin arquero",
+      "Goblin de las ruinas · 2",
+      "Goblin arquero · 2",
+      "Eco errante · 1",
+    ];
+    await expect(targets).toHaveCount(names.length);
+    await expect(targets).toContainText(names);
+    await expect(targets.locator("b")).toHaveText(names.map(() => "Lejos"));
     await fitsViewport(phone, ".controller-footer");
     await fitsViewport(phone, ".attack-panel .special-actions");
     const attack = phone.getByRole("button", { name: /Tirar D20 y D6/ });
@@ -170,6 +176,15 @@ test("control móvil sin desplazamiento en personaje e inventario", async ({
     await phone.getByRole("tab", { name: /Inventario/ }).click();
     await expect(phone.locator(".bag-slot:visible")).toHaveCount(4);
     await expect(phone.locator(".equipment-slot:visible")).toHaveCount(6);
+    await expect(phone.locator(".equipment-slot-weapon")).toContainText(
+      "Escudo de paladín",
+    );
+    await expect(
+      phone
+        .locator(".kit-score")
+        .filter({ hasText: "Daño físico" })
+        .locator("b"),
+    ).toHaveText("6");
     const slots = await phone.locator(".equipment-grid").evaluate((grid) =>
       Object.fromEntries(
         ["helmet", "chest", "weapon", "boots", "gloves", "pants"].map(

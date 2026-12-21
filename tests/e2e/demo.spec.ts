@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createTable, heroes, stopInGreen } from "./campaign";
 test("pantalla compartida, tres clases únicas, inventario y recarga", async ({
   browser,
   baseURL,
@@ -39,11 +40,11 @@ test("pantalla compartida, tres clases únicas, inventario y recarga", async ({
   await host.locator("h1").hover();
   await expect(master).toHaveAttribute("src", "/assets/maestro/maestro2.PNG");
   await host.screenshot({ path: "artifacts/home-desktop.png", fullPage: true });
-  await host.getByRole("button", { name: "Crear una partida" }).click();
+  const code = await createTable(host, "turns");
   await expect(
     host.getByRole("heading", { name: "La mesa está servida." }),
   ).toBeVisible();
-  const code = await host.getByTestId("room-code").innerText();
+
   const controls = [];
   for (const [index, name] of ["Ada", "Bruno", "Cira"].entries()) {
     const context = await browser.newContext({
@@ -55,10 +56,18 @@ test("pantalla compartida, tres clases únicas, inventario y recarga", async ({
     page.on("pageerror", (e) => errors.push(e.message));
     controls.push({ context, page });
     await page.goto(baseURL + "/#/join/" + code);
-    await expect(page.getByRole("radio")).toHaveCount(4);
-    if (index > 0) await expect(page.getByRole("radio").nth(0)).toBeDisabled();
+    const radios = page.getByRole("radio");
+    await expect(radios).toHaveCount(heroes.length);
+    await expect(radios).toContainText([...heroes]);
+    for (const hero of heroes.slice(0, index)) {
+      const taken = page.getByRole("radio", { name: new RegExp("^" + hero) });
+      await expect(taken).toContainText("Ocupado");
+      await expect(taken).toBeDisabled();
+    }
     await page.getByLabel("Nombre del viajero").fill(name);
-    await page.getByRole("radio").nth(index).click();
+    await page
+      .getByRole("radio", { name: new RegExp("^" + heroes[index]) })
+      .click();
     await page.getByRole("button", { name: "Sentarme a la mesa" }).click();
     await expect(
       page.getByText(name + ", tu lugar está reservado."),
@@ -80,7 +89,8 @@ test("pantalla compartida, tres clases únicas, inventario y recarga", async ({
   const compactBounds = await host.locator(".board-panel").boundingBox();
   expect(compactBounds!.y).toBe(0);
   expect(compactBounds!.height).toBeGreaterThanOrEqual(767);
-  expect(compactBounds!.x).toBeGreaterThan(250);
+  expect(compactBounds!.x).toBe(0);
+  expect(compactBounds!.width).toBe(1366);
   expect(compactBounds!.y + compactBounds!.height).toBeLessThanOrEqual(768);
   await host.setViewportSize({ width: 1440, height: 1000 });
   const boardBounds = await host.locator(".board-panel").boundingBox();
@@ -90,18 +100,35 @@ test("pantalla compartida, tres clases únicas, inventario y recarga", async ({
   await expect(
     one.getByRole("button", { name: /Tirar movimiento/ }),
   ).toBeEnabled();
+  await expect(two.locator(".watch-panel")).toContainText("¡Seguís vos!");
   await expect(
     two.getByRole("button", { name: /Tirar movimiento/ }),
+  ).toHaveCount(0);
+  await expect(
+    two.getByRole("button", { name: "Finalizar turno" }),
   ).toBeDisabled();
   await expect(
     one.getByRole("progressbar", { name: "Fe", exact: true }),
   ).toHaveAttribute("aria-valuenow", "100");
   await expect(
-    one.getByRole("button", { name: /Ulti · consume/ }),
+    one.getByRole("button", { name: /^Ulti .*300 de recurso/ }),
   ).toBeDisabled();
-  await expect(one.locator("canvas")).toHaveCount(0);
+  // El control dibuja las piezas y la poción, pero el tablero sólo vive en la mesa.
+  await expect(one.locator(".game-canvas, canvas:not(.relic)")).toHaveCount(0);
+  await expect(one.locator(".inventory canvas.relic")).toHaveCount(4);
   await expect(one.locator(".bag-slot")).toHaveCount(4);
-  await expect(one.locator(".equipment-slot")).toHaveCount(4);
+  await expect(one.locator(".equipment-slot")).toHaveCount(6);
+  await expect(host.locator(".game-canvas")).toHaveAttribute(
+    "data-board-status",
+    "ready",
+  );
+  await expect(host.locator(".game-canvas")).toHaveAttribute(
+    "aria-label",
+    /Ada: casilla 1,3.*Bruno: casilla 2,4.*Cira: casilla 1,2/,
+  );
+  const adaId = await host
+    .locator('[data-hero="paladin"]')
+    .getAttribute("data-player-id");
   await host.evaluate(() => {
     const samples: { kind: string; text: string; sources: string[] }[] = [];
     Object.assign(window, { tableDiceSamples: samples });
@@ -144,28 +171,62 @@ test("pantalla compartida, tres clases únicas, inventario y recarga", async ({
           }
         ).tableDiceSamples,
     );
+  // El control retira el GIF al resolver la tirada. Observar ambas fases
+  // desde el clic evita encadenar viajes al navegador dentro del mismo giro.
+  const movement = await one.evaluateHandle(() => {
+    const trace = {
+      visible: false,
+      locked: false,
+      images: [] as string[],
+      result: "",
+    };
+    const sample = () => {
+      const card = document.querySelector(".dice-presentation.movement");
+      if (!card) return;
+      const images = [...card.querySelectorAll("img")];
+      if (images.length && images.every((image) => image.naturalWidth > 0)) {
+        trace.images = images.map((image) => image.src);
+        trace.locked = !!document.querySelector(
+          'button[aria-label="Mover arriba"]:disabled',
+        );
+        const bounds = card.getBoundingClientRect();
+        trace.visible =
+          bounds.width > 0 &&
+          bounds.height > 0 &&
+          bounds.bottom > 0 &&
+          bounds.top < innerHeight &&
+          bounds.right > 0 &&
+          bounds.left < innerWidth;
+      }
+      if (card.classList.contains("resolved")) {
+        trace.result = card.querySelector("strong")!.textContent!;
+        observer.disconnect();
+        document.removeEventListener("load", sample, true);
+      }
+    };
+    const observer = new MutationObserver(sample);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      characterData: true,
+    });
+    document.addEventListener("load", sample, true);
+    return trace;
+  });
   await one.getByRole("button", { name: /Tirar movimiento/ }).click();
-  await expect(
-    one.getByRole("button", { name: "Mover arriba" }),
-  ).toBeDisabled();
-  await expect(one.locator(".dice-presentation img")).toHaveCount(1);
-  await expect(one.locator(".dice-presentation")).toBeInViewport();
-  await expect(one.locator(".dice-presentation img")).toHaveAttribute(
-    "src",
-    /D6\.gif/,
-  );
-  await expect
-    .poll(() =>
-      one
-        .locator(".dice-presentation img")
-        .evaluate((image) => (image as HTMLImageElement).naturalWidth),
-    )
-    .toBeGreaterThan(0);
   await one.screenshot({
     path: "artifacts/dice-roll-mobile.png",
     fullPage: true,
   });
-  await expect(one.locator(".dice-presentation strong")).toContainText(/d6:/);
+  await expect
+    .poll(() => movement.jsonValue())
+    .toEqual({
+      visible: true,
+      locked: true,
+      images: [expect.stringMatching(/D6\.gif/)],
+      result: expect.stringMatching(/^d6: [1-6]$/),
+    });
   await expect
     .poll(async () =>
       (await tableDiceSamples()).some(
@@ -183,14 +244,31 @@ test("pantalla compartida, tres clases únicas, inventario y recarga", async ({
       ),
     )
     .toBe(true);
+  await expect(one.locator(".die-button-label")).toHaveText(/^D6: [1-6]$/);
   const rolled = await one.locator(".die-button-label").innerText();
-  await one.getByRole("button", { name: "Mover arriba" }).click();
+  expect(rolled.toLowerCase()).toBe((await movement.jsonValue()).result);
+  await one.getByRole("button", { name: "Mover izquierda" }).click();
   await expect(
-    host.getByRole("img", { name: /Ada: casilla 2,7/ }),
+    host.getByRole("img", { name: /Ada: casilla 0,3/ }),
   ).toBeVisible();
+  await host.getByRole("button", { name: "Pausar partida" }).click();
+  const pause = one.getByRole("dialog", { name: "Partida en pausa" });
+  await expect(pause).toBeVisible();
   await one.reload();
+  await expect(pause).toBeVisible();
+  await expect(pause).toContainText("Esperá a que el anfitrión reanude");
   await expect(one.locator(".die-button-label")).toHaveText(rolled);
   await expect(one.locator(".error-banner")).toHaveCount(0);
+  await expect(host.locator('[data-hero="paladin"]')).toHaveAttribute(
+    "data-player-id",
+    adaId!,
+  );
+  await expect(host.locator(".game-canvas")).toHaveAttribute(
+    "aria-label",
+    /Ada: casilla 0,3/,
+  );
+  await host.getByRole("button", { name: "Reanudar partida" }).click();
+  await expect(pause).toBeHidden();
   await one.screenshot({
     path: "artifacts/controller-mobile.png",
     fullPage: true,
@@ -200,125 +278,147 @@ test("pantalla compartida, tres clases únicas, inventario y recarga", async ({
     fullPage: true,
   });
   await one.getByRole("tab", { name: /Inventario/ }).click();
-  await one.getByRole("button", { name: /Botas de viaje/ }).click();
+  const boots = one.locator(".equipment-slot-boots");
+  await expect(boots).toContainText("Botas de viaje");
+  await expect(one.locator(".bag-slot.filled")).toHaveCount(0);
+  await boots.click();
   await one
     .getByRole("dialog")
-    .getByRole("button", { name: "Confirmar equipar", exact: true })
+    .getByRole("button", { name: "Confirmar desequipar", exact: true })
     .click();
-  await expect(
-    one.locator(".equipment-slot").filter({ hasText: "Botas de viaje" }),
-  ).toHaveCount(1);
+  await expect(boots).toContainText("Sin equipar");
+  await expect(one.locator(".bag-slot.filled")).toHaveText([/Botas de viaje/]);
   await one.getByRole("tab", { name: "Personaje" }).click();
+  // En sala se pasa automáticamente al siguiente viajero al usar la acción.
+  await expect(one.locator(".watch-panel")).toBeVisible();
   await expect(
-    one.getByRole("button", { name: "Mover arriba" }),
+    one.getByRole("button", { name: "Finalizar turno" }),
   ).toBeDisabled();
-  await one.getByRole("button", { name: "Finalizar turno" }).click();
   await expect(
     two.getByRole("button", { name: /Tirar movimiento/ }),
   ).toBeEnabled();
   await two.getByRole("button", { name: /Tirar movimiento/ }).click();
-  await two.getByRole("button", { name: "Mover arriba" }).click();
+  for (const [direction, y] of [
+    ["derecha", 4],
+    ["arriba", 3],
+  ] as const) {
+    const move = two.getByRole("button", { name: "Mover " + direction });
+    await expect(move).toBeEnabled();
+    await move.click();
+    await expect(host.locator(".game-canvas")).toHaveAttribute(
+      "aria-label",
+      new RegExp("Bruno: casilla 3," + y),
+    );
+  }
+  await two.getByRole("button", { name: /^Especial · Corte furioso/ }).click();
+  const goblin = two
+    .locator(".target-list button")
+    .filter({ hasText: /^(?:[!?] )?Goblin de las ruinas(?! ·)/ });
+  await goblin.click();
+  await expect(goblin).toHaveAttribute("aria-pressed", "true");
+  const targetLife = goblin.locator("small");
+  const armored = await targetLife
+    .getByRole("img", { name: /^Élite Acorazado/ })
+    .isVisible();
+  const before = (await targetLife.textContent())!;
+  const hp = Number(before.match(/(\d+)\/\d+ vida/)![1]);
+  expect(hp).toBeGreaterThan(0);
+  const attack = two.getByRole("button", {
+    name: "Tirar D20 y D6 para Corte furioso",
+  });
+  await expect(attack).toBeEnabled();
+  await attack.click();
   await expect(
-    host.getByRole("img", { name: /Bruno: casilla 3,7/ }),
+    two.getByRole("dialog", { name: /Atacá.*Goblin de las ruinas/ }),
   ).toBeVisible();
-  await two.getByRole("button", { name: "Mover arriba" }).click();
-  await expect(
-    host.getByRole("img", { name: /Bruno: casilla 3,6/ }),
-  ).toBeVisible();
-  const targetLife = two.locator(
-    '.target-list button[aria-pressed="true"] small',
-  );
-  const lifeBeforeAttack = await targetLife.innerText();
-  await two.evaluate((previousLife) => {
-    const order = {
+  const order = await two.evaluateHandle((initialHp) => {
+    const trace = {
+      result: "",
       resultAt: null as number | null,
       healthAt: null as number | null,
+      hp: initialHp,
     };
-    Object.assign(window, { combatOrder: order });
-    const observe = () => {
-      const result =
-        document.querySelector(".dice-presentation strong")?.textContent ?? "";
-      if (
-        order.resultAt === null &&
-        (/d20:/.test(result) || result === "Fallo")
-      )
-        order.resultAt = performance.now();
-      const life = document.querySelector(
-        '.target-list button[aria-pressed="true"] small',
-      )?.textContent;
-      if (order.healthAt === null && life && life !== previousLife)
-        order.healthAt = performance.now();
-    };
-    new MutationObserver(observe).observe(document.body, {
+    new MutationObserver(() => {
+      const dice = document.querySelector(".dice-presentation.resolved strong");
+      if (trace.resultAt === null && dice?.textContent?.includes("d20:")) {
+        trace.result = dice.textContent;
+        trace.resultAt = performance.now();
+      }
+      const targets = document.querySelector(".target-list");
+      if (!targets || trace.healthAt !== null) return;
+      // Si el golpe es letal desaparece el objetivo, y el control puede
+      // seleccionar automáticamente otro enemigo.
+      const target = [...targets.querySelectorAll("button")].find((button) =>
+        /^(?:[!?] )?Goblin de las ruinas(?! ·)/.test(button.textContent ?? ""),
+      );
+      const life = target
+        ?.querySelector("small")
+        ?.textContent?.match(/(\d+)\/\d+ vida/);
+      trace.hp = life ? Number(life[1]) : 0;
+      if (trace.hp !== initialHp) trace.healthAt = performance.now();
+    }).observe(document.body, {
       subtree: true,
       childList: true,
       characterData: true,
     });
-  }, lifeBeforeAttack);
+    return trace;
+  }, hp);
   const started = Date.now();
-  await two.getByRole("button", { name: /Corte furioso/ }).click();
+  await stopInGreen(two);
+  await expect(two.locator(".dice-presentation img")).toHaveCount(2);
+  await expect(targetLife).toHaveText(before);
+  await expect(
+    two.getByRole("button", { name: "Finalizar turno" }),
+  ).toBeDisabled();
   await expect
     .poll(async () =>
       (await tableDiceSamples()).some(
         (sample) =>
-          ["ATTACK", "MISS"].includes(sample.kind) &&
+          sample.kind === "ATTACK_D6" &&
           sample.text.includes("Bruno lanza los dados") &&
           sample.sources.some((source) => source.includes("D20.gif")) &&
           sample.sources.some((source) => source.includes("D6.gif")),
       ),
     )
     .toBe(true);
-  await expect(two.locator(".dice-presentation img")).toHaveCount(2);
-  await expect(targetLife).toHaveText(lifeBeforeAttack);
-  await expect(
-    two.getByRole("progressbar", { name: "Furia", exact: true }),
-  ).toHaveAttribute("aria-valuenow", "0");
-  await expect(
-    host
-      .locator("[data-player-id]")
-      .nth(1)
-      .getByRole("progressbar", { name: "Furia", exact: true }),
-  ).toHaveAttribute("aria-valuenow", "0");
-  await expect(
-    two.getByRole("button", { name: "Finalizar turno" }),
-  ).toBeDisabled();
-  await host.screenshot({ path: "artifacts/attack-desktop.png" });
-  await expect(two.locator(".dice-presentation strong")).toContainText(
-    /d20:|Fallo/,
-    { timeout: 15000 },
-  );
   await expect
-    .poll(
-      async () =>
-        (await tableDiceSamples()).some(
-          (sample) =>
-            ["ATTACK", "MISS"].includes(sample.kind) &&
-            /d20:|Fallo/.test(sample.text),
-        ),
-      { timeout: 15000 },
+    .poll(() => order.evaluate((trace) => trace.result))
+    .toMatch(/d20: \d+ · d6: [1-6]/);
+  const { result } = await order.jsonValue();
+  const [, d20, d6, damage] = result
+    .match(/d20: (\d+) · d6: (\d+) · (\d+) de daño final/)!
+    .map(Number);
+  // Primer Corte furioso con vida completa, espada inicial (+2) y sin
+  // flanqueo. El goblin tiene 1 de defensa y Acorazado añade 4.
+  const multiplier = 1 + Math.floor((d6 - 1) / 2) * 0.25;
+  const expected = Math.floor(d20 * 1.5 * multiplier) + 2 - (armored ? 5 : 1);
+  expect(damage).toBe(Math.max(0, expected));
+  await host.screenshot({ path: "artifacts/attack-desktop.png" });
+  await expect
+    .poll(async () =>
+      (await tableDiceSamples()).some(
+        (sample) => sample.kind === "ATTACK_D6" && sample.text.includes(result),
+      ),
     )
     .toBe(true);
-  const result = await two.locator(".dice-presentation strong").innerText();
   await expect(
-    two.getByRole("button", { name: "Finalizar turno" }),
-  ).toBeEnabled({ timeout: 15000 });
-  if (result === "Fallo") await expect(targetLife).toHaveText(lifeBeforeAttack);
-  else await expect(targetLife).not.toHaveText(lifeBeforeAttack);
-  const playerOrder = await two.evaluate(
-    () =>
-      (
-        window as typeof window & {
-          combatOrder: { resultAt: number | null; healthAt: number | null };
-        }
-      ).combatOrder,
-  );
-  expect(playerOrder.resultAt).not.toBeNull();
-  if (result !== "Fallo")
-    expect(
-      playerOrder.healthAt! - playerOrder.resultAt!,
-    ).toBeGreaterThanOrEqual(500);
-  else expect(playerOrder.healthAt).toBeNull();
+    controls[2].page.getByRole("button", { name: /Tirar movimiento/ }),
+  ).toBeEnabled();
   expect(Date.now() - started).toBeGreaterThanOrEqual(8000);
+  for (const view of [
+    two.locator(".character-card"),
+    host.locator('[data-hero="warrior"]'),
+  ])
+    await expect(
+      view.getByRole("progressbar", { name: "Furia", exact: true }),
+    ).toHaveAttribute("aria-valuenow", "0");
+  const { resultAt, healthAt, hp: after } = await order.jsonValue();
+  expect(resultAt).not.toBeNull();
+  if (damage > 0) {
+    expect(healthAt).not.toBeNull();
+    expect(healthAt! - resultAt!).toBeGreaterThanOrEqual(500);
+  } else expect(healthAt).toBeNull();
+  expect(after).toBe(Math.max(0, hp - damage));
   await expect(one.locator("body")).toHaveJSProperty("scrollWidth", 390);
   expect(errors).toEqual([]);
   for (const c of controls) await c.context.close();
