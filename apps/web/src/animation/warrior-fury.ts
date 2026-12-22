@@ -35,18 +35,18 @@ export function drawFury(
   t: number,
   flip: number,
 ) {
-  const n = frameAt(clip.delays, t * clip.duration);
+  const ms = t * clip.duration;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.translate(ctx.canvas.width / 2, ctx.canvas.height / 2 + 25);
   ctx.scale(flip * clip.scale, clip.scale);
   ctx.translate(-126, -196);
-  const ms = t * clip.duration;
   if (ms >= 2520 && ms < 5420) {
     drawPlunge(ctx, clip, ms);
     ctx.restore();
     return;
   }
+  const n = frameAt(clip.delays, ms);
   const charging = n >= 36 && ms < 2520;
   if (charging) {
     const base = frame(ctx, clip, 35);
@@ -61,7 +61,6 @@ export function drawFury(
     const x = (i / 4) % 256,
       y = Math.floor(i / 1024);
     const r = p[i],
-      g = p[i + 1],
       b = p[i + 2];
     const aura = b > r + 25 && b > 120;
     if (

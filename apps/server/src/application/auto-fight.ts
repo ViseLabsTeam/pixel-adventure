@@ -21,7 +21,7 @@ import { prototype } from "@umbral/content/prototype";
 import type { LabConfig, LabTeam } from "@umbral/protocol";
 import { labGenerator } from "./combat-lab.js";
 
-export type FightResult = {
+type FightResult = {
   outcome: "won" | "lost" | "limit";
   rounds: number;
   heroes: {

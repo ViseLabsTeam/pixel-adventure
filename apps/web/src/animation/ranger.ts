@@ -1,4 +1,5 @@
 import { drawClip, frameAt, type SheetClip } from "./clip";
+import { pixel as spark } from "./pixel";
 
 type Context = CanvasRenderingContext2D;
 type Point = { x: number; y: number };
@@ -92,11 +93,6 @@ function actor(ctx: Context, t: number, flip: number) {
     p[i + 2] = b * 1.12 + light + (silver ? 8 : 0);
   }
   ctx.putImageData(image, left, top);
-}
-
-function spark(ctx: Context, x: number, y: number, r: number, color: string) {
-  ctx.fillStyle = color;
-  ctx.fillRect(round(x) - r, round(y) - r, 2 * r, 2 * r);
 }
 
 // Las tres trayectorias de la especial parten de la misma mano y convergen

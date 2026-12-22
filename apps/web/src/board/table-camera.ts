@@ -4,6 +4,7 @@ import type { Preferences } from "../ui/shared";
 import type { EdgeMarker } from "./camera-controls";
 import { attackShots, type CameraShot, type ShotInput } from "./camera-shots";
 import {
+  boundedFrame,
   edgeMarkers,
   exploreFrame,
   overviewFrame,
@@ -13,15 +14,13 @@ import {
   type Screen,
 } from "./camera-framing";
 import {
-  cameraScrollRange,
+  centeredScroll,
   tileCenter,
-  worldViewport,
   zoomForExtraTiles,
-  TILE_SIZE,
+  type Point,
 } from "./camera-geometry";
 
-type Point = { x: number; y: number };
-export type CameraView = "auto" | "manual" | "overview";
+type CameraView = "auto" | "manual" | "overview";
 export type CameraUI = { view: CameraView; markers: EdgeMarker[] };
 
 export class TableCamera {
@@ -85,25 +84,11 @@ export class TableCamera {
     };
   }
 
-  private bound(frame: Frame): Frame {
-    const viewport = worldViewport(this.screen, frame.zoom);
-    const range = cameraScrollRange(this.game.map, viewport, this.spawn);
-    const halfX = viewport.width / 2,
-      halfY = viewport.height / 2;
-    const inset = 1.5 * TILE_SIZE;
-    const x = Math.max(
-      range.minX + halfX - inset,
-      Math.min(range.maxX + halfX + inset, frame.x),
-    );
-    const y = Math.max(
-      range.minY + halfY - inset - this.screen.hud / frame.zoom,
-      Math.min(range.maxY + halfY + inset, frame.y),
-    );
-    return { x, y, zoom: frame.zoom };
-  }
-
   private move(target: Frame, duration: number) {
-    const end = this.view === "overview" ? target : this.bound(target);
+    const end =
+      this.view === "overview"
+        ? target
+        : boundedFrame(target, this.screen, this.game.map, this.spawn);
     this.motion = undefined;
     if (this.reduced || duration <= 0) this.frame = end;
     else this.motion = { start: this.frame, end, duration, elapsed: 0 };
@@ -340,9 +325,11 @@ export class TableCamera {
     const time = this.pulse?.elapsed ?? 0;
     const n = ((this.pulse?.strength ?? 0) * (1 - time / 175)) / zoom;
     this.camera.setZoom(zoom);
+    // Phaser mide el desplazamiento desde la pantalla sin zoom.
+    const scroll = centeredScroll(this.frame, this.screen);
     this.camera.setScroll(
-      x - width / 2 + n * Math.sin(time * 0.15),
-      y - height / 2 + n * Math.sin(time * 0.21),
+      scroll.x + n * Math.sin(time * 0.15),
+      scroll.y + n * Math.sin(time * 0.21),
     );
     const data = this.host.dataset;
     const sig = [

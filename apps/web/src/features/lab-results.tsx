@@ -27,7 +27,7 @@ const decimal = (v?: number) =>
       });
 const excess = (h: Hit) => Math.max(0, h.amount - (h.absorbed ?? 0) - loss(h));
 
-export function damageCSV(view: LabView, hits: Hit[]) {
+function damageCSV(view: LabView, hits: Hit[]) {
   const columns = [
     "Ronda",
     "Origen",

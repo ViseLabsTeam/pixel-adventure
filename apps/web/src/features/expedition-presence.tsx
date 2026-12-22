@@ -3,9 +3,7 @@ import type { GameView } from "@umbral/protocol";
 import type { CampaignConnection } from "../connection/use-campaign";
 import { travelerName } from "../ui/party";
 
-export function missingPlayers(
-  game: Pick<GameView, "onlinePlayerIds" | "players">,
-) {
+function missingPlayers(game: Pick<GameView, "onlinePlayerIds" | "players">) {
   return game.players.filter(
     (player) => !game.onlinePlayerIds.includes(player.id),
   );

@@ -11,7 +11,7 @@
     "dev": "concurrently -k -n server,web \"pnpm --filter @umbral/server dev\" \"pnpm --filter @umbral/web dev\"",
     "build": "pnpm assets:prepare && pnpm typecheck && pnpm --filter @umbral/web build && node scripts/build-server.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run packages",
+    "test": "vitest run packages apps/web apps/server/src",
     "test:integration": "vitest run apps/server/tests",
     "test:e2e": "playwright test",
     "db:migrate": "pnpm --filter @umbral/server migrate",
@@ -34,7 +34,7 @@
     "@types/pg": "^8.15.0",
     "concurrently": "^9.2.0",
     "esbuild": "0.28.2",
-    "sharp": "^0.34.3",
+    "sharp": "^0.35.5",
     "prettier": "3.6.2"
   }
 }

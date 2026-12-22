@@ -9,7 +9,7 @@ import {
   type Game,
   type Action,
 } from "./index";
-import { aimWindow, dodgeWindow, inGreen, resolveWheel } from "./combat-wheel";
+import { aimWindow, dodgeWindow, resolveWheel } from "./combat-wheel";
 import { dungeonTurnComplete } from "./index";
 
 const step = (g: Game, action: Action, now = 1000) =>
@@ -293,7 +293,6 @@ describe("duelos cronometrados", () => {
       [1035, "blue"],
     ] as const) {
       expect(resolveWheel(w, w.startsAt + ms)).toBe(result);
-      expect(inGreen(w, w.startsAt + ms)).toBe(result !== "miss");
     }
     expect(resolveWheel(w, w.startsAt + 90, 55)).toBe("blue");
     expect(resolveWheel(w, w.startsAt + 500, 55)).toBe("miss");
@@ -304,17 +303,17 @@ describe("duelos cronometrados", () => {
     g.dungeon!.room = 2;
     const w = step(g, { type: "ATTACK", targetId: g.enemies[0].id }).wheel!;
     expect(w.periodMs).toBe(1100);
-    expect(() => inGreen(w, w.startsAt - 1)).toThrow();
+    expect(() => resolveWheel(w, w.startsAt - 1)).toThrow();
     const edge = w.startsAt + w.chance * 11;
-    expect(inGreen(w, edge - 1)).toBe(true);
-    expect(inGreen(w, edge)).toBe(false);
-    expect(inGreen(w, edge + 60, edge - 1 - w.startsAt)).toBe(true);
-    expect(inGreen(w, edge + 301, 0)).toBe(false);
-    expect(inGreen(w, w.startsAt + 100, 1200)).toBe(
-      inGreen(w, w.startsAt + 320),
+    expect(resolveWheel(w, edge - 1)).toBe("green");
+    expect(resolveWheel(w, edge)).toBe("miss");
+    expect(resolveWheel(w, edge + 60, edge - 1 - w.startsAt)).toBe("green");
+    expect(resolveWheel(w, edge + 301, 0)).toBe("miss");
+    expect(resolveWheel(w, w.startsAt + 100, 1200)).toBe(
+      resolveWheel(w, w.startsAt + 320),
     );
-    expect(() => inGreen(w, w.startsAt - 1, 0)).toThrow();
-    expect(inGreen(w, w.endsAt, 0)).toBe(false);
-    expect(inGreen(w, w.endsAt)).toBe(false);
+    expect(() => resolveWheel(w, w.startsAt - 1, 0)).toThrow();
+    expect(resolveWheel(w, w.endsAt, 0)).toBe("miss");
+    expect(resolveWheel(w, w.endsAt)).toBe("miss");
   });
 });

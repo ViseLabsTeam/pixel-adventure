@@ -74,6 +74,3 @@ export function practiceFeedback(
     message: kind === "attack" ? "¡Impacto!" : "¡Esquive!",
   };
 }
-export function practiceResult(wheel: Wheel, frameMs?: number) {
-  return practiceFeedback(wheel, frameMs).message;
-}

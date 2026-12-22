@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chooseInvitationOrigin,
-  detectedInvitationOrigin,
+  detectedInvitation,
   invitationUrl,
   normalizeInvitationOrigin,
 } from "./invitation";
@@ -67,7 +67,7 @@ describe("dirección de la mesa en la red actual", () => {
     configuredOrigin,
   } as const;
   const detect = (ip: string, updatedAt = now, origin = loopback) =>
-    detectedInvitationOrigin({ ip, updatedAt }, origin, now);
+    detectedInvitation({ ip, updatedAt }, origin, now)?.origin ?? null;
 
   it("al cambiar de Wi-Fi, el enlace del QR reemplaza tanto la LAN guardada como la de compilación", () => {
     const invite = (ip: string) =>
@@ -144,7 +144,7 @@ describe("dirección de la mesa en la red actual", () => {
         updatedAt,
       })),
     ]) {
-      expect(detectedInvitationOrigin(data, loopback, now)).toBeNull();
+      expect(detectedInvitation(data, loopback, now)).toBeNull();
     }
   });
 

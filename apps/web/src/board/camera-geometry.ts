@@ -1,7 +1,7 @@
 export const TILE_SIZE = 70;
 export const BOARD_OFFSET = 30;
 
-type Point = { x: number; y: number };
+export type Point = { x: number; y: number };
 type Size = { width: number; height: number };
 type ScrollRange = { minX: number; maxX: number; minY: number; maxY: number };
 
@@ -84,29 +84,6 @@ export function centeredScroll(center: Point, viewport: Size): Point {
   };
 }
 
-// Phaser keeps scroll relative to the unzoomed viewport center.
-export function scrollToWorldOrigin(
-  scroll: Point,
-  screen: Size,
-  world: Size,
-): Point {
-  return {
-    x: scroll.x + (screen.width - world.width) / 2,
-    y: scroll.y + (screen.height - world.height) / 2,
-  };
-}
-
-export function worldOriginToScroll(
-  origin: Point,
-  screen: Size,
-  world: Size,
-): Point {
-  return {
-    x: origin.x + (world.width - screen.width) / 2,
-    y: origin.y + (world.height - screen.height) / 2,
-  };
-}
-
 export function cameraScrollRange(
   map: { minX: number; minY: number; width: number; height: number },
   viewport: Size,
@@ -122,19 +99,5 @@ export function cameraScrollRange(
     maxX: Math.max(right - viewport.width, initial.x),
     minY: Math.min(top, initial.y),
     maxY: Math.max(bottom - viewport.height, initial.y),
-  };
-}
-
-export function followScroll(
-  target: Point,
-  current: Point,
-  viewport: Size,
-  zoom: number,
-  range: ScrollRange,
-): Point {
-  const centered = centeredScroll(target, viewport);
-  return {
-    x: Math.min(range.maxX, Math.max(range.minX, centered.x)),
-    y: Math.min(range.maxY, Math.max(range.minY, centered.y)),
   };
 }

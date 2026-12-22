@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { boundedFrame } from "./camera-framing";
 import {
   TILE_SIZE,
   cameraScrollRange,
   centeredScroll,
-  followScroll,
   initialFocusTile,
   nearbyGroupFocus,
-  scrollToWorldOrigin,
   tileCenter,
-  worldOriginToScroll,
   worldViewport,
   zoomForExtraTiles,
 } from "./camera-geometry";
@@ -63,8 +61,7 @@ describe("cámara de la mesa", () => {
     const viewport = worldViewport(size, zoom);
     const focus = tileCenter({ x: 10.5, y: -17 });
     const centered = centeredScroll(focus, viewport);
-    const phaserScroll = worldOriginToScroll(centered, size, viewport);
-    expect(scrollToWorldOrigin(phaserScroll, size, viewport)).toEqual(centered);
+    const phaserScroll = centeredScroll(focus, size);
     expect(phaserScroll.x + size.width / 2).toBeCloseTo(focus.x);
     expect(phaserScroll.y + size.height / 2).toBeCloseTo(focus.y);
     const range = cameraScrollRange(map, viewport, focus);
@@ -73,34 +70,17 @@ describe("cámara de la mesa", () => {
     expect(centered.y).toBeLessThan(map.minY * TILE_SIZE + 30);
     expect(centered.y).toBeGreaterThanOrEqual(range.minY);
 
-    const near = followScroll(
-      tileCenter({ x: 12, y: -16 }),
-      centered,
-      viewport,
-      zoom,
-      range,
+    const screen = { ...size, hud: 100 };
+    const follow = (x: number, y: number) =>
+      boundedFrame({ ...tileCenter({ x, y }), zoom }, screen, map, focus);
+    expect(follow(12, -16)).toEqual({ ...tileCenter({ x: 12, y: -16 }), zoom });
+    const margin = 1.5 * TILE_SIZE;
+    const edge = follow(60, 80);
+    expect(edge.x).toBeCloseTo(range.maxX + viewport.width / 2 + margin);
+    expect(edge.y).toBeCloseTo(range.maxY + viewport.height / 2 + margin);
+    expect(follow(12, -50).y).toBeCloseTo(
+      range.minY + viewport.height / 2 - margin - screen.hud / zoom,
     );
-    expect(near.x + viewport.width / 2).toBeCloseTo(
-      tileCenter({ x: 12, y: -16 }).x,
-    );
-    const explored = followScroll(
-      tileCenter({ x: 30, y: 30 }),
-      near,
-      viewport,
-      zoom,
-      range,
-    );
-    expect(explored.x).toBeGreaterThan(near.x);
-    expect(explored.y).toBeGreaterThan(near.y);
-    const edge = followScroll(
-      tileCenter({ x: 36, y: 48 }),
-      explored,
-      viewport,
-      zoom,
-      range,
-    );
-    expect(edge.x).toBeLessThanOrEqual(range.maxX);
-    expect(edge.y).toBeLessThanOrEqual(range.maxY);
   });
 
   it("centra compañeros cercanos sin perder al activo por jugadores separados", () => {

@@ -30,15 +30,3 @@ CMD ["node", "apps/server/dist/index.js"]
 FROM nginx:1.28-alpine AS web
 COPY infra/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
-COPY --from=build /app/assets/paladin/generated /usr/share/nginx/html/assets/paladin/generated
-COPY --from=build /app/assets/guerrero/generated /usr/share/nginx/html/assets/guerrero/generated
-COPY --from=build /app/assets/mago/generated /usr/share/nginx/html/assets/mago/generated
-COPY --from=build /app/assets/arquera/generated /usr/share/nginx/html/assets/arquera/generated
-COPY --from=build /app/assets/druida/generated /usr/share/nginx/html/assets/druida/generated
-COPY --from=build /app/assets/bardo/generated /usr/share/nginx/html/assets/bardo/generated
-COPY --from=build /app/assets/nigromante/generated /usr/share/nginx/html/assets/nigromante/generated
-COPY --from=build /app/assets/mapas/generated /usr/share/nginx/html/assets/mapas/generated
-COPY --from=build /app/assets/enemigos/goblin/generated /usr/share/nginx/html/assets/enemigos/goblin/generated
-COPY --from=build /app/assets/maestro /usr/share/nginx/html/assets/maestro
-COPY --from=build /app/assets/dados /usr/share/nginx/html/assets/dados
-COPY --from=build /app/assets/fuentes /usr/share/nginx/html/assets/fuentes

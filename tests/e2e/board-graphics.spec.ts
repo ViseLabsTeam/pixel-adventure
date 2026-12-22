@@ -10,7 +10,19 @@ test("el tablero carga los personajes y las capas del mapa", async ({
     viewport: { width: 1440, height: 900 },
   });
   const failedAssets: string[] = [];
+  const absentHeroAssets: string[] = [];
   const loaded = new Set<string>();
+  host.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (
+      /^\/assets\/(mago|arquera|druida|bardo|nigromante)\/generated\//.test(
+        path,
+      ) &&
+      !path.endsWith("/portrait.png") &&
+      !path.endsWith("/idle-portrait.webp")
+    )
+      absentHeroAssets.push(path);
+  });
   host.on("response", (response) => {
     if (response.ok()) loaded.add(new URL(response.url()).pathname);
     if (response.status() >= 400 && response.url().includes("/assets/"))
@@ -38,10 +50,13 @@ test("el tablero carga los personajes y las capas del mapa", async ({
   for (const asset of [
     "mapas/generated/courtyard.webp",
     "paladin/generated/animations.json",
+    "paladin/generated/idle.png",
     "guerrero/generated/animations.json",
+    "guerrero/generated/idle.png",
   ])
     expect(loaded).toContain("/assets/" + asset);
   expect(failedAssets).toEqual([]);
+  expect(absentHeroAssets).toEqual([]);
   await host.screenshot({ path: "artifacts/board-graphics.png" });
   await Promise.all(phones.map((phone) => phone.close()));
   await host.close();
