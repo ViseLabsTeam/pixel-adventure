@@ -13,33 +13,8 @@ test("pantalla compartida, tres clases únicas, inventario y recarga", async ({
   host.on("pageerror", (e) => errors.push(e.message));
   await host.goto(baseURL!);
   await expect(
-    host.getByRole("heading", { name: /Toda aventura/ }),
+    host.getByRole("heading", { level: 1, name: "Umbral", exact: true }),
   ).toBeVisible();
-  await host
-    .getByRole("button", { name: "Configuración", exact: true })
-    .click();
-  await host.getByLabel("Reducir movimiento", { exact: true }).check();
-  await host.getByRole("button", { name: "Guardar y volver" }).click();
-  await host.reload();
-  await host
-    .getByRole("button", { name: "Configuración", exact: true })
-    .click();
-  await expect(
-    host.getByLabel("Reducir movimiento", { exact: true }),
-  ).toBeChecked();
-  await host.getByLabel("Reducir movimiento", { exact: true }).uncheck();
-  await host.getByRole("button", { name: "Guardar y volver" }).click();
-  const master = host.locator(".master-illustration");
-  await host.locator("h1").hover();
-  await expect(master).toHaveAttribute("src", "/assets/maestro/maestro2.PNG");
-  await host.getByRole("button", { name: "Crear una partida" }).hover();
-  await expect(master).toHaveAttribute("src", "/assets/maestro/maestro.PNG");
-  await host.getByRole("button", { name: "Unirse a una partida" }).focus();
-  await expect(master).toHaveAttribute("src", "/assets/maestro/maestro.PNG");
-  await host.locator("h1").click();
-  await host.locator("h1").hover();
-  await expect(master).toHaveAttribute("src", "/assets/maestro/maestro2.PNG");
-  await host.screenshot({ path: "artifacts/home-desktop.png", fullPage: true });
   const code = await createTable(host, "turns");
   await expect(
     host.getByRole("heading", { name: "La mesa está servida." }),

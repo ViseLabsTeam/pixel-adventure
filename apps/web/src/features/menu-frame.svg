@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <path fill="none" stroke="#100e1e" stroke-width="5" d="M3 3h26v26H3z"/>
+  <path fill="none" stroke="#a36a40" stroke-width="2" d="M3 3h26v26H3z"/>
+  <path fill="none" stroke="#efbc6a" d="M2.5 2.5h27v27h-27z"/>
+  <path fill="none" stroke="#71516a" d="M5.5 5.5h21v21h-21z"/>
+  <g id="corner">
+    <path fill="#180f21" d="M1 0h7v1h5v3h-2v1H9v3H8v1H5v2H4v2H1V8H0V1h1Z"/>
+    <path fill="#a45d35" d="M1 1h6v1h6v1h-2v1H8v3H7v1H4v3H3v2H2V7H1Z"/>
+    <path fill="#ffde8b" d="M1 1h6v1H2v5H1ZM8 2h4v1H8ZM2 8h1v4H2ZM3 6h3V3h1v4H3Z"/>
+    <path fill="#462335" d="M2 2h4v4H2Z"/>
+    <path fill="#ef793b" d="M3 3h2v2H3Z"/>
+    <path fill="#fffab5" d="M3 3h1v1H3Z"/>
+  </g>
+  <use href="#corner" transform="translate(32) scale(-1 1)"/>
+  <use href="#corner" transform="translate(0 32) scale(1 -1)"/>
+  <use href="#corner" transform="translate(32 32) scale(-1)"/>
+</svg>

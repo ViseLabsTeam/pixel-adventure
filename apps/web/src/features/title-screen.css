@@ -1,0 +1,562 @@
+/* Portada y antesala. El paisaje se carga solo al abrir estas vistas. */
+.app:has(> .home, > .lobby) {
+  --gold: #ffda82;
+  --line: #675374;
+  --muted: #c6bfd7;
+  --panel: #16162a;
+  --landscape: url("/assets/mapas/generated/umbral-twilight.webp");
+  background: #0c0c1c;
+  color: #fff1d5;
+  display: flow-root;
+}
+.app:has(> .home:not([data-page="home"]), > .lobby) {
+  background:
+    linear-gradient(#09091db5, #09091de6),
+    var(--landscape) 68% center/cover fixed;
+}
+.app:has(> .home, > .lobby) .topbar {
+  height: 64px;
+  padding-inline: 4%;
+  border-color: #9b704e;
+  background: #121127e8;
+  margin-bottom: 18px;
+}
+.app:has(> .home, > .lobby) .brand small,
+.app:has(> .home, > .lobby) .status-dot {
+  color: var(--muted);
+}
+.home-music {
+  position: absolute;
+  top: clamp(14px, 3vh, 32px);
+  right: calc(clamp(14px, 2.2vw, 36px) + 54px);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  gap: 8px;
+  padding-inline: 14px;
+}
+.home-music,
+.app:has(> .home, > .lobby) .topbar .icon-button {
+  min-width: 44px;
+  height: 44px;
+  border-radius: 0;
+  color: var(--gold);
+  border: 2px solid #c99a64;
+  background: #1a192f;
+  box-shadow:
+    inset 0 0 0 3px #100e1f,
+    inset 0 0 0 4px var(--line),
+    0 3px #0c0b18;
+}
+.home-music:hover:enabled,
+.app:has(> .home, > .lobby) .topbar .icon-button:hover {
+  border-color: var(--gold);
+  background: #3d3151;
+}
+.app:has(> .home[data-page="home"]) .topbar {
+  position: absolute;
+  z-index: 2;
+  top: clamp(14px, 3vh, 32px);
+  right: clamp(14px, 2.2vw, 36px);
+  height: auto;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.app:has(> .home[data-page="home"]) .topbar :is(.brand, .status-dot) {
+  display: none;
+}
+.home[data-page="home"] {
+  max-width: none;
+  padding: 0;
+}
+.title-screen {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.title-scene {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  padding: clamp(20px, 4vh, 56px) 0;
+  background:
+    linear-gradient(90deg, #08061a33 20%, transparent 55%),
+    linear-gradient(0deg, #0a0a20b3, transparent 14%),
+    var(--landscape) 66% center/cover;
+}
+.title-menu {
+  --menu-width: clamp(458px, 38vw, 540px);
+  width: var(--menu-width);
+  margin-left: max(3vw, (52% - var(--menu-width)) / 2);
+  text-align: center;
+}
+.title-menu h1 {
+  margin: auto;
+  width: 95%;
+  filter: drop-shadow(0 4px #100c1c) drop-shadow(0 4px 12px #0a061b);
+}
+.title-menu h1 img {
+  width: 100%;
+  display: block;
+  aspect-ratio: 156 / 44;
+}
+.title-motto {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #ffe8a6;
+  text-shadow:
+    0 2px #110c1d,
+    0 0 6px #090514;
+  text-transform: uppercase;
+  font-size: clamp(15px, 1.4vw, 20px);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  line-height: 1.2;
+  margin: 0 0 clamp(23px, 3vh, 38px);
+}
+.title-motto::before,
+.title-motto::after {
+  content: "";
+  height: 6px;
+  width: 12%;
+  flex-shrink: 2;
+  background: linear-gradient(90deg, transparent, #f9cb6a) center / 100% 2px
+    no-repeat;
+  border-right: 6px solid #ffce75;
+}
+.title-motto::after {
+  transform: scaleX(-1);
+}
+.adventure-panel {
+  padding: 19px 20px 5px;
+  background: linear-gradient(165deg, #231f39fa, #100f20f7 75%);
+  box-shadow: 0 12px 40px #05051db3;
+  position: relative;
+}
+.adventure-panel::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 26px solid transparent;
+  border-image: url("./menu-frame.svg") 13;
+  pointer-events: none;
+}
+.sanctuary-start {
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+.sanctuary-start h2 {
+  font-size: 28px;
+  color: var(--gold);
+}
+.menu-icon {
+  flex: none;
+  filter: drop-shadow(0 2px #0a0814);
+}
+.hero-actions {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.app :is(.hero-actions, .entry-panel, .lobby) .button:not(.gold):not(.danger) {
+  background: linear-gradient(#373558 48%, #2c2a4a 48%);
+  color: #fff3de;
+  border: 2px solid #80729a;
+  box-shadow:
+    inset 0 2px #554c75,
+    inset 0 -4px #181428,
+    0 3px #090819;
+}
+.app
+  :is(.hero-actions, .entry-panel, .lobby)
+  .button:not(.gold):not(.danger):hover:enabled {
+  filter: brightness(1.2);
+  border-color: var(--gold);
+}
+.app :is(.hero-actions, .entry-panel, .lobby) .button.gold {
+  background: linear-gradient(#ffe89e 3px, #ffc766 3px 49%, #ffae4d 49% 100%);
+  border: 2px solid #ffe697;
+  box-shadow:
+    inset 0 -5px #b85d27,
+    inset 3px 0 #ffdc7d,
+    inset -3px 0 #ea8f36,
+    0 3px #080617;
+  color: #36182a;
+}
+.app :is(.entry-panel, .lobby) .button.gold:disabled {
+  opacity: 0.7;
+  filter: saturate(0.55);
+}
+.app :is(.hero-actions, .entry-panel, .lobby) .button {
+  font-size: 16px;
+  min-height: 46px;
+}
+.app .hero-actions > .button {
+  padding: 6px 4px 9px;
+  gap: 8px;
+  font-size: clamp(14px, 1.1vw, 17px);
+}
+.app .hero-actions > .button.gold {
+  grid-column: 1 / -1;
+  font-size: 22px;
+  min-height: 54px;
+  gap: 12px;
+}
+.hero-actions .gold .menu-icon {
+  width: 28px;
+  height: 28px;
+  filter: none;
+}
+.hero-actions .gold::before,
+.hero-actions .gold::after {
+  content: "";
+  background: #974421;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  margin-right: auto;
+  margin-left: 14px;
+  box-shadow: 1px 1px #ffe688;
+}
+.hero-actions .gold::after {
+  margin: 0 14px 0 auto;
+}
+.resume-game,
+:is(.title-links, .training-links) > :is(a, button),
+.home > footer button {
+  border: none;
+  background: none;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--vellum);
+  padding: 0;
+  gap: 9px;
+  font-size: 16px;
+}
+.resume-game {
+  margin-top: 5px;
+  color: var(--gold);
+}
+.resume-game .menu-icon {
+  width: 20px;
+  height: 20px;
+}
+.resume-game:hover,
+:is(.title-links, .training-links) > :is(a, button):hover,
+.home > footer button:hover {
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.hero-meta,
+.hero-meta span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.hero-meta {
+  margin-top: 23px;
+  color: #e3dded;
+  font-size: clamp(12px, 0.96vw, 15px);
+  gap: 16px;
+  text-shadow: 0 2px 2px #060411;
+}
+.hero-meta svg {
+  color: var(--gold);
+}
+.title-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 clamp(16px, 3.3vw, 65px);
+  padding: 9px 16px;
+  background: linear-gradient(#211d36, #111123 55%);
+  border-top: 2px solid #b17a49;
+  box-shadow:
+    0 -3px #100d20,
+    inset 0 3px #131025,
+    inset 0 4px #48415d;
+}
+.title-links .training-links {
+  display: contents;
+}
+.title-links .menu-icon {
+  width: 26px;
+  height: 26px;
+}
+:is(.title-links, .training-links) > :is(a, button) {
+  font-weight: 700;
+}
+.title-links a:focus-visible {
+  outline: 3px solid var(--jade);
+  outline-offset: 2px;
+}
+.roster-preview,
+.home > footer {
+  width: min(90%, 1140px);
+  margin: auto;
+}
+.roster-preview {
+  padding-top: 48px;
+}
+.roster-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+  margin-bottom: 36px;
+}
+.master-illustration {
+  width: min(34%, 330px);
+  aspect-ratio: 16/9;
+  image-rendering: pixelated;
+  border: 2px solid #a67d52;
+}
+.roster-intro .eyebrow {
+  font-size: 14px;
+}
+.roster-intro p {
+  font-size: 18px;
+  color: var(--muted);
+}
+.roster-intro h2 {
+  margin-top: 12px;
+  font-size: clamp(32px, 4vw, 54px);
+}
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+.preview-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 2px solid var(--line);
+  background: linear-gradient(130deg, #211f39, #16162a);
+  box-shadow: inset 0 0 0 3px #100c1e;
+  padding: 18px;
+}
+.preview-card svg {
+  float: left;
+  margin: 5px 9px 0 0;
+  color: var(--gold);
+}
+.preview-card h3 {
+  font-size: 22px;
+}
+.preview-card span {
+  font-size: 14px;
+  color: var(--gold);
+}
+.preview-card p {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.preview-card img {
+  image-rendering: pixelated;
+  width: 35%;
+  height: 140px;
+}
+.home > footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+@media (min-aspect-ratio: 19/10) {
+  .title-scene {
+    background:
+      linear-gradient(to right, #0b0b21 0%, transparent 45%),
+      var(--landscape) right center / auto 100% no-repeat,
+      #0b0b21;
+  }
+}
+@media (max-width: 1340px) {
+  .adventure-panel {
+    padding-inline: 15px;
+  }
+  .journey-picker button {
+    font-size: 17px;
+  }
+  .hero-meta {
+    gap: 9px;
+  }
+  .app .hero-actions > .button {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .title-links {
+    gap: 0 2.5vw;
+  }
+  :is(.title-links, .training-links) > :is(a, button) {
+    font-size: 14px;
+  }
+}
+@media (max-width: 1080px) {
+  .title-links {
+    column-gap: 1.8vw;
+  }
+  :is(.title-links, .training-links) > :is(a, button) {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .title-links .menu-icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+/* En vertical el grupo y el castillo quedan encima del menú. */
+@media (max-width: 889px), (max-aspect-ratio: 1/1) {
+  .home-music {
+    left: 14px;
+    right: auto;
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+    width: 44px;
+  }
+  .title-scene {
+    --vista: clamp(57vw, 35svh, 80vw);
+    align-items: start;
+    padding: calc(var(--vista) * 0.83) 18px 26px;
+    background:
+      linear-gradient(to bottom, transparent 72%, #0e0d22) top / 100%
+        var(--vista) no-repeat,
+      var(--landscape) 94% top / auto var(--vista) no-repeat,
+      #0e0d22;
+  }
+  .title-menu {
+    width: min(100%, 510px);
+    margin-inline: auto;
+  }
+  .title-menu h1 {
+    width: 90%;
+  }
+  .title-motto {
+    font-size: clamp(12px, 3.3vw, 16px);
+    letter-spacing: 0.12em;
+    gap: 8px;
+  }
+  .title-links {
+    padding: 12px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home[data-abyss="false"] .title-links > button {
+    grid-column: 1 / -1;
+  }
+  :is(.title-links, .training-links) > :is(a, button) {
+    font-size: 15px;
+    text-wrap: balance;
+  }
+  .roster-intro {
+    text-align: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .roster-intro .eyebrow {
+    justify-content: center;
+  }
+  .master-illustration {
+    width: min(90%, 340px);
+  }
+}
+@media (max-width: 490px) {
+  .title-scene {
+    padding-inline: 15px;
+  }
+  .adventure-panel {
+    padding: 13px 10px 3px;
+  }
+  .journey-picker button {
+    font-size: 15px;
+    min-height: 44px;
+  }
+  .hero-actions {
+    gap: 7px;
+  }
+  .app .hero-actions > .button.gold {
+    font-size: 18px;
+    min-height: 48px;
+  }
+  .app .hero-actions > .button:not(.gold) {
+    text-wrap: balance;
+    padding-inline: 5px;
+    line-height: 1.05;
+  }
+  .hero-actions .menu-icon {
+    width: 20px;
+    height: 20px;
+  }
+  .resume-game {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .challenge-picker {
+    margin-top: 11px;
+  }
+  .challenge-picker legend {
+    font-size: 13px;
+  }
+  .hero-meta span {
+    flex-direction: column;
+    flex: 1;
+    text-wrap: balance;
+    align-self: flex-start;
+  }
+  :is(.title-links, .training-links) > :is(a, button) {
+    font-size: 13px;
+    justify-content: start;
+  }
+  .home[data-abyss="false"] .title-links > button {
+    justify-content: center;
+  }
+  .preview-card {
+    padding: 14px;
+  }
+}
+@media (max-width: 359px) {
+  .title-motto {
+    white-space: nowrap;
+    margin-bottom: 18px;
+    gap: 5px;
+  }
+  .title-motto::before,
+  .title-motto::after {
+    width: 7%;
+  }
+  .hero-actions .gold::before,
+  .hero-actions .gold::after {
+    display: none;
+  }
+  .app .hero-actions > .button:not(.gold) {
+    gap: 3px;
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+  .resume-game {
+    font-size: 13px;
+  }
+  .journey-picker button {
+    font-size: 14px;
+  }
+  .journey-picker button svg {
+    width: 18px;
+  }
+}

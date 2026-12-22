@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 44" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="oro" x2="0" y2="1">
+      <stop stop-color="#fffdd2"/>
+      <stop offset=".34" stop-color="#ffe097"/>
+      <stop offset=".51" stop-color="#ffd275"/>
+      <stop offset=".51" stop-color="#e89340"/>
+      <stop offset=".84" stop-color="#ffcc66"/>
+      <stop offset="1" stop-color="#ffe9a2"/>
+    </linearGradient>
+    <g id="letras" fill-rule="evenodd">
+      <path d="M2 8h11v2h-2v19h1v2h2v1h4v-1h2v-2h1V12h-2v-2h9v2h-2v18h-1v2h-2v2h-3v1h-2v1h-2v2h-2v-2h-2v-1H9v-1H7v-2H5v-2H4V10H2Z"/>
+      <path d="M29 11h9v3h1v3h2v3h1v3h2v-3h1v-3h2v-3h1v-3h9v2h-2v18h2v2H46v-2h2V20h-1v3h-1v3h-2v3h-3v-3h-1v-3h-2v-3h-1v11h2v2H29v-2h2V13h-2Z"/>
+      <path d="M59 11h17v1h2v2h2v6h-2v2h-2v1h3v1h2v6h-2v2h-2v1H59v-2h2V13h-2Zm9 3v7h4v-1h1v-5h-1v-1Zm0 10v6h5v-1h1v-4h-1v-1Z"/>
+      <path d="M83 11h17v1h2v2h2v7h-2v2h-3v2h1v2h2v2h1v2h2v2h-9v-2h-1v-3h-2v-3h-1v-1h-1v7h2v2H83v-2h2V13h-2Zm8 3v7h5v-1h1v-5h-1v-1Z"/>
+      <path d="M106 33v-2h2v-4h2v-5h2v-5h2v-4h-1v-2h10v3h1v4h2v5h2v5h1v3h2v2h-12v-2h2v-3h-7v3h2v2Zm9-8h5v-3h-1v-3h-2v3h-2Z"/>
+      <path d="M131 10h12v2h-3v19h6v-1h2v-2h2v-3h2v-3h2v7h-1v5h-1v5h-2v-2h-2v-1h-3v-1h-14v-2h2V12h-2Z"/>
+    </g>
+    <path id="ala" d="M40 6h11V5h10V4h9V3h3v2h-2v1h-2v1H59V6h-5v1H40ZM61 8h6v1h-4v1h-2ZM37 5h2v2h-2Z"/>
+    <path id="luz" d="M-3 0h2v-1h1v-3h1v3h1v1h2v1H2v1H1v3H0V2h-1V1h-2Z"/>
+  </defs>
+  <g fill="url(#oro)">
+    <use href="#ala"/>
+    <use href="#ala" transform="translate(156) scale(-1 1)"/>
+    <path d="M77 0h2v2h2v2h2v2h-2v2h-2v2h-2V8h-2V6h-2V4h2V2h2Z"/>
+  </g>
+  <path fill="#822b37" d="M77 2h2v2h2v2h-2v2h-2V6h-2V4h2Z"/>
+  <path fill="#ff6243" d="M77 3h2v3h-3V4h1Z"/>
+  <path fill="#fffad0" d="M77 3h1v2h-1Z"/>
+  <use href="#letras" stroke="#110d1a" stroke-width="4" transform="translate(0 2)"/>
+  <use href="#letras" fill="#6b2d21" stroke="#471e1c" stroke-width="2" transform="translate(0 2)"/>
+  <use href="#letras" fill="#b45926" transform="translate(0 1)"/>
+  <use href="#letras" fill="#fffadb" transform="translate(0 -1)"/>
+  <use href="#letras" fill="url(#oro)"/>
+  <path fill="#fff7b3" d="M4 10h1v19H4Zm27 3h1v17h-1Zm30 0h1v17h-1Zm24 0h1v17h-1Zm48-1h1v20h-1Z"/>
+  <g fill="#fff">
+    <use href="#luz" x="9" y="8"/>
+    <use href="#luz" x="100" y="12"/>
+    <use href="#luz" x="150" y="29"/>
+  </g>
+</svg>

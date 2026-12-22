@@ -1,5 +1,9 @@
 # Assets de escenario
 
+## Inicio y sala de espera
+
+El fondo de Umbral muestra a tres viajeros junto a una fogata frente al castillo iluminado por la luna. La ilustración se generó con la herramienta de imágenes integrada. El [preparador de recursos](../../scripts/prepare-assets.mjs) convierte el [PNG original](umbral-twilight.png) en el [WebP de la portada](generated/umbral-twilight.webp) y registra su ruta en `titleScreen` del [manifiesto](../manifest.json).
+
 ## Cámara del tesoro
 
 El [fondo original de la sala](treasury.png) se generó para Umbral con la herramienta de imágenes. Los héroes, los cofres y las piezas se dibujan por separado en el cliente. El [preparador de recursos](../../scripts/prepare-assets.mjs) empaqueta el [fondo WebP](generated/treasury.webp) a partir del PNG, sin modificar los mapas jugables ni sus colisiones.
@@ -12,6 +16,7 @@ El patio de las ruinas es el escenario inicial. El [Santuario de la Luna Sumergi
 | ---------------------------------------- | ------- | ----------- | ------------: |
 | [Scene_Overview.png](Scene_Overview.png) | PNG     | 1200 × 1200 | 836.279 bytes |
 | [moon-props.png](moon-props.png) | PNG | 1254 × 1254 | 2.220.105 bytes |
+| [umbral-twilight.png](umbral-twilight.png) | PNG | 1672 × 941 | 2.060.836 bytes |
 
 `Scene_Overview.png` muestra una vista general de un escenario de ruinas con vegetación, caminos, muros, escaleras, cofres y plataformas. Se revisó la imagen completa. Es una composición visual plana: la presencia de esos elementos no les asigna colisión, botín ni comportamiento de juego.
 

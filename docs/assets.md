@@ -15,6 +15,7 @@ Revisión de personajes del **18 de diciembre de 2026**. Este inventario cubre l
 | Druida | 4 GIF | 720 × 480 | [Caminatas de Elyra y poses derivadas](../assets/druida/README.md). |
 | Bardo | Dibujo por código | 128 × 128 | [Siete secuencias y retratos](../assets/bardo/README.md). |
 | Nigromante | 1 PNG | 1344 × 756 | [Cuatro vistas, siete secuencias y retratos](../assets/nigromante/README.md). |
+| Inicio y sala de espera | 1 PNG | 1672 × 941 | [Castillo al anochecer](../assets/mapas/README.md#inicio-y-sala-de-espera). |
 | Sala del tesoro | 1 PNG | 1672 × 941 | [Fondo de los seis cofres](../assets/mapas/treasury.png). |
 | Patio de las ruinas | 1 PNG | 1200 × 1200 | [Fondo de la campaña y grilla lógica](../assets/mapas/README.md#patio-de-las-ruinas). |
 | Santuario de la Luna Sumergida | 1 PNG | 1254 × 1254 | [Hoja de objetos del nivel 2](../assets/mapas/README.md#santuario-de-la-luna-sumergida) y [enemigos dibujados por código](#enemigos-del-santuario). |
@@ -24,7 +25,7 @@ Revisión de personajes del **18 de diciembre de 2026**. Este inventario cubre l
 | Eco errante |            2 GIF | 32 × 32                    | [GIF de referencia y animaciones en juego de reposo, vuelo y orbe espectral](../assets/enemigos/wisp/README.md). |
 | Dados     |              2 GIF | 320 × 320                  | [D6 y D20 integrados en el control y la mesa](../assets/dados/README.md).                    |
 
-El inventario incluye **61 imágenes fuente** (55 GIF y 6 PNG) y un video MP4. El recuento excluye los derivados de `generated/`, el [GIF lateral del guerrero](../assets/guerrero/README.md#caminata-lateral) derivado del video y las animaciones dibujadas por código.
+El inventario incluye **63 imágenes fuente** (55 GIF y 8 PNG) y un video MP4. El recuento excluye los derivados de `generated/`, el [GIF lateral del guerrero](../assets/guerrero/README.md#caminata-lateral) derivado del video y las animaciones dibujadas por código.
 
 El [audio](../assets/audio/README.md) incluye un tema de inicio y, para la mesa, los cuatro WAV iniciales, 89 efectos adicionales y 18 temas instrumentales. Los 14 temas de combate incorporan dos capas que se mezclan según la salud del grupo. Proceden de un generador determinista propio sin muestras de terceros. Las partículas y los brillos de daño, equipo y poción se dibujan en Phaser.
 
@@ -178,7 +179,7 @@ En el [visor local](http://localhost:5173/mapas/santuario), tocá un icono o abr
 - Normalizar punto de apoyo, escala y posición entre archivos de 720 × 480 y 720 × 486 sin deformar al personaje. El tamaño del lienzo no equivale al tamaño del sprite o de una casilla.
 - Conservar los tiempos originales como referencia. Las duraciones listadas en cada inventario son una pasada del GIF; no aprueban una velocidad final de reproducción ni la duración de una acción de juego.
 - Revisar los límites de los efectos antes de recortar márgenes, especialmente proyectiles, fuego y tornado. Los GIFs declaran transparencia, pero la validación final sobre el tablero sigue pendiente.
-- Medir el tamaño de los recursos derivados y cargar por pantalla/escenario; no usar los aproximadamente 71,74 MiB de originales como presupuesto de descarga del controlador móvil.
+- Cargar los recursos por pantalla y medir el tamaño de los derivados que descarga el control móvil.
 - Mantener separadas la disponibilidad de arte y las reglas de habilidades, que siguen pendientes en el reglamento.
 
 ## Comprobaciones realizadas

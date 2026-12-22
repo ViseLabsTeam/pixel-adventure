@@ -123,6 +123,9 @@ await sharp("assets/mapas/Scene_Overview.png")
 await sharp("assets/mapas/treasury.png")
   .webp({ quality: 94 })
   .toFile("assets/mapas/generated/treasury.webp");
+await sharp("assets/mapas/umbral-twilight.png")
+  .webp({ quality: 92 })
+  .toFile("assets/mapas/generated/umbral-twilight.webp");
 await writeFile(
   "assets/manifest.json",
   JSON.stringify(
@@ -150,6 +153,7 @@ await writeFile(
       enemies,
       map: "mapas/generated/courtyard.webp",
       treasury: "mapas/generated/treasury.webp",
+      titleScreen: "mapas/generated/umbral-twilight.webp",
     },
     null,
     2,

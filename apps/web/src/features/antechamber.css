@@ -1,0 +1,307 @@
+/* Marcos de bronce con esquinas escalonadas y una segunda línea interior. */
+.home .entry-panel,
+.lobby .panel,
+.lobby + .recovery-panel {
+  padding: clamp(14px, 1.7vw, 24px);
+  border: 2px solid #b98958;
+  border-radius: 0;
+  background: linear-gradient(#28253f, #16162a);
+  box-shadow:
+    inset 0 0 0 3px #110f20,
+    inset 0 0 0 4px #66506a,
+    -3px 0 #100d1d,
+    3px 0 #100d1d,
+    0 -3px #100d1d,
+    0 5px #100d1d;
+}
+.home .entry-panel .eyebrow,
+.lobby .eyebrow,
+.lobby .guide-strip span {
+  font-size: 12px;
+  letter-spacing: 1.6px;
+}
+.home .entry-panel label,
+.lobby label {
+  min-width: 0;
+  font-size: 14px;
+  color: var(--vellum);
+}
+.home .entry-panel input,
+.lobby .invitation input {
+  min-width: 0;
+  min-height: 44px;
+  margin: 5px 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #897596;
+  border-radius: 0;
+  box-shadow: inset 0 3px #060612;
+  background: #100f22;
+  font-size: 16px;
+}
+.home .entry-panel input::placeholder,
+.lobby input::placeholder {
+  color: #aca4c0;
+}
+.home .entry-panel .text-link,
+.lobby .text-link {
+  min-height: 44px;
+  color: var(--gold);
+  font-size: 14px;
+}
+.home .entry-panel .text-link:hover,
+.lobby .text-link:hover {
+  text-decoration: underline;
+}
+
+/* Entrada por código, selección de clase y recuperación. */
+.home .entry-panel {
+  margin: clamp(12px, 3vh, 34px) auto;
+}
+.home .entry-panel:has(.claim-form) {
+  max-width: 590px;
+}
+.home .entry-panel > .text-link {
+  float: right;
+  margin: -10px 0 0 6px;
+}
+.home .entry-panel h2,
+.lobby h1 {
+  color: var(--vellum);
+  text-shadow: 0 3px #100e21;
+  font-size: clamp(30px, 4vw, 46px);
+  margin: 6px 0 14px;
+  text-wrap: balance;
+}
+.home .entry-panel .muted,
+.lobby .private-code p,
+.lobby .invitation-address p,
+.lobby .lobby-start > small {
+  font-size: 13px;
+  line-height: 1.2;
+  margin: 5px 0;
+}
+.home .entry-panel .claim-form {
+  margin-top: 20px;
+  padding-top: 14px;
+}
+.home .entry-panel h3,
+.lobby .panel-heading h2 {
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+.home .entry-panel .class-availability {
+  line-height: 1.2;
+}
+.home .entry-panel .class-selection {
+  margin-bottom: 10px;
+}
+.home .entry-panel .class-option {
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: linear-gradient(#302c4c, #211c35);
+  box-shadow: inset 0 -3px #100f21;
+  padding: 6px;
+  min-height: 0;
+}
+.home .entry-panel .class-option img {
+  height: 74px;
+}
+.home .entry-panel .class-option > span {
+  font-size: clamp(13px, 2vw, 16px);
+}
+.home .entry-panel .class-option small {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.home .entry-panel .class-option:disabled {
+  opacity: 0.76;
+  filter: grayscale(0.8);
+}
+.home .entry-panel .class-option:hover:enabled {
+  border-color: var(--vellum);
+}
+.home .entry-panel .class-option.selected {
+  color: var(--gold);
+  border-color: currentColor;
+  background: linear-gradient(#5b3e35, #302036);
+  box-shadow: inset 0 -3px #c98a48;
+}
+
+/* Sala de espera. Cada fila conserva su lugar en el orden de turnos. */
+.lobby + .recovery-panel {
+  width: min(92%, 1138px);
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+.lobby {
+  padding-block: 0 20px;
+  max-width: 1250px;
+  padding-inline: clamp(12px, 4vw, 56px);
+}
+.lobby .section-heading {
+  margin: 0;
+  text-shadow: 0 2px 2px #090817;
+}
+.lobby h1 {
+  display: inline-block;
+  margin: 4px 20px 4px 0;
+}
+.lobby .section-heading p {
+  margin: 0;
+  line-height: 1.3;
+  color: #ede6ff;
+  font-size: 15px;
+}
+.lobby .pill {
+  flex: none;
+  font-size: 14px;
+  color: var(--gold);
+  background: #211e36;
+  border: 1px solid #b98958;
+  border-radius: 0;
+}
+.lobby .lobby-grid {
+  margin-top: 16px;
+  grid-template-columns: minmax(0, 1fr) clamp(285px, 32vw, 380px);
+  gap: 20px;
+}
+.lobby .travelers {
+  align-self: start;
+}
+.lobby .panel-heading {
+  margin-bottom: 5px;
+}
+.lobby .panel-heading > span {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
+}
+.lobby .traveler {
+  min-height: 60px;
+  gap: clamp(7px, 1.5vw, 18px);
+  padding-block: 4px;
+  border-color: var(--line);
+}
+.lobby .slot-number {
+  color: var(--gold);
+}
+.lobby .empty-avatar {
+  height: 44px;
+  border-radius: 0;
+  border-color: #79688b;
+  color: #aaa0be;
+}
+.lobby .empty :is(h3, .slot-number),
+.lobby .guide-strip > svg {
+  color: var(--muted);
+}
+.lobby .traveler div > span,
+.lobby .waiting span {
+  font-size: 13px;
+}
+.lobby .connection-label {
+  font-size: 13px;
+  color: #ffb590;
+}
+.lobby .connection-label.online {
+  color: var(--jade);
+}
+.lobby .lobby-start {
+  border-color: var(--line);
+  padding-top: 8px;
+}
+.lobby .waiting p {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.lobby .invitation > p,
+.lobby .invitation-address,
+.lobby .guide-strip p {
+  line-height: 1.25;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.lobby .invitation > p,
+.lobby .invitation-url {
+  font-size: 14px;
+}
+.lobby .invitation [role="alert"] {
+  color: #ffba92;
+}
+.lobby .qr {
+  border-radius: 0;
+  outline: 2px solid #c5925e;
+  outline-offset: 3px;
+  margin-block: 14px;
+}
+.lobby .room-code {
+  margin-bottom: 4px;
+  text-shadow: 0 3px #663e36;
+  font-size: 32px;
+}
+.lobby .invitation-url {
+  margin-bottom: 6px;
+  color: #d6d0ff;
+}
+.lobby .invitation-address {
+  padding-top: 10px;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.lobby .invitation-address input {
+  margin-bottom: 0;
+}
+.lobby .private-code {
+  padding-block: 14px;
+}
+.lobby .private-code h3 {
+  font-size: 16px;
+}
+.lobby .guide-strip {
+  margin-top: 20px;
+  padding: 12px 20px;
+  background: #17152af0;
+  border-radius: 0;
+}
+@media (min-width: 701px) and (max-height: 820px) {
+  .lobby .panel {
+    padding: 15px;
+  }
+  .lobby h1 {
+    font-size: 36px;
+  }
+  .lobby .lobby-grid {
+    margin-top: 12px;
+  }
+  .lobby .traveler {
+    min-height: 55px;
+    padding-block: 2px;
+  }
+  .lobby .traveler img {
+    height: 48px;
+  }
+}
+@media (max-width: 700px) {
+  .home .entry-panel .form-grid {
+    grid-template-columns: 1fr 1.25fr;
+    gap: 8px;
+  }
+  .home .entry-panel label {
+    font-size: 12px;
+  }
+  .home .entry-panel .class-option img {
+    height: 58px;
+  }
+  .home .entry-panel form > .button {
+    margin-right: 0;
+    width: 100%;
+  }
+  .lobby .lobby-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lobby .section-heading {
+    gap: 8px;
+  }
+}
