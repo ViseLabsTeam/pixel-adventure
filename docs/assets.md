@@ -82,7 +82,7 @@ El [goblin arquero](../assets/enemigos/goblin_archer/README.md) usa una flecha d
 
 Para comprobarlo en la mesa, observá disparos horizontales, verticales y diagonales. Comprobá que el proyectil llegue al objetivo antes de revelar el resultado y que un fallo no muestre el destello de acierto. Repetí con «Reducir movimiento» y verificá que el resultado se muestre sin proyectil.
 
-Los [dados D6/D20](../assets/dados/README.md) usan una pasada de 1,6 s en el control y la mesa. Los botones y la cara que muestra el resultado se dibujan en SVG. Los GIF y sus vistas estáticas derivadas se conservan.
+Los [dados D6/D20](../assets/dados/README.md) usan una pasada de 1,6 s en el control y la mesa. Los botones y la cara que muestra el resultado se dibujan en SVG. El [generador](../scripts/prepare-dice.mjs) obtiene los tiempos de los GIF originales.
 
 El editor de mapas permite colocar y mover apariciones del [catálogo de enemigos](../packages/content/enemy-recipes.json). Las ubicaciones se guardan en `collision.json` y se generan para las partidas nuevas. El [tutorial](tutorial-editor-mapas.md) describe la edición y la incorporación al juego.
 
@@ -170,6 +170,14 @@ Consultá el [catálogo de habilidades y apariciones](../packages/content/src/mo
 Los [dibujos de los objetos](../apps/web/src/animation/moon-sites.ts) se superponen al fondo. El [catálogo](../packages/content/src/moon-sites.ts) identifica los cinco cofres, los cuatro lotos, el altar de las almas, los dos obeliscos de marea y la fuente de loto. Sus iconos se dibujan en Canvas y no añaden imágenes fuente al inventario.
 
 En el [visor local](http://localhost:5173/mapas/santuario), tocá un icono o abrí **Objetos** para ver el dibujo ampliado y consultar su uso en una partida. **Acercarme** muestra la [ruta de visita](../assets/mapas/README.md#objetos-del-santuario). Los objetos del visor permanecen disponibles y la ficha de un cofre describe las posibilidades sin sortear botín.
+
+## Recursos web
+
+El [tablero](../apps/web/src/board/game-board.tsx) carga y prepara las animaciones de las clases que integran la partida. En los mapas abiertos conserva la precarga de enemigos que pueden aparecer durante el recorrido. El lobby y el visor siguen ofreciendo todas las clases.
+
+Vite usa el [catálogo de recursos web](../apps/web/web-assets.ts) para servir las rutas de `/assets/` en desarrollo y emitirlas en `apps/web/dist` al compilar. El catálogo toma del [manifiesto](../assets/manifest.json) los retratos, las animaciones, los dados, los fondos y la tipografía con su licencia. Incluye también los reposos verticales del goblin arquero, los árboles, el Santuario y las imágenes del maestro. Vite empaqueta por separado los WAV que importa el [reproductor](../apps/web/src/ui/table-sound.ts).
+
+Solo en desarrollo, el [editor](../apps/web/map-editor.js) pide directamente `mapas/Scene_Overview.png`, `mapas/collision.json` y `mapas/generated/trees.json`. Los GIF fuente de personajes quedan en el repositorio. La [imagen web de Docker](../infra/Dockerfile) toma los recursos de `apps/web/dist`.
 
 ## Preparación para integrar
 

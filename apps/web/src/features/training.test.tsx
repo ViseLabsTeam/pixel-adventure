@@ -3,11 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { wheelSchema } from "@umbral/protocol";
 import { Training, PracticeButtons } from "./training";
 import { CombatWheel } from "./combat-wheel";
-import {
-  practiceFeedback,
-  practiceResult,
-  trainingWheel,
-} from "./training-wheel";
+import { practiceFeedback, trainingWheel } from "./training-wheel";
 
 describe("Práctica sin campaña", () => {
   it("entra a ambos ejercicios sin crear una mesa", () => {
@@ -52,13 +48,16 @@ describe("Práctica sin campaña", () => {
       { room: 1, distance: 3, kind: "attack", strong: false },
       500,
     );
-    expect(practiceResult(wheel, 699)).toBe("Fuera del verde");
-    expect(practiceResult(wheel, 700)).toBe("¡Impacto!");
-    expect(practiceResult(wheel, 1021)).toBe("¡Impacto!");
-    expect(practiceResult(wheel, 1022)).toBe("Fuera del verde");
-    expect(practiceResult(wheel, 5500)).toBe("Tiempo agotado");
-    expect(practiceResult(wheel)).toBe("Tiempo agotado");
-    expect(practiceResult({ ...wheel, kind: "dodge" }, 700)).toBe("¡Esquive!");
+    const result = (ms?: number) => practiceFeedback(wheel, ms).message;
+    expect(result(699)).toBe("Fuera del verde");
+    expect(result(700)).toBe("¡Impacto!");
+    expect(result(1021)).toBe("¡Impacto!");
+    expect(result(1022)).toBe("Fuera del verde");
+    expect(result(5500)).toBe("Tiempo agotado");
+    expect(result()).toBe("Tiempo agotado");
+    expect(practiceFeedback({ ...wheel, kind: "dodge" }, 700).message).toBe(
+      "¡Esquive!",
+    );
   });
   it("distingue esquivar de contraatacar en el centro del arco defensivo", () => {
     const w = trainingWheel(
@@ -66,11 +65,11 @@ describe("Práctica sin campaña", () => {
       0,
     );
     expect(w).toMatchObject({ chance: 7, counterChance: 2, periodMs: 810 });
-    expect(practiceResult(w, 20)).toBe("¡Esquive!");
-    expect(practiceResult(w, 21)).toBe("¡Contraataque!");
-    expect(practiceResult(w, 36)).toBe("¡Contraataque!");
-    expect(practiceResult(w, 37)).toBe("¡Esquive!");
-    expect(practiceResult(w, 57)).toBe("Fuera del verde");
+    expect(practiceFeedback(w, 20).message).toBe("¡Esquive!");
+    expect(practiceFeedback(w, 21).message).toBe("¡Contraataque!");
+    expect(practiceFeedback(w, 36).message).toBe("¡Contraataque!");
+    expect(practiceFeedback(w, 37).message).toBe("¡Esquive!");
+    expect(practiceFeedback(w, 57).message).toBe("Fuera del verde");
     expect(practiceFeedback(w, 838)).toMatchObject({
       turn: 28 / 810,
       chance: 7,
@@ -90,7 +89,11 @@ describe("Práctica sin campaña", () => {
       );
       for (let offset = 0; offset < 1000; offset++) {
         w.offset = offset;
-        if (!frames.some((ms) => practiceResult(w, ms) === "¡Contraataque!"))
+        if (
+          !frames.some(
+            (ms) => practiceFeedback(w, ms).message === "¡Contraataque!",
+          )
+        )
           throw new Error("Azul inalcanzable con inicio " + offset);
       }
     },

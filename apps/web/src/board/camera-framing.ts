@@ -5,14 +5,15 @@ import type { EdgeMarker } from "./camera-controls";
 import {
   BOARD_OFFSET,
   TILE_SIZE as T,
+  cameraScrollRange,
   tileCenter,
   tileGroupCenter,
   nearbyGroupFocus,
   worldViewport,
   zoomForExtraTiles,
+  type Point,
 } from "./camera-geometry";
 
-type Point = { x: number; y: number };
 type BoardMap = Pick<GameView["map"], "minX" | "minY" | "width" | "height">;
 type Hero = Pick<
   GameView["players"][number],
@@ -23,6 +24,28 @@ export type Frame = Point & { zoom: number };
 
 const limit = (x: number, min: number, max: number) =>
   Math.max(min, Math.min(max, x));
+
+export function boundedFrame(
+  frame: Frame,
+  screen: Screen,
+  map: BoardMap,
+  spawn: Point,
+): Frame {
+  const viewport = worldViewport(screen, frame.zoom);
+  const range = cameraScrollRange(map, viewport, spawn);
+  const halfX = viewport.width / 2;
+  const halfY = viewport.height / 2;
+  const inset = 1.5 * T;
+  return {
+    x: limit(frame.x, range.minX + halfX - inset, range.maxX + halfX + inset),
+    y: limit(
+      frame.y,
+      range.minY + halfY - inset - screen.hud / frame.zoom,
+      range.maxY + halfY + inset,
+    ),
+    zoom: frame.zoom,
+  };
+}
 
 export function overviewFrame(map: BoardMap, screen: Screen): Frame {
   const { width, height, hud } = screen;

@@ -24,9 +24,7 @@ export const pool = new Pool({
   connectionTimeoutMillis: 10_000,
   statement_timeout: 6000,
 });
-pool.on("error", (error) =>
-  console.error("database_pool_error", error.message),
-);
+pool.on("error", () => console.error("database_pool_error"));
 export const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 export async function transaction<T>(

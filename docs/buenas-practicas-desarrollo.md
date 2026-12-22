@@ -83,9 +83,9 @@ Usar HTTPS/WSS en despliegues, comprobar orígenes permitidos en el handshake, v
 
 Separar código público de lobby, código privado de recuperación y credenciales de personaje. Generar secretos en el servidor, almacenar sus verificadores de forma adecuada y limitar intentos de recuperación. No incluir secretos en el QR público, parámetros de URL, estado sincronizado ni logs.
 
-Validar configuración al arrancar y rechazar un servicio mal configurado con un error útil. Toda variable `VITE_*` se considera pública, como establece la especificación del proyecto. Mantener valores reales fuera del repositorio y ejemplos ficticios en `.env.example` cuando se cree.
+Validar configuración al arrancar y rechazar un servicio mal configurado con un error útil. Toda variable `VITE_*` se considera pública, como establece la especificación del proyecto. Mantener valores reales fuera del repositorio y ejemplos ficticios en [`.env.example`](../.env.example).
 
-El scaffold debe revisar `.gitignore` para excluir secretos y salidas generadas sin ocultar ejemplos, migraciones ni recursos fuente. La demo ya excluye .env, node_modules, dist, capturas y resultados locales; conservar .env.example.
+Mantener fuera de Git las instalaciones locales de `node_modules`, las compilaciones de `dist`, las credenciales y los resultados de pruebas. Conservar el [lockfile](../pnpm-lock.yaml), las migraciones, los originales y los derivados que necesita la [compilación web](assets.md#recursos-web).
 
 ## 8. Pruebas según riesgo
 
@@ -119,15 +119,15 @@ Scripts implementados en package.json. Los resultados de ejecución están en [e
 | `pnpm typecheck` | Revisar tipos de todo el workspace sin producir la entrega. |
 | Lint (pendiente, sin script) | Incorporar reglas de importación y análisis cuando se configure el linter. |
 | `pnpm format:check` | Comprobar formato sin reescribir archivos. |
-| `pnpm test` | Ejecutar tests unitarios sin servicios externos. |
-| `pnpm test:integration` | Probar persistencia en una base _test ya preparada, según README. |
+| `pnpm test` | Ejecutar con Vitest las pruebas unitarias de `packages`, `apps/web` y `apps/server/src` sin servicios externos. |
+| `pnpm test:integration` | Probar `apps/server/tests` con una base PostgreSQL cuyo nombre termine en `_test`, según el [README](../README.md#desarrollo). |
 | `pnpm test:e2e` | Verificar flujos contra la demo real levantada; crea campañas de prueba. |
 | `pnpm db:migrate` | Aplicar migraciones pendientes a la base seleccionada de manera explícita. |
 | `pnpm content:validate` | Validar definiciones, referencias, políticas y recursos declarados. |
 
-Prettier verifica formato, Vitest el motor y PostgreSQL, y Playwright los flujos entre pantallas. No hay un linter ni CI configurados todavía. `pnpm check` agrupa tipos, pruebas unitarias, contenido y formato.
+La [validación de PR hacia master](../.github/workflows/viselabs-ci.yml) comprueba los enlaces de documentación. Si hay cambios fuera de Markdown, instala con el lockfile congelado y ejecuta `pnpm check` y `pnpm build`. El primero agrupa tipos, `pnpm test`, contenido y formato.
 
-En CI, instalar con el lockfile sin actualizarlo, ejecutar tipos, lint, contenido, pruebas y build. Incorporar los servicios requeridos para integración y E2E. Un script vacío, un fallo ignorado o una suite que omite todos sus casos no cuenta como verificación aprobada.
+Ejecutar por separado la integración con PostgreSQL y las pruebas de navegador con Playwright según el riesgo. Un script vacío, un fallo ignorado o una suite que omite todos sus casos no cuenta como verificación aprobada.
 
 Para cambios pequeños, ejecutar las comprobaciones afectadas; la integración de una entrega debe pasar los controles comunes disponibles. Si un control todavía no existe o no puede ejecutarse, comunicar la limitación y mantener el criterio como no comprobado.
 

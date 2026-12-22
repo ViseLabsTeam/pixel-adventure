@@ -147,9 +147,6 @@ export function resolveWheel(
   }
   return "green";
 }
-export function inGreen(wheel: Wheel, now: number, frameMs?: number) {
-  return resolveWheel(wheel, now, frameMs) !== "miss";
-}
 
 // Dos generaciones anteriores pueden seguir pausadas a mitad de una vuelta.
 function legacyDodge(

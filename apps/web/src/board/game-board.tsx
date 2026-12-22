@@ -716,9 +716,10 @@ class Courtyard extends Phaser.Scene {
         }
       : tileCenter(focus ?? { x: 0, y: 0 });
   }
-  // Open maps can spawn additional enemies. A dungeon's roster is fixed
-  // until the next scene, so avoid building unused pose atlases on phones.
   private inRoom(id: string) {
+    // La plantilla de héroes se fija al iniciar. En mapas abiertos sí
+    // pueden aparecer enemigos que aún no están en la escena.
+    if (isHero(id)) return this.snapshot.players.some((p) => p.classId === id);
     return (
       (!this.snapshot.dungeon &&
         ![
@@ -729,7 +730,6 @@ class Courtyard extends Phaser.Scene {
           "ash-miner",
           "ember-smith",
         ].includes(id)) ||
-      this.snapshot.players.some((p) => p.classId === id) ||
       this.snapshot.enemies.some((e) => e.archetypeId === id)
     );
   }
@@ -744,13 +744,14 @@ class Courtyard extends Phaser.Scene {
           ? moonSanctuary.image
           : "/assets/mapas/generated/courtyard.webp",
       );
-    if (this.inRoom(archerId)) preloadArcher(this);
-    if (this.inRoom(archerId))
+    if (this.inRoom(archerId)) {
+      preloadArcher(this);
       this.load.spritesheet(
         "goblin-arrow",
         `/assets/${actorRecipes.enemies["goblin-archer"].folder}/generated/projectile.png`,
         { frameWidth: 100, frameHeight: 100 },
       );
+    }
     for (const layer of this.snapshot.stage === 2 || this.snapshot.dungeon
       ? []
       : treeLayers)

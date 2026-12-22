@@ -1,6 +1,7 @@
 import { drawClip, type SheetClip } from "./clip";
 import { drawFury } from "./warrior-fury";
 import { drawFuryEffects } from "./fury-effects";
+import { pixel } from "./pixel";
 
 export const strikes: Record<string, string> = {
   basic: "Corte de espada",
@@ -56,11 +57,6 @@ function polish(ctx: Context, t: number, flip: number, heat: number) {
     data[i + 2] = b * key + light * 1.15 + (metal ? 13 : 0) + ember * 4;
   }
   ctx.putImageData(image, left, top);
-}
-
-function pixel(ctx: Context, x: number, y: number, r: number, color: string) {
-  ctx.fillStyle = color;
-  ctx.fillRect(round(x) - r, round(y) - r, 2 * r, 2 * r);
 }
 
 // Estela afilada con dos filos y una segunda pasada más fina.

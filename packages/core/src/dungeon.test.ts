@@ -214,7 +214,7 @@ describe("expedición por salas", () => {
           const id = player.id + ":treasure:" + stage + ":" + (i + 1);
           expect(treasure.items[id]).toBeUndefined();
           function draw(roll: number) {
-            const dice = vi.fn((sides: number) => roll);
+            const dice = vi.fn((_sides: number) => roll);
             const rolled = resolve(treasure, player.id, open, prototype, dice);
             expect(dice).toHaveBeenCalledTimes(1);
             expect(dice.mock.calls[0][0]).toBe(3);

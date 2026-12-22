@@ -117,10 +117,7 @@ export class CampaignRoom extends Room {
         const known = error instanceof RuleError || error instanceof ZodError;
         if (!known) {
           this.storageError = true;
-          console.error(
-            "command_storage_error",
-            error instanceof Error ? error.message : "unknown",
-          );
+          console.error("command_storage_error");
         }
         client.send("failure", {
           commandId:
@@ -278,12 +275,9 @@ export class CampaignRoom extends Room {
             this.retryTurnAt = 0;
             return this.refresh();
           })
-          .catch((error: unknown) => {
+          .catch(() => {
             this.retryTurnAt = Date.now() + 1000;
-            console.error(
-              "turn_timer_storage_error",
-              error instanceof Error ? error.message : "unknown",
-            );
+            console.error("turn_timer_storage_error");
             void this.refresh();
           });
       },

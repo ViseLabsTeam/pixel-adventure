@@ -29,7 +29,7 @@ docker compose ps
 
 Abrí **http://127.0.0.1:8088**. Compose crea PostgreSQL 18, aplica las migraciones al iniciar el servidor y sirve la web con Nginx. Las partidas se guardan en el volumen `campaign_data`. Para detener sin borrar las partidas: `docker compose stop`; para continuar: `docker compose up -d`.
 
-La imagen Docker usa los recursos derivados incluidos en el árbol de trabajo. Cuando cambien los GIF, el mapa fuente o los sonidos generados, ejecutar `pnpm assets:prepare` antes de `docker compose up -d --build`; el build local `pnpm build` también los regenera.
+Docker compila la web con los derivados del árbol de trabajo y sirve el contenido de `apps/web/dist` según el [catálogo de recursos web](docs/assets.md#recursos-web). Si cambiaste los GIF, el mapa fuente o el generador de sonidos, ejecutá `pnpm assets:prepare` antes de reconstruir la imagen. El comando local `pnpm build` ya regenera los derivados.
 
 Los valores predeterminados son para desarrollo local. `.env.example` documenta puertos y variables. PostgreSQL solo publica su puerto en `127.0.0.1:5434`; la web publica `8088`. El servidor y los WebSockets quedan detrás del proxy. El modo online usa el mismo servidor; un enlace temporal HTTPS permite acceder desde otras redes mientras el túnel está activo. No hay alojamiento permanente.
 
@@ -207,11 +207,12 @@ Para abrirlo, ubicar apariciones, agregar o mover enemigos del catálogo, coloca
 
 | Script                  | Resultado                                                                                     |
 | ----------------------- | --------------------------------------------------------------------------------------------- |
-| `pnpm check`            | Tipos, pruebas unitarias, contenido y formato.                                                |
+| `pnpm check`            | Tipos, `pnpm test`, validación de contenido y formato.                                         |
+| `pnpm test`             | Pruebas unitarias de los paquetes, la web y el servidor sin PostgreSQL ni navegador.           |
 | `pnpm build`            | Recursos derivados, tipos, bundle web y servidor.                                             |
 | `pnpm test:integration` | Pruebas PostgreSQL sobre una base cuyo nombre termine en `_test`.                             |
 | `pnpm test:e2e`         | Navegador contra la demo levantada; crea campañas de prueba.                                  |
-| `pnpm assets:prepare`   | Regenera retratos, escenario, animaciones, vistas de dados, banco de sonido y manifiesto; conserva originales. |
+| `pnpm assets:prepare`   | Regenera retratos, escenario, animaciones, tiempos de dados, banco de sonido y manifiesto. Conserva los originales. |
 | `pnpm format`           | Formatea código y pruebas.                                                                    |
 | `pnpm docs:check`       | Comprueba enlaces locales de Markdown.                                                        |
 

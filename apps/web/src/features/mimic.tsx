@@ -21,7 +21,7 @@ export function mimicFor(game: GameView, player: PlayerView) {
   return { bitten, weapon, result: deal.result };
 }
 
-export type MimicResult = NonNullable<ReturnType<typeof mimicFor>>;
+type MimicResult = NonNullable<ReturnType<typeof mimicFor>>;
 export type Cue = (kind: TableSoundKind) => void;
 
 export function MimicActor({

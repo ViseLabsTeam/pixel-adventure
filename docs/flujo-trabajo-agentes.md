@@ -25,7 +25,7 @@ Si el revisor detecta un problema, el agente responsable lo corrige y el revisor
 
 - Cada agente entrega un resumen de archivos modificados o revisados, comprobaciones ejecutadas con su resultado, escenarios sin probar y pendientes. No se afirma que una prueba, dispositivo o escenario pasó si no se ejecutó.
 - El orquestador revisa el diff completo, comprueba que las piezas encajan y que no se perdió trabajo previo, y ejecuta o confirma las verificaciones finales relevantes. Un hallazgo abierto vuelve a su responsable antes de reconstruir la demo.
-- `pnpm check` verifica tipos, pruebas de paquetes, contenido y formato. Las pruebas nuevas fuera de `packages` deben ejecutarse además de forma explícita; `pnpm test` solo recorre `packages`.
+- `pnpm check` verifica tipos, pruebas unitarias, contenido y formato. Incluye `pnpm test`, que recorre `packages`, `apps/web` y `apps/server/src`. Ejecutá aparte las pruebas que queden fuera de esas rutas.
 - `pnpm test:integration` usa PostgreSQL en una base cuyo nombre termina en `_test`; `pnpm test:e2e` usa navegador y servicios levantados. Elegirlas según la [matriz de riesgo](buenas-practicas-desarrollo.md#8-pruebas-según-riesgo). Las pruebas de recuperación que interrumpen servicios no se ejecutan durante partidas ajenas.
 - `pnpm docs:check` valida enlaces locales. Una entrega solo documental requiere además revisar rutas, estados declarados y coherencia; no necesita instalar dependencias ni ejecutar pruebas de juego.
 

@@ -3,8 +3,8 @@ import type { GameView } from "@umbral/protocol";
 import "./room-victory.css";
 
 type Room = NonNullable<GameView["dungeon"]>["room"];
-export const victoryMs = 4200;
-export function dungeonKey(game: GameView | null) {
+const victoryMs = 4200;
+function dungeonKey(game: GameView | null) {
   if (game?.status !== "ACTIVE" || !game.dungeon) return null;
   return [game.id, game.stage, game.dungeon.room].join("/");
 }

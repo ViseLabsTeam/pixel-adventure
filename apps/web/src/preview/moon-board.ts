@@ -22,7 +22,7 @@ import {
 
 type Action = "idle" | "walk" | "walkUp" | "walkDown";
 export type MoonOptions = { zoom: boolean; grid: boolean; route: boolean };
-export type Journey = { cell: MoonPoint; remaining: number; message: string };
+type Journey = { cell: MoonPoint; remaining: number; message: string };
 const tile = map.tileSize;
 const width = tile * map.width,
   height = tile * map.height;
@@ -46,7 +46,7 @@ export const start: Journey = {
   message: "Entrada sur",
 };
 
-export function cameraAt(position: MoonPoint, zoom: boolean) {
+function cameraAt(position: MoonPoint, zoom: boolean) {
   const scale = zoom ? 3 : 1;
   const axis = (value: number, length: number) =>
     Math.round(

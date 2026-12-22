@@ -2,8 +2,8 @@ import type { IncomingMessage } from "node:http";
 import { Server, matchMaker } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import express from "express";
-import { z, ZodError } from "zod";
-import { RuleError } from "@umbral/core";
+import { z } from "zod";
+import { configureHttp, httpErrorHandler } from "./http.js";
 import { createLabService, labCatalog } from "./application/combat-lab.js";
 import { simulationRoute } from "./simulation-route.js";
 import {
@@ -44,39 +44,7 @@ async function ensureRoom(campaignId: string) {
   return pending;
 }
 const app = express();
-app.disable("x-powered-by");
-app.set("trust proxy", 1);
-const requests = new Map<string, { at: number; count: number }>();
-app.use((req, res, next) => {
-  const origin = req.headers.origin,
-    host = req.headers["x-forwarded-host"] ?? req.headers.host;
-  if (!originAllowed(origin, host, allowed)) {
-    res.status(403).json({ message: "Origen no permitido." });
-    return;
-  }
-  if (req.path.startsWith("/api")) {
-    const key = req.ip ?? "local",
-      now = Date.now();
-    let record = requests.get(key);
-    if (!record || now - record.at > 60000) {
-      record = { at: now, count: 0 };
-      requests.set(key, record);
-    }
-    if (++record.count > 120) {
-      res
-        .status(429)
-        .json({ message: "Demasiados intentos. Esperá un minuto." });
-      return;
-    }
-  }
-  next();
-});
-const sweep = setInterval(() => {
-  for (const [key, record] of requests)
-    if (Date.now() - record.at > 60000) requests.delete(key);
-}, 60000);
-sweep.unref();
-app.use(express.json({ limit: "16kb" }));
+const stopHttp = configureHttp(app, allowed);
 app.get("/health/live", (_req, res) => res.json({ ok: true }));
 app.get("/health/ready", async (_req, res) => {
   try {
@@ -86,6 +54,10 @@ app.get("/health/ready", async (_req, res) => {
     res.status(503).json({ ok: false });
   }
 });
+const recoveryBody = z.object({ recoveryCode: z.string().max(120) });
+const claimBody = z.object({ claimCode: z.string().length(16) });
+const reclaimBody = z.object({ playerId: z.uuid() });
+
 const practice = createLabService();
 app.post("/api/lab/simulate", simulationRoute());
 app.post("/api/lab/catalog", (_req, res) => res.json(labCatalog()));
@@ -93,14 +65,14 @@ app.post("/api/lab", (req, res) => {
   const token = req.headers.authorization?.match(
     /^Bearer ([\da-f-]{36})$/i,
   )?.[1];
-  res.set("Cache-Control", "no-store").json(practice(req.body, token));
+  res.json(practice(req.body, token));
 });
 app.post("/api/campaigns", async (req, res) =>
   res.json(await createCampaign(req.body)),
 );
 app.post("/api/abyss-ranking", async (req, res) => {
   const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1] ?? "";
-  res.set("Cache-Control", "no-store").json(await abyssRanking(token));
+  res.json(await abyssRanking(token));
 });
 app.post("/api/join", async (req, res) =>
   res.json(await joinCampaign(req.body)),
@@ -115,20 +87,16 @@ app.post("/api/release-class", async (req, res) =>
   res.json(await releaseClass(req.body)),
 );
 app.post("/api/recover", async (req, res) =>
-  res.json(
-    await recoverCampaign(z.string().max(120).parse(req.body.recoveryCode)),
-  ),
+  res.json(await recoverCampaign(recoveryBody.parse(req.body).recoveryCode)),
 );
 app.post("/api/claim", async (req, res) =>
-  res.json(
-    await claimPlayer(z.string().min(16).max(16).parse(req.body.claimCode)),
-  ),
+  res.json(await claimPlayer(claimBody.parse(req.body).claimCode)),
 );
 app.post("/api/reclaim", async (req, res) =>
   res.json(
     await reclaimPlayer(
       req.headers.authorization?.replace(/^Bearer /, "") ?? "",
-      z.uuid().parse(req.body.playerId),
+      reclaimBody.parse(req.body).playerId,
     ),
   ),
 );
@@ -139,34 +107,7 @@ app.post("/api/connect", async (req, res) => {
   const game = await readGame(auth.campaignId);
   res.json({ roomId: await ensureRoom(auth.campaignId), code: game.code });
 });
-app.use(
-  (
-    error: unknown,
-    _req: express.Request,
-    res: express.Response,
-    _next: express.NextFunction,
-  ) => {
-    if (error instanceof RuleError)
-      res
-        .status(error.code === "UNAUTHORIZED" ? 401 : 400)
-        .json({ code: error.code, message: error.message });
-    else if (error instanceof ZodError)
-      res.status(400).json({
-        code: "INVALID_INPUT",
-        message: "Revisá el nombre, código y personaje elegidos.",
-      });
-    else {
-      console.error(
-        "http_error",
-        error instanceof Error ? error.message : "unknown",
-      );
-      res.status(503).json({
-        code: "UNAVAILABLE",
-        message: "No pudimos guardar la operación. Intentá nuevamente.",
-      });
-    }
-  },
-);
+app.use(httpErrorHandler);
 const server = new Server({
   greet: false,
   transport: new WebSocketTransport({
@@ -181,13 +122,14 @@ const server = new Server({
       ),
   }),
   express: (transportApp) => {
+    transportApp.disable("x-powered-by");
     transportApp.use(app);
   },
   beforeListen: migrate,
 });
 server.define("campaign", CampaignRoom);
 server.onShutdown(async () => {
-  clearInterval(sweep);
+  stopHttp();
   await pool.end();
 });
 await server.listen(port, "0.0.0.0");

@@ -113,14 +113,6 @@ export function detectedInvitation(
   return { origin: url.origin, expiresAt: data.updatedAt + 20_001 };
 }
 
-export function detectedInvitationOrigin(
-  data: unknown,
-  currentOrigin: string,
-  now: number,
-): string | null {
-  return detectedInvitation(data, currentOrigin, now)?.origin ?? null;
-}
-
 export function invitationUrl(
   origin: string,
   code: string,

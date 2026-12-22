@@ -5,7 +5,8 @@ import {
 } from "../animation/necromancer-spells";
 
 import { supportRelease, supportContact } from "../animation/support-spells";
-export type Point = { x: number; y: number };
+import type { Point } from "./camera-geometry";
+
 export type ShotInput = {
   from: Point;
   targets: Point[];

@@ -1,19 +1,12 @@
+import { pixel } from "./pixel";
+
 type Context = CanvasRenderingContext2D;
 const { sin, cos, PI, round, min, max, floor } = Math;
 const white = "#fffde1",
   gold = "#ffba44",
   amber = "#f47620";
 const clamp = (x: number) => min(1, max(0, x));
-function pixel(
-  ctx: Context,
-  x: number,
-  y: number,
-  size: number,
-  color: string,
-) {
-  ctx.fillStyle = color;
-  ctx.fillRect(round(x) - size, round(y) - size, size * 2, size * 2);
-}
+
 function flare(ctx: Context, x: number, y: number, r: number) {
   if (r < 1) return;
   for (let j = -floor(r); j <= r; j++) {

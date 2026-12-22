@@ -46,7 +46,7 @@ Las rutas siguientes existen. Crear nuevas capas solo cuando una responsabilidad
 │   ├── bardo/generated/
 │   ├── mapas/generated/
 │   ├── maestro/
-│   ├── dados/generated/
+│   ├── dados/
 │   ├── fuentes/
 │   └── manifest.json
 ├── tests/e2e/

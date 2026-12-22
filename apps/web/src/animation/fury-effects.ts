@@ -1,20 +1,11 @@
 import { bladeTip } from "./fury-motion";
+import { pixel as spark } from "./pixel";
+
 type Context = CanvasRenderingContext2D;
 const { sin, cos, PI, round, max, min } = Math;
 const tau = PI * 2;
 const clamp = (x: number) => max(0, min(1, x));
 const phase = (x: number) => x - Math.floor(x);
-
-function spark(
-  ctx: Context,
-  x: number,
-  y: number,
-  size: number,
-  color: string,
-) {
-  ctx.fillStyle = color;
-  ctx.fillRect(round(x) - size, round(y) - size, size * 2, size * 2);
-}
 
 function halo(ctx: Context, x: number, y: number, r: number, color: string) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);

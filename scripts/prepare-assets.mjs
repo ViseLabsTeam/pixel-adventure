@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { prepareDice } from "./prepare-dice.mjs";
 const recipes = JSON.parse(
   await readFile("packages/content/actor-recipes.json", "utf8"),
 );
@@ -135,17 +136,7 @@ await writeFile(
           license: "fuentes/pixel-operator/LICENSE.txt",
         },
       },
-      dice: {
-        d6: {
-          source: "dados/D6.gif",
-          preview: "dados/generated/d6.png",
-        },
-        d20: {
-          source: "dados/D20.gif",
-          preview: "dados/generated/d20.png",
-        },
-        timings: "dados/generated/manifest.json",
-      },
+      dice: await prepareDice(),
       characters: manifest,
       enemies,
       map: "mapas/generated/courtyard.webp",
@@ -161,7 +152,6 @@ console.log(
 
 await import("./prepare-animations.mjs");
 await import("./prepare-archer-preview.mjs");
-await import("./prepare-dice.mjs");
 await import("./prepare-terrain.mjs");
 await import("./prepare-map.mjs");
 await import("./prepare-sanctuary.mjs");
