@@ -89,5 +89,6 @@
     }
   },
   "map": "mapas/generated/courtyard.webp",
-  "treasury": "mapas/generated/treasury.webp"
+  "treasury": "mapas/generated/treasury.webp",
+  "titleScreen": "mapas/generated/umbral-twilight.webp"
 }

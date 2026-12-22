@@ -5,7 +5,8 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { BookOpen, Crosshair, FlaskConical, X } from "lucide-react";
+import { X } from "lucide-react";
+import { MenuIcon } from "./menu-icon";
 import { classes } from "@umbral/content";
 import { CombatWheel, wheelSectors } from "./combat-wheel";
 import {
@@ -72,13 +73,13 @@ export function PracticeButtons({
     <>
       <div className="training-links">
         <button type="button" onClick={() => changeMode("guide")}>
-          <BookOpen size={17} aria-hidden /> Cómo jugar
+          <MenuIcon name="book" /> Cómo jugar
         </button>
         <button type="button" onClick={() => changeMode("practice")}>
-          <Crosshair size={17} aria-hidden /> Entrenar ruletas
+          <MenuIcon name="target" /> Entrenar ruletas
         </button>
         <a href="/laboratorio">
-          <FlaskConical size={17} aria-hidden /> Laboratorio de combate
+          <MenuIcon name="potion" /> Laboratorio de combate
         </a>
       </div>
       {mode && (

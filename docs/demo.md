@@ -443,7 +443,9 @@ Son campos opcionales compatibles con los guardados anteriores versión 2. Al re
 
 En turnos individuales cada viajero dispone de 45 segundos útiles. En [rondas simultáneas](combate-simultaneo.md), todos comparten hasta 20 segundos por etapa de elección. La mesa muestra la cuenta. Se pausa durante las animaciones y las ruletas, y sigue corriendo si se desconecta el control. Cada ruleta tiene su propio plazo. Una reconexión conserva el tiempo restante y los resultados confirmados. Al vencer el turno, el servidor guarda el avance antes de difundirlo. En un ataque de dos pasos pendiente, resuelve primero el D6 de daño una sola vez.
 
-La grilla se alinea con piedras de 16 px mediante el mapa ampliado; cuerpos de 1,5 casillas, paladín 1,6, colisión de una casilla. Inicio muestra maestro2.PNG y cambia a maestro.PNG con hover/foco en Crear o Unirse.
+La grilla se alinea con piedras de 16 px mediante el mapa ampliado; cuerpos de 1,5 casillas, paladín 1,6, colisión de una casilla.
+
+El inicio y la sala de espera comparten el [fondo del castillo](../assets/mapas/README.md#inicio-y-sala-de-espera). Debajo del menú, [el Anfitrión](../assets/maestro/README.md) presenta las clases y cambia de postura al pasar el cursor o enfocar **Crear una partida** o **Unirse a una partida**.
 
 ## Exploración y goblin de demo
 

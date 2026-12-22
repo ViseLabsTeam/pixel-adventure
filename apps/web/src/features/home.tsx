@@ -1,19 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
-  Plus,
   Leaf,
   Music,
   Skull,
   Users,
-  RotateCcw,
   Shield,
   Swords,
   Sparkles,
   Crosshair,
   Smartphone,
   Monitor,
-  Globe2,
   ChevronLeft,
 } from "lucide-react";
 import { classes, type ClassId } from "@umbral/content";
@@ -29,7 +26,10 @@ import type { Preferences } from "../ui/shared";
 import { ChallengePicker } from "./challenge";
 import { JourneyPicker } from "./abyss";
 import { PracticeButtons } from "./training";
+import { MenuIcon } from "./menu-icon";
 import "./class-selection.css";
+const titleMark = new URL("./umbral.svg", import.meta.url).href;
+
 const classIcons = {
   paladin: Shield,
   warrior: Swords,
@@ -78,6 +78,8 @@ export function Home({
     [claimCode, setClaimCode] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const title = useRef<HTMLHeadingElement>(null);
+  const roster = useRef<HTMLElement>(null);
   const reservationToken = useRef<string>("");
   if (!reservationToken.current)
     reservationToken.current = newReservationToken();
@@ -203,166 +205,127 @@ export function Home({
     ...(abyss ? { abyss: true } : sanctuary ? { stage: 2 } : {}),
   };
   return (
-    <main className="home" data-abyss={abyss}>
-      <section className="hero" hidden={page !== "home"}>
-        <div className="hero-copy">
-          <div className="hero-intro">
-            <span className="eyebrow">
-              <span className="tiny-rule" />{" "}
-              {abyss
-                ? "SUPERVIVENCIA · OLEADAS INFINITAS"
-                : sanctuary
-                  ? "NIVEL 2 · INICIO DIRECTO"
-                  : "CAPÍTULO I · EL LLAMADO"}
-            </span>
-            {page === "home" && !training && (
-              <HomeMusic
-                enabled={preferences.homeMusic}
-                volume={preferences.volume}
-                onChange={onMusicChange}
-              />
-            )}
-          </div>
-          {abyss ? (
-            <h1>
-              El Abismo
-              <br />
-              <em>Eterno</em>
-            </h1>
-          ) : (
-            <h1>
-              {sanctuary ? "Santuario" : "Toda aventura"}
-              <br />
-              {sanctuary ? "de la Luna" : "empieza con"}
-              <br />
-              <em>{sanctuary ? "Sumergida" : "una mesa."}</em>
-            </h1>
+    <main className="home" data-page={page} data-abyss={abyss}>
+      <section className="title-screen" hidden={page !== "home"}>
+        <div className="title-scene">
+          {page === "home" && !training && (
+            <HomeMusic
+              enabled={preferences.homeMusic}
+              volume={preferences.volume}
+              onChange={onMusicChange}
+            />
           )}
-          {abyss ? (
-            <p>
-              Sobreviví a oleadas cada vez más duras.
-              <br />
-              ¿Hasta dónde llegará tu compañía?
-            </p>
-          ) : (
-            <p>
-              {sanctuary
-                ? "Vencé a Selene para llegar a las Forjas."
-                : "Tres niveles. Nueve fases. Una expedición."}
-              <br />
-              {sanctuary
-                ? "Tu grupo empieza con el equipo inicial."
-                : "El Anfitrión ya los está esperando."}
-            </p>
-          )}
-          <JourneyPicker abyss={abyss} onChange={setAbyss} disabled={busy} />
-          <ChallengePicker
-            value={challenge}
-            onChange={setChallenge}
-            disabled={busy}
-          />
-          <div className="hero-actions">
-            <button
-              className="button gold"
-              {...masterInteraction}
-              disabled={busy}
-              onClick={() => void run(() => api("campaigns", rules))}
-            >
-              <Plus size={18} />
-              {busy ? "Preparando la mesa…" : "Crear una partida"}
-              <ArrowRight size={18} />
-            </button>
-            <button
-              className="button"
-              disabled={busy}
-              onClick={() =>
-                void run(() =>
-                  api("campaigns", {
-                    mode: "ONLINE",
-                    ...rules,
-                  }),
-                )
-              }
-            >
-              <Globe2 size={18} />
-              Crear partida online
-            </button>
-            <button
-              className="button"
-              {...masterInteraction}
-              onClick={() => {
-                setPage("join");
-                setError("");
-              }}
-            >
-              <Users size={18} />
-              Unirse a una partida
-            </button>
-          </div>
-          <PracticeButtons onOpenChange={setTraining} />
-          <div className="journey-links">
-            {!abyss && (
-              <a
-                className="text-link"
-                href={sanctuary ? "/" : "/mapas/santuario"}
-              >
-                {sanctuary ? "Volver al primer nivel" : "Explorar el nivel 2"}
-              </a>
-            )}
-            <button className="text-link" onClick={() => setPage("recover")}>
-              <RotateCcw size={14} /> Continuar una aventura guardada
-            </button>
-          </div>
-          <div className="hero-meta">
-            <span>
-              <Users size={16} />
-              2–{maxPlayers} viajeros
-            </span>
-            <span>
-              <Monitor size={16} />
-              Una pantalla compartida
-            </span>
-            <span>
-              <Smartphone size={16} />
-              Tu celular es el control
-            </span>
-          </div>
-        </div>
-        <div className="hero-art">
-          <img
-            className="master-illustration"
-            src={
-              masterActive
-                ? "/assets/maestro/maestro.PNG"
-                : "/assets/maestro/maestro2.PNG"
-            }
-            alt="El Anfitrión, maestro de ceremonias"
-          />
-          <div className="guide-quote">
-            <span>EL ANFITRIÓN</span>
-            <p>
-              {abyss ? (
-                <>
-                  «¿Buscan el fondo?
-                  <br />
-                  Ni yo lo he visto.»
-                </>
-              ) : (
-                <>
-                  «Acérquense. Siempre hay
-                  <br />
-                  un lugar más en mi mesa.»
-                </>
+          <div className="title-menu">
+            <h1 ref={title} tabIndex={-1}>
+              <img src={titleMark} alt="Umbral" />
+            </h1>
+            <p className="title-motto">La mesa de los destinos</p>
+            <div className="adventure-panel">
+              {sanctuary && !abyss && (
+                <div className="sanctuary-start">
+                  <h2>Santuario de la Luna Sumergida</h2>
+                  Nivel 2 · Tu grupo empieza con el equipo inicial.
+                </div>
               )}
-            </p>
-            <i>✦</i>
+              <JourneyPicker
+                abyss={abyss}
+                onChange={setAbyss}
+                disabled={busy}
+              />
+              <ChallengePicker
+                value={challenge}
+                onChange={setChallenge}
+                disabled={busy}
+              />
+              <div className="hero-actions">
+                <button
+                  className="button gold"
+                  {...masterInteraction}
+                  disabled={busy}
+                  onClick={() => void run(() => api("campaigns", rules))}
+                >
+                  <MenuIcon name="swords" />
+                  {busy ? "Preparando la mesa…" : "Crear una partida"}
+                </button>
+                <button
+                  className="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(() =>
+                      api("campaigns", {
+                        mode: "ONLINE",
+                        ...rules,
+                      }),
+                    )
+                  }
+                >
+                  <MenuIcon name="world" />
+                  Crear partida online
+                </button>
+                <button
+                  className="button"
+                  {...masterInteraction}
+                  onClick={() => {
+                    setPage("join");
+                    setError("");
+                  }}
+                >
+                  <MenuIcon name="team" />
+                  Unirse a una partida
+                </button>
+              </div>
+              <button
+                type="button"
+                className="resume-game"
+                onClick={() => {
+                  setPage("recover");
+                  setError("");
+                }}
+              >
+                <MenuIcon name="scroll" /> Continuar una aventura guardada
+              </button>
+              {page === "home" && error && (
+                <p role="alert" className="error-banner">
+                  {error}
+                </p>
+              )}
+            </div>
+            <div className="hero-meta">
+              <span>
+                <Users size={16} />
+                2–{maxPlayers} viajeros
+              </span>
+              <span>
+                <Monitor size={16} />
+                Una pantalla compartida
+              </span>
+              <span>
+                <Smartphone size={16} />
+                Tu celular es el control
+              </span>
+            </div>
           </div>
-          <span className="art-caption">
-            {abyss ? "LA CAÍDA NO TIENE FIN" : "EL UMBRAL AGUARDA"}
-          </span>
         </div>
+        <nav className="title-links" aria-label="Guía y exploración">
+          <PracticeButtons onOpenChange={setTraining} />
+          {!abyss && (
+            <a href={sanctuary ? "/" : "/mapas/santuario"}>
+              <MenuIcon name="map" />
+              {sanctuary ? "Volver al primer nivel" : "Explorar el nivel 2"}
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              roster.current?.focus({ preventScroll: true });
+              roster.current?.scrollIntoView();
+            }}
+          >
+            <MenuIcon name="shield" /> Conocé a los héroes
+          </button>
+        </nav>
       </section>
-      {error && (
+      {page !== "home" && error && (
         <p role="alert" className="error-banner">
           {error}
         </p>
@@ -503,7 +466,7 @@ export function Home({
                 Código privado de recuperación
                 <input
                   autoFocus
-                  placeholder="El código que guardó el coordinador"
+                  placeholder="Código del coordinador"
                   value={recovery}
                   onChange={(e) => setRecovery(e.target.value)}
                   required
@@ -556,13 +519,33 @@ export function Home({
           )}
         </section>
       )}
-      <section className="roster-preview" hidden={page !== "home"}>
-        <div className="section-heading">
+      <section
+        ref={roster}
+        tabIndex={-1}
+        aria-label="Héroes"
+        className="roster-preview"
+        hidden={page !== "home"}
+      >
+        <div className="roster-intro">
+          <img
+            className="master-illustration"
+            src={
+              masterActive
+                ? "/assets/maestro/maestro.PNG"
+                : "/assets/maestro/maestro2.PNG"
+            }
+            loading="lazy"
+            alt="El Anfitrión, maestro de ceremonias"
+          />
           <div>
-            <span className="eyebrow">SEIS CAMINOS. UN MISMO DESTINO.</span>
+            <span className="eyebrow">EL ANFITRIÓN</span>
+            <p>
+              {abyss
+                ? "«¿Buscan el fondo? Ni yo lo he visto.»"
+                : "«Acérquense. Siempre hay un lugar más en mi mesa.»"}
+            </p>
             <h2>¿Quién cruzará el umbral?</h2>
           </div>
-          <span className="demo-badge">DEMO JUGABLE · VALORES DE PRUEBA</span>
         </div>
         <div className="preview-grid">
           {(Object.keys(classes) as ClassId[]).map((id) => {
@@ -575,14 +558,23 @@ export function Home({
                   <span>{classes[id].title}</span>
                   <p>{classes[id].description}</p>
                 </div>
-                <img src={classes[id].portrait} alt={classes[id].name} />
+                <img src={classes[id].portrait} alt="" loading="lazy" />
               </article>
             );
           })}
         </div>
       </section>
-      <footer>
-        UNA MESA, VARIOS DESTINOS.<span>UMBRAL / PROTOTIPO 0.1</span>
+      <footer hidden={page !== "home"}>
+        DEMO JUGABLE · VALORES DE PRUEBA
+        <button
+          type="button"
+          onClick={() => {
+            title.current?.focus({ preventScroll: true });
+            window.scrollTo(0, 0);
+          }}
+        >
+          Volver al menú ↑
+        </button>
       </footer>
     </main>
   );

@@ -1,48 +1,45 @@
 .journey-picker {
   max-width: 550px;
-  margin-top: 16px;
   --abyss-glow: #dfa7ff;
   color: var(--abyss-glow);
 }
 .journey-picker [role="group"] {
   display: grid;
-  grid-template-columns: 4fr 6fr;
+  grid-template-columns: 1fr 1.2fr;
   gap: 6px;
 }
 .journey-picker button {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 50px;
+  min-height: 48px;
   padding: 5px;
   gap: 8px;
   line-height: 1;
   font-size: clamp(15px, 2vw, 19px);
   font-weight: bold;
-  background: #161e25;
-  color: #cfb986;
-  border: 1px solid #74613d;
-  box-shadow:
-    inset 0 0 0 3px #0a1015,
-    0 3px #050b11;
-}
-.journey-picker button[aria-pressed="true"] {
-  color: #ffe4a4;
-  background: linear-gradient(#584733, #30291e);
-  border-color: currentColor;
+  background: linear-gradient(#312e50, #211c37);
+  color: #e5d8c3;
+  border: 2px solid #695574;
+  box-shadow: inset 0 -3px #161127;
 }
 .journey-picker button:last-child {
   color: var(--abyss-glow);
-  background: linear-gradient(120deg, #342041, #1e172e);
-  border-color: #916d9e;
+}
+.journey-picker button[aria-pressed="true"] {
+  color: var(--gold);
+  background: linear-gradient(#664331, #382232);
+  border-color: currentColor;
+  box-shadow:
+    inset 0 0 0 2px #201322,
+    inset 0 -5px #a56439;
 }
 .journey-picker button:last-child[aria-pressed="true"] {
-  background: linear-gradient(120deg, #693b86, #352344);
-  border-color: var(--abyss-glow);
-  color: #faeaff;
+  background: linear-gradient(#693b86, #352344);
+  color: #f3cfff;
   box-shadow:
-    inset 0 0 0 3px #1d1127,
-    0 0 18px #bc64de25;
+    inset 0 0 0 2px #1d1127,
+    inset 0 -5px #ac69d4;
 }
 .journey-picker button:hover,
 .journey-picker button:focus-visible {
@@ -65,21 +62,6 @@
 .journey-picker li b {
   display: block;
   color: #ffda89;
-}
-.app:has(> .home[data-abyss="true"]) {
-  background:
-    radial-gradient(ellipse at 73% 24%, #53235b66, transparent 50%),
-    repeating-linear-gradient(90deg, #0a131b24 0 2px, transparent 2px 6px),
-    linear-gradient(115deg, #100e1d, #21172c 55%, #101820);
-}
-.home[data-abyss="true"] .hero h1 em {
-  color: #edbaff;
-  text-shadow:
-    0 3px #803991,
-    0 6px #0b0412;
-}
-.home[data-abyss="true"] .hero-art .master-illustration {
-  border-color: #b57cc5;
 }
 @media (max-width: 440px) {
   .journey-picker button {
