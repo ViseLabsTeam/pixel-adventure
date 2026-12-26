@@ -161,6 +161,7 @@ class Courtyard extends Phaser.Scene {
   private captions = new Map<string, Phaser.GameObjects.Text>();
   grid?: Phaser.GameObjects.Graphics;
   highlights?: Phaser.GameObjects.Graphics;
+  private signalLayer?: Phaser.GameObjects.Graphics;
   decor?: Phaser.GameObjects.Container;
   private gridSignature = "";
   private scenerySignature = "";
@@ -851,6 +852,9 @@ class Courtyard extends Phaser.Scene {
     this.cones = this.add.graphics().setName("vision-cones");
     this.grid = this.add.graphics();
     this.highlights = this.add.graphics();
+    this.signalLayer = this.add
+      .graphics()
+      .setDepth(80 + this.snapshot.map.height);
     this.decor = this.add.container(0, 0);
     if (this.snapshot.dungeon) {
       this.dungeonLayer = new DungeonLayer(this, this.snapshot, this.received);
@@ -931,6 +935,30 @@ class Courtyard extends Phaser.Scene {
     }
     const highlights = this.highlights!;
     highlights.clear();
+    const signals = this.signalLayer!.clear();
+    for (const mark of state.signals ?? []) {
+      const { x, y } = tileCenter(mark);
+      const color = { target: 0xffcd69, rally: 0x63efd1, danger: 0xff8275 }[
+        mark.kind
+      ];
+      for (const [width, ink] of [
+        [7, 0x081119],
+        [4, color],
+      ]) {
+        signals.lineStyle(width, ink, 1);
+        if (mark.kind === "target") {
+          signals.strokeCircle(x, y, 30);
+          for (const side of [-1, 1]) {
+            signals.lineBetween(x + side * 24, y, x + side * 35, y);
+            signals.lineBetween(x, y + side * 24, x, y + side * 35);
+          }
+        } else if (mark.kind === "danger") {
+          signals.strokeTriangle(x, y - 32, x - 32, y + 27, x + 32, y + 27);
+        } else {
+          signals.strokeRect(x - 30, y - 30, 60, 60);
+        }
+      }
+    }
     const scenerySignature = JSON.stringify([
       state.plan?.step === "position" && state.plan.moves,
       state.plan?.sprung,

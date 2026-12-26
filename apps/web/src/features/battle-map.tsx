@@ -1,4 +1,10 @@
-import type { EnemyView, GameView, PlayerView } from "@umbral/protocol";
+import type {
+  EnemyView,
+  GameView,
+  PlayerView,
+  SignalRequest,
+} from "@umbral/protocol";
+import { signalLabels } from "./signal-labels";
 import {
   Crosshair,
   Crown,
@@ -36,6 +42,7 @@ export function BattleMap({
   move,
   aim,
   breakWall,
+  mark,
 }: {
   game: GameView;
   player: PlayerView;
@@ -45,6 +52,7 @@ export function BattleMap({
   move?: (point: Cell) => void;
   aim?: (enemy: EnemyView) => void;
   breakWall?: (cell: Cell) => void;
+  mark?: { kind: SignalRequest["kind"]; send: (cell: Cell) => void };
 }) {
   const plan = game.plan!;
   const possible =
@@ -52,12 +60,19 @@ export function BattleMap({
     game.field?.options.find((o) => o.playerId === player.id)?.walls;
   const { width, height, walls, minX, minY } = game.map;
   const position = plan.step === "position";
+  const signals = game.signals?.slice().reverse();
   return (
     <div
       className="plan-map"
       style={{ gridTemplateColumns: `repeat(${width},minmax(0,1fr))` }}
       role="group"
-      aria-label={position ? "Elegí tu destino" : "Campo de batalla"}
+      aria-label={
+        mark
+          ? "Elegí dónde señalar"
+          : position
+            ? "Elegí tu destino"
+            : "Campo de batalla"
+      }
     >
       {Array.from({ length: width * height }, (_, i) => {
         const point = {
@@ -71,6 +86,8 @@ export function BattleMap({
         const ally = game.players.find((p) => p.hp > 0 && there(p));
         const fallen = game.players.find((p) => !p.hp && there(p));
         const enemy = game.enemies.find((e) => e.hp > 0 && there(e));
+        const signal = signals?.find(there);
+        const markable = mark && !wall && (mark.kind !== "target" || enemy);
         const danger = game.dangerTiles?.some(there);
         const spent = plan.sprung.some(there);
         const valid = !!move && plan.options.some(there) && !reserved;
@@ -142,27 +159,34 @@ export function BattleMap({
           "data-danger": !!danger,
           "data-area": area?.some(there),
           "data-selected": chosen,
+          "data-signal": signal?.kind,
           "aria-label": [
             cellName(point),
             label + info.description,
             danger && "ataque de área",
             spent && "trampa gastada",
+            signal &&
+              signalLabels[signal.kind] +
+                " de " +
+                game.players.find((p) => p.id === signal.playerId)?.name,
           ]
             .filter(Boolean)
             .join(" · "),
         };
-        return valid || (enemy && aim) || breakable ? (
+        return markable || valid || (enemy && aim) || breakable ? (
           <button
             key={i}
             type="button"
             {...props}
-            aria-pressed={chosen}
+            aria-pressed={mark ? undefined : chosen}
             onClick={() =>
-              breakable
-                ? breakWall?.(point)
-                : enemy
-                  ? aim?.(enemy)
-                  : move?.(point)
+              mark
+                ? mark.send(point)
+                : breakable
+                  ? breakWall?.(point)
+                  : enemy
+                    ? aim?.(enemy)
+                    : move?.(point)
             }
           >
             {symbol}

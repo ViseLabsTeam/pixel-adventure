@@ -25,9 +25,12 @@ import { BattleMap, cellName, enemyRole, same, type Cell } from "./battle-map";
 import { SkillBar } from "./skill-bar";
 import { hitHint } from "./field-tactics";
 import { Tactics } from "./boss-intro";
+import { SignalButton, SignalNotice } from "./field-signals";
 import { PassiveGuide } from "./passive-guide";
 import { StatusGuide } from "./status-guide";
 import { ComboHint } from "./elite-combos";
+import { AssistPlan, assistNames } from "./assist-plan";
+import { SideQuest } from "./side-quest";
 import "./battle-plan.css";
 
 export const planTitle = {
@@ -70,9 +73,13 @@ function MovePlan({
         <p className="plan-lead">
           {rooted
             ? "Raíces · Confirmá tu casilla"
-            : player.charm?.kind === "stride"
-              ? "Botas del errante · Hasta 5 pasos"
-              : "Elegí en verde · Hasta 4 pasos"}
+            : plan.boosts?.includes(player.id)
+              ? "Impulso aliado · Hasta " +
+                (player.charm?.kind === "stride" ? 7 : 6) +
+                " pasos"
+              : player.charm?.kind === "stride"
+                ? "Botas del errante · Hasta 5 pasos"
+                : "Elegí en verde · Hasta 4 pasos"}
         </p>
         <BattleMap
           game={game}
@@ -150,6 +157,10 @@ function MovePlan({
 }
 
 function AttackPlan({ game, player, connection, disabled }: Controls) {
+  const [supporting, support] = useState(false);
+  const canSupport = game.players.some(
+    (p) => p.id !== player.id && !!p.hp && !p.crossed,
+  );
   const [skill, setSkill] = useState<Skill>("basic");
   const [selected, choose] = useState<string>();
   const [rescue, help] = useState<string>();
@@ -191,6 +202,16 @@ function AttackPlan({ game, player, connection, disabled }: Controls) {
           : undefined;
   const send = (order: BattleOrder) =>
     connection.command({ type: "PLAN_ATTACK", order }, game.revision);
+  if (supporting && canSupport)
+    return (
+      <AssistPlan
+        game={game}
+        player={player}
+        disabled={disabled}
+        send={send}
+        back={() => support(false)}
+      />
+    );
   const area =
     paladin && skill === "ultimate"
       ? adjacent
@@ -301,7 +322,9 @@ function AttackPlan({ game, player, connection, disabled }: Controls) {
           <ComboHint game={game} player={player} enemy={foe} />
         )}
       </div>
-      <footer className="plan-actions">
+      <footer
+        className={canSupport ? "plan-actions with-assist" : "plan-actions"}
+      >
         <button
           type="button"
           disabled={disabled}
@@ -309,6 +332,15 @@ function AttackPlan({ game, player, connection, disabled }: Controls) {
         >
           <SkipForward size={16} /> Pasar
         </button>
+        {canSupport && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => support(true)}
+          >
+            <Shield size={16} /> Apoyar
+          </button>
+        )}
         <button
           type="button"
           className="plan-commit"
@@ -350,13 +382,17 @@ function Waiting({ game, player, notice }: Board & { notice: string }) {
       ? "Derribar muro " + cellName(order)
       : order?.kind === "revive"
         ? "Auxilio"
-        : order?.kind === "pass"
-          ? "Pasás esta ronda"
-          : order
-            ? order.ability === "basic"
-              ? classes[player.classId].attack
-              : abilities[player.classId][order.ability]
-            : "";
+        : order?.kind === "assist"
+          ? assistNames[order.mode] +
+            " a " +
+            game.players.find((p) => p.id === order.targetId)?.name
+          : order?.kind === "pass"
+            ? "Pasás esta ronda"
+            : order
+              ? order.ability === "basic"
+                ? classes[player.classId].attack
+                : abilities[player.classId][order.ability]
+              : "";
   const resolving = plan.step === "resolve";
   return (
     <div className="plan-page plan-wait">
@@ -462,8 +498,18 @@ export function BattlePlan({
           </span>
         </div>
         {!resolving && <TurnClock game={game} receivedAt={receivedAt} />}
+        {!resolving && player.hp > 0 && !player.crossed && (
+          <SignalButton
+            key={plan.since}
+            game={game}
+            player={player}
+            send={connection.signal}
+            disabled={disabled}
+          />
+        )}
         <Tactics game={game} player={player} />
       </header>
+      <SignalNotice game={game} />
       <div className="plan-phase">
         {game.abyss && (
           <span className="abyss-wave">Oleada {game.abyss.wave}</span>
@@ -487,6 +533,7 @@ export function BattlePlan({
           </span>
         )}
       </div>
+      <SideQuest game={game} />
       {ready || resolving || !player.hp ? (
         <Waiting game={game} player={player} notice={notice} />
       ) : plan.step === "position" ? (

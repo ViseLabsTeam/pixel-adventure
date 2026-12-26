@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { GameView } from "@umbral/protocol";
 import type { CampaignConnection } from "../connection/use-campaign";
 import { BattlePlan } from "./battle-plan";
+import { AssistPlan } from "./assist-plan";
 
 function board(step: NonNullable<GameView["plan"]>["step"]) {
   return {
@@ -63,6 +64,36 @@ function render(game: GameView) {
 }
 
 describe("Control de combate simultáneo", () => {
+  it("permite apoyar solo a los aliados habilitados y recuerda orden y pasos extra", () => {
+    const game = board("attack");
+    game.plan!.assistTargets = ["b"];
+    expect(render(game)).toContain("Apoyar");
+    const panel = () =>
+      renderToStaticMarkup(
+        <AssistPlan
+          game={game}
+          player={game.players[0]}
+          disabled={false}
+          send={() => {}}
+          back={() => {}}
+        />,
+      );
+    expect(panel()).toContain("Proteger");
+    expect(panel()).toContain("Interceptar");
+    expect(panel()).toContain("Impulsar");
+    game.players[1].comboShield = 8;
+    game.players[1].x = 1;
+    expect(panel()).toContain("El escudo está completo");
+    expect(panel()).toContain("Requiere una casilla contigua");
+    game.plan!.assistTargets = [];
+    expect(panel()).toContain("Sin alcance");
+    game.plan!.order = { kind: "assist", mode: "intercept", targetId: "b" };
+    game.plan!.ready = ["a"];
+    expect(render(game)).toContain("Interceptar a Ben");
+    const next = board("position");
+    next.plan!.boosts = ["a"];
+    expect(render(next)).toContain("Impulso aliado · Hasta 6 pasos");
+  });
   it("distingue los espíritus aliados y conserva libre su casilla", () => {
     const game = board("position");
     const [player] = game.players;

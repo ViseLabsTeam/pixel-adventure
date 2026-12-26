@@ -208,9 +208,10 @@ export function validateCouncil(game: Game, stopIndex: number) {
     const item = prize(game, id);
     if (c.kind === "curse" && !c.result)
       check(
-        item?.gear ||
-          (d.absent?.includes(id) &&
-            game.players.find((p) => p.id === id)?.inventory.every(Boolean)),
+        item
+          ? item.ownerId === id && item.gear
+          : d.absent?.includes(id) &&
+              game.players.find((p) => p.id === id)?.inventory.every(Boolean),
       );
     if (item)
       check(

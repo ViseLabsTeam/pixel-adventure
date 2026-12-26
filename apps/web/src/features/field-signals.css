@@ -1,0 +1,148 @@
+[data-signal="target"] {
+  --signal: #ffcd69;
+}
+[data-signal="rally"] {
+  --signal: #63efd1;
+}
+[data-signal="danger"] {
+  --signal: #ff8275;
+}
+.plan-status .signal-open {
+  min-width: 42px;
+  min-height: 40px;
+  font-size: 13px;
+  padding: 2px;
+  display: grid;
+  place-items: center;
+  color: #9ee7d4;
+  background: #152f30;
+  border: 1px solid #597773;
+}
+.signal-dialog {
+  width: min(97vw, 520px);
+  max-width: 97vw;
+  padding: 10px;
+  background: linear-gradient(135deg, #203333, #101b20 65%);
+  border: 2px solid #aa8752;
+  color: #f4edcf;
+  text-align: center;
+  box-shadow:
+    0 6px 0 #090e13,
+    inset 0 0 0 3px #0c161c;
+}
+.signal-dialog::backdrop {
+  background: #03090cd4;
+}
+.signal-dialog form,
+.signal-kinds,
+.signal-notice {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.signal-dialog form {
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font: 400 22px/1 var(--serif);
+  color: #ffe0a3;
+}
+.signal-dialog form button,
+.signal-kinds button {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 4px;
+  background: #0e191f;
+  border: 1px solid #526565;
+  color: #c8d8d4;
+}
+.signal-kinds button {
+  flex: 1;
+  font-size: 16px;
+  gap: 4px;
+}
+.signal-kinds button[aria-pressed="true"] {
+  color: var(--signal);
+  border-color: currentColor;
+  box-shadow: inset 0 -3px currentColor;
+  background: #263533;
+}
+.signal-dialog p {
+  margin: 12px 0;
+  font-size: 16px;
+}
+.signal-dialog small {
+  display: block;
+  margin-top: 10px;
+  line-height: 1.2;
+  color: #b6cdc7;
+}
+.signal-dialog .plan-map {
+  width: 100%;
+}
+.signal-dialog button.plan-cell {
+  border-color: #ad9a66;
+}
+.signal-dialog button.plan-cell:focus-visible {
+  outline: 3px solid #fff;
+  z-index: 3;
+}
+.plan-map .plan-cell[data-signal]::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--signal);
+  box-shadow:
+    0 0 4px #0a1213,
+    inset 0 0 3px #0a1213;
+  pointer-events: none;
+  z-index: 2;
+}
+.plan-map .plan-cell[data-signal="target"]::after {
+  border-radius: 50%;
+}
+.plan-map .plan-cell[data-signal="danger"]::after {
+  border-style: dashed;
+}
+.signal-notice {
+  justify-content: center;
+  font-size: 15px;
+  color: var(--signal);
+  border-left: 3px solid;
+  background: #0a161b;
+  padding: 3px 8px;
+  pointer-events: none;
+}
+.signal-notice span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.signal-notice svg {
+  flex: none;
+}
+.board-panel .signal-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  transform: translateX(-50%);
+  z-index: 12;
+  font-size: clamp(18px, 1.8vw, 28px);
+  width: max-content;
+  max-width: 90%;
+  padding: 6px 16px;
+  border-inline: 3px solid;
+  box-shadow: 0 3px 0 #070e11;
+}
+@media (max-width: 375px) {
+  .battle-plan .plan-status {
+    gap: 3px;
+  }
+  .battle-plan .plan-status > img {
+    display: none;
+  }
+  .battle-plan .plan-status > div > span {
+    font-size: 12px;
+  }
+}

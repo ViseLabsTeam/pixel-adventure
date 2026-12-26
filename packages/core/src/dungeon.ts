@@ -4,6 +4,7 @@ import { addEvent } from "./combat";
 import { same } from "./targeting";
 import { partyLimit } from "./party";
 import { squad } from "./squad";
+import { type SideQuest, validQuest } from "./side-quest";
 import { fillEncounter } from "./encounter";
 import { validBossVariant, type BossVariant } from "./boss-variants";
 import {
@@ -26,6 +27,7 @@ const challenges = {
 export type Challenge = keyof typeof challenges;
 
 export interface Dungeon {
+  quest?: SideQuest;
   variant?: BossVariant;
   formation?: 2;
   balance?: 2;
@@ -655,6 +657,7 @@ export function validateDungeon(game: Game, content: Content) {
     requireRule(ok, "INCOMPATIBLE_SAVE", "La sala guardada es incompatible.");
   }
   checkSave(validBossVariant(game));
+  checkSave(validQuest(game, suddenDeath(game)));
   if (d.balance !== undefined)
     checkSave(
       d.balance === 2 && !!game.tactical && d.encounterSeed !== undefined,
@@ -831,15 +834,16 @@ export function validateDungeon(game: Game, content: Content) {
         d.absent.every((id) => d.ready.includes(id)),
     );
   // Se pueden descartar premios. Los que quedan deben corresponder a su
-  // propietario y a una sala ya superada, incluso después de cambiar de nivel.
+  // dueño original y a una sala ya superada, incluso después de una entrega.
   for (const [id, item] of Object.entries(game.items)) {
     if (
       !id.includes(":treasure:") &&
       !item.definitionId.startsWith("treasure-")
     )
       continue;
-    const owner = game.players.find((p) => p.id === item.ownerId);
-    const prefix = `${item.ownerId}:treasure:`;
+    const originId = item.originId ?? item.ownerId;
+    const owner = game.players.find((p) => p.id === originId);
+    const prefix = `${originId}:treasure:`;
     const match = /^([123]):([123])(:potion)?$/.exec(id.slice(prefix.length));
     checkSave(!!owner && !!match && id.startsWith(prefix) && item.id === id);
     const stage = Number(match[1]) as Stage;
@@ -854,9 +858,7 @@ export function validateDungeon(game: Game, content: Content) {
         (stage === game.stage &&
           (room < d.room ||
             (room === d.room && d.finale === true) ||
-            (room === d.room &&
-              d.treasure &&
-              d.claimed.includes(item.ownerId)))),
+            (room === d.room && d.treasure && d.claimed.includes(originId)))),
     );
     checkSave(
       match[3]

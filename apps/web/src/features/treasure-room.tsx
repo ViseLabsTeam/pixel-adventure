@@ -7,6 +7,7 @@ import { mimicFor, mimicTiming } from "./mimic";
 import { travelerName } from "../ui/party";
 import { RoadStop } from "./road-stop";
 import { HostReaction } from "./host-reaction";
+import { SideQuest } from "./side-quest";
 import { SecretRoom } from "./secret-room";
 import { Council } from "./council";
 import { treasureCoins } from "@umbral/content";
@@ -14,6 +15,7 @@ import { SmithFeedback } from "./smith-feedback";
 import { GearDetails } from "./gear-info";
 import { GearComparison } from "./gear-comparison";
 import { TalentMenu } from "./talent-menu";
+import { Sharing } from "./sharing";
 import {
   arrivalPercent,
   TreasureScene,
@@ -153,6 +155,7 @@ export function TreasureRoom({
       ) : (
         <TreasureScene game={game} preferences={preferences} />
       )}
+      <SideQuest game={game} />
       {player && !ready && (
         <div className="vault-control">
           {revealing && (
@@ -221,7 +224,7 @@ export function TreasureRoom({
               }
             />
           )}
-          {!revealing && phase === "shown" && gear && (
+          {!revealing && phase === "shown" && gear?.ownerId === player.id && (
             <details className="treasure-offer">
               <summary>
                 <svg
@@ -260,6 +263,12 @@ export function TreasureRoom({
           )}
           {!revealing && (
             <>
+              <Sharing
+                game={game}
+                player={player}
+                command={command}
+                disabled={disabled || smithBusy}
+              />
               {preparation && (
                 <section className="treasure-hero" data-unspent={points > 0}>
                   <div>

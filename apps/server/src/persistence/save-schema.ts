@@ -223,6 +223,7 @@ export const saveSchema = z.object({
       definitionId: z.string(),
       gear: gearSchema.optional(),
       ownerId: z.string(),
+      originId: z.string().min(1).optional(),
       name: z.string(),
       slot: slot.nullable(),
       defense: integer,

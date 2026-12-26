@@ -1,8 +1,14 @@
 # Demo implementada: contrato y políticas de prueba
 
-Revisión: 21 de diciembre de 2026. Versión de aplicación 0.1.0, reglas de demo `0.5-demo`, contenido `prototype-content-0.3.0`, formato de guardado `2`. Ver [arranque](../README.md) y [evidencia](estado-mvp.md).
+Revisión del 26 de diciembre de 2026. Versión de aplicación 0.3.0, reglas de demo `0.5-demo`, contenido `prototype-content-0.3.0`, formato de guardado `2`. Ver [arranque](../README.md) y [evidencia](estado-mvp.md).
 
 ## Flujo disponible
+
+### Cooperación en la versión 0.3
+
+Durante la planificación, los celulares pueden [señalar en el mapa](combate-simultaneo.md#señales-en-el-mapa) y enviar [órdenes de apoyo](combate-simultaneo.md#apoyar-a-un-compañero). La orden se mantiene privada hasta su resolución. Las señales se comparten de inmediato y caducan sin alterar el guardado.
+
+Las [misiones secundarias](misiones.md) y las [técnicas de pareja](elite-combos.md#técnicas-de-pareja) se resuelven en el servidor. Al ganar, los jugadores pueden [compartir objetos y monedas](eventos-botin.md#compartir-entre-viajeros) durante el descanso. Las clases son únicas en las mesas nuevas y cada pieza de equipo pertenece a una sola clase. Entre clases distintas se pueden entregar pociones, tónicos y elixires.
 
 ### Expedición por fases
 

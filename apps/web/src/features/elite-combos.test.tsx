@@ -26,35 +26,39 @@ it("comparte insignias en tablero y control, y oculta las del caído", () => {
   );
 });
 
-it.each(["COMBO_ICE", "COMBO_PIERCE", "COMBO_EMBERS", "COMBO_JUDGMENT"])(
-  "asocia %s al golpe original una única vez",
-  (kind) => {
-    const hit = {
-      id: "hit",
-      kind: "ATTACK",
-      actorId: "hero",
-      targetId: "goblin",
-      text: "",
-    };
-    const cue = { ...hit, id: "combo", kind };
-    const splash = {
-      ...hit,
-      id: "extra",
-      kind: "STATUS_DAMAGE",
-      amount: 6,
-      targetId: "guard",
-    };
-    const burn = { ...splash, id: "other", actorId: "other" };
-    const result = passiveImpacts([hit, cue, splash, burn]);
-    expect(comboResult([hit, cue, splash, burn], 1)).toBe("+6 de daño extra");
-    expect(comboResult([cue, hit, splash], 0)).toBe("Sin blancos extra");
-    expect(comboResult([{ ...cue, kind: "COMBO_MELODY", amount: 8 }], 0)).toBe(
-      "+8 de escudo",
-    );
-    expect(result.byAttack.get(hit.id)?.extra).toEqual([splash]);
-    expect([...result.splash]).toEqual(["extra"]);
-  },
-);
+it.each([
+  "COMBO_ICE",
+  "COMBO_PIERCE",
+  "COMBO_EMBERS",
+  "COMBO_JUDGMENT",
+  "COMBO_SHATTER",
+  "COMBO_BLOOM",
+])("asocia %s al golpe original una única vez", (kind) => {
+  const hit = {
+    id: "hit",
+    kind: "ATTACK",
+    actorId: "hero",
+    targetId: "goblin",
+    text: "",
+  };
+  const cue = { ...hit, id: "combo", kind };
+  const splash = {
+    ...hit,
+    id: "extra",
+    kind: "STATUS_DAMAGE",
+    amount: 6,
+    targetId: "guard",
+  };
+  const burn = { ...splash, id: "other", actorId: "other" };
+  const result = passiveImpacts([hit, cue, splash, burn]);
+  expect(comboResult([hit, cue, splash, burn], 1)).toBe("+6 de daño extra");
+  expect(comboResult([cue, hit, splash], 0)).toBe("Sin blancos extra");
+  expect(comboResult([{ ...cue, kind: "COMBO_MELODY", amount: 8 }], 0)).toBe(
+    "+8 de escudo",
+  );
+  expect(result.byAttack.get(hit.id)?.extra).toEqual([splash]);
+  expect([...result.splash]).toEqual(["extra"]);
+});
 
 it("muestra las dos técnicas y destaca solo el estado público preparado", () => {
   const player = { id: "finisher", hp: 5, classId: "bard" } as PlayerView;

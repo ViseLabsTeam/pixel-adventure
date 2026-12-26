@@ -97,6 +97,76 @@ async function vault(read: () => ReturnType<typeof api.readGame>) {
   return game;
 }
 
+it("entrega una sola instancia y conserva los saldos ante reintentos y competencias", async () => {
+  const { host, a, b, read, view, send } = await table();
+  const game = await vault(read);
+  const [sender, receiver] = game.players;
+  const itemId = sender.potions[0]!;
+  const gift = request(game.revision, {
+    type: "TRANSFER_ITEM",
+    targetId: receiver.id,
+    itemId,
+  });
+  await expect(send(host, gift)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(
+    send(b, request(game.revision, { ...gift.action, targetId: sender.id })),
+  ).rejects.toMatchObject({ code: "INVALID_ITEM" });
+  expect(await read()).toEqual(game);
+  const [receipt, retry] = await Promise.all([send(a, gift), send(a, gift)]);
+  expect(receipt).toEqual(retry);
+  expect(receipt.events.filter((e) => e.kind === "ITEM_TRANSFER")).toEqual([
+    expect.objectContaining({
+      actorId: sender.id,
+      targetId: receiver.id,
+      itemId,
+    }),
+  ]);
+  const after = await read();
+  expect(after.revision).toBe(game.revision + 1);
+  expect(after.items[itemId]).toMatchObject({
+    ownerId: receiver.id,
+    originId: sender.id,
+  });
+  expect(after.players[0].potions).not.toContain(itemId);
+  expect(
+    (await view(b)).players[1].potions.filter((id) => id === itemId),
+  ).toHaveLength(1);
+  await send(
+    a,
+    request(after.revision, { type: "OPEN_TREASURE", potion: null }),
+  );
+  const before = await read();
+  const amount = before.players[0].coins!;
+  expect(amount).toBeGreaterThan(0);
+  const action = { type: "TRANSFER_COINS", targetId: receiver.id, amount };
+  const attempts = [
+    request(before.revision, action),
+    request(before.revision, action),
+  ];
+  const results = await Promise.allSettled(attempts.map((cmd) => send(a, cmd)));
+  const index = results.findIndex((r) => r.status === "fulfilled");
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(results[1 - index]).toMatchObject({
+    status: "rejected",
+    reason: { code: "STALE_REVISION" },
+  });
+  const coins = await send(a, attempts[index]);
+  expect(coins.events.filter((e) => e.kind === "COIN_TRANSFER")).toHaveLength(
+    1,
+  );
+  expect(await send(a, gift)).toEqual(receipt);
+  const end = await read();
+  expect(end.players.map((p) => p.coins)).toEqual([
+    0,
+    (receiver.coins ?? 0) + amount,
+  ]);
+  expect(end.revision).toBe(before.revision + 1);
+  await expect(send(a, request(end.revision, action))).rejects.toMatchObject({
+    code: "NO_COINS",
+  });
+  expect(await read()).toEqual(end);
+});
+
 it("solo la mesa confirma una ausencia real y el reintento recupera el mismo cofre", async () => {
   const { host, a, b, read, view, send } = await table();
   const game = await vault(read);

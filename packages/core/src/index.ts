@@ -66,6 +66,7 @@ import {
   type Dungeon,
 } from "./dungeon";
 export { enableDungeon, roomMap, treasureSlot } from "./dungeon";
+import { advanceQuest, startQuest } from "./side-quest";
 import {
   initLab,
   resolveLab,
@@ -89,10 +90,19 @@ import {
   type RoadChoice,
 } from "./road";
 import { offerCouncil, pendingCurse, vote } from "./council";
+import { transfer, type TransferAction } from "./transfers";
+import {
+  canOwnItem,
+  freeItemSlot,
+  itemSlots,
+  validItemOrigin,
+} from "./inventory";
+export { canOwnItem };
 import { resolveHits } from "./resolve-hits";
 import { recordImpact, type LabDamage } from "./lab-damage";
 export type { LabDamage };
 import { changePause, validatePause } from "./pause";
+import { assist, interceptHit } from "./assists";
 import {
   beginPlan,
   breakWall,
@@ -257,6 +267,7 @@ export interface Item {
   id: string;
   definitionId: string;
   ownerId: string;
+  originId?: string;
   name: string;
   slot: EquipmentSlot | null;
   defense: number;
@@ -296,6 +307,7 @@ export interface Event {
   dice?: number[];
   actorId?: string;
   targetId?: string;
+  itemId?: string;
   ability?: Ability;
   amount?: number;
   source?: "POTION" | "FOUNTAIN";
@@ -459,6 +471,7 @@ export interface Game {
 }
 export type Action =
   | PlanAction
+  | TransferAction
   | { type: "REMATCH" }
   | { type: "HOST_DUEL" }
   | { type: "PAUSE" | "RESUME" }
@@ -688,19 +701,6 @@ function seatPlayer(
   assertInventory(game, content);
   return game;
 }
-export function canOwnItem(
-  content: Content,
-  definitionId: string,
-  classId: ClassId,
-) {
-  if (!Object.hasOwn(content.items, definitionId)) return false;
-  const item = content.items[definitionId];
-  return (
-    item.allowedClasses.includes(classId) &&
-    (item.slot === null || item.allowedClasses.length === 1) &&
-    (!item.gear || item.gear.set.id === classId)
-  );
-}
 function requireItemClass(
   content: Content,
   definitionId: string,
@@ -729,18 +729,6 @@ function giveItem(
     ...itemProperties(content, definitionId),
   };
   slots[index] = id;
-}
-function itemSlots(player: Player, slot: EquipmentSlot | null) {
-  return slot === null ? player.potions : player.inventory;
-}
-function freeItemSlot(slots: (string | null)[]) {
-  const index = slots.indexOf(null);
-  requireRule(
-    index >= 0,
-    "INVENTORY_FULL",
-    "No hay espacio en las casillas correspondientes.",
-  );
-  return index;
 }
 function itemProperties(content: Content, definitionId: string) {
   requireRule(
@@ -1445,12 +1433,9 @@ function enemyHit(
           { actorId: enemy.id, targetId: target.id },
         );
     }
-    const protection = guardFor(
-      game,
-      target,
-      result.amount,
-      content.resource.max,
-    );
+    const protection =
+      interceptHit(game, target, result.amount) ??
+      guardFor(game, target, result.amount, content.resource.max);
     const incoming = result.amount - (protection?.share ?? 0);
     const amount = Math.max(0, incoming - (target.comboShield ?? 0));
     const critical = isCritical(result.dice[1], amount);
@@ -1851,7 +1836,9 @@ export function resolve(
       "La ronda no admite órdenes ahora.",
     );
     if (plan.step !== "resolve") {
-      return commitPlan(input, actorId, intent, content);
+      const next = commitPlan(input, actorId, intent, content);
+      advanceQuest(input, next);
+      return next;
     }
     requireRule(
       intent.type === "ADVANCE_PLAN" && actorId === null && now !== undefined,
@@ -1883,8 +1870,11 @@ export function resolve(
   const next = resolveAction(input, actorId, intent, content, dice, now);
   if (next.tactical) {
     if (next.status !== "ACTIVE" || next.dungeon?.treasure) delete next.plan;
-    else if (!plan) beginPlan(next, dice);
-    else if (input.round !== next.round) restartPlan(next);
+    else if (!plan) {
+      beginPlan(next, dice);
+      if (input.status === "LOBBY" || input.dungeon?.treasure)
+        startQuest(next, suddenDeath(next));
+    } else if (input.round !== next.round) restartPlan(next);
     else if (intent.type === "USE_ITEM") next.plan!.usedPotions.push(actorId!);
   }
   return next;
@@ -2122,6 +2112,8 @@ function resolveAction(
     requireRule(
       !game.dungeon!.ready.includes(player.id) &&
         (action.type === "READY_ABSENT" ||
+          action.type === "TRANSFER_COINS" ||
+          action.type === "TRANSFER_ITEM" ||
           (game.abyss
             ? ["ABYSS_BUY", "ABYSS_VOTE", "LEARN_TALENT", "READY_ROOM"]
             : [
@@ -2166,6 +2158,10 @@ function resolveAction(
     "Primero tirá el D6 del ataque pendiente.",
   );
   switch (action.type) {
+    case "TRANSFER_ITEM":
+    case "TRANSFER_COINS":
+      transfer(game, player, action, content);
+      break;
     case "ABYSS_BUY":
       abyssBuy(game, player, action.service, content);
       break;
@@ -2851,6 +2847,7 @@ function resolveAction(
       });
       break;
     case "END_TURN":
+      assist(game, player);
       breakWall(game, player);
       endTurn(game, content, dice, input, timing);
       break;
@@ -2936,6 +2933,7 @@ function resolveAction(
     }
   }
   recordResults(input, game);
+  advanceQuest(input, game);
   if (game.status === "ACTIVE" && !game.dungeon?.treasure)
     updateEncounter(game, !!treasure);
   game.revision++;
@@ -3025,8 +3023,10 @@ export function assertInventory(game: Game, content: Content) {
     );
     requireRule(
       item.id === id &&
+        validItemOrigin(game, item, content) &&
         ((!item.gear?.cursed && !item.definitionId.startsWith("treasure-")) ||
-          (!!game.dungeon && id.startsWith(`${item.ownerId}:treasure:`))) &&
+          (!!game.dungeon &&
+            id.startsWith(`${item.originId ?? item.ownerId}:treasure:`))) &&
         matchesDefinition(item, content.items[item.definitionId]) &&
         (item.ownerId ? seen.has(item.id) : drops.has(item.id)),
       "INVENTORY_CORRUPT",

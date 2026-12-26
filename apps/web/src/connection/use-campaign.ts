@@ -5,6 +5,7 @@ import { reconnectSchedule } from "./reconnect";
 import type {
   Command,
   GameView,
+  SignalRequest,
   Session,
   ApiPath,
   ApiResponse,
@@ -85,6 +86,29 @@ export function useCampaign(session: Session | null) {
     [pending, setPending] = useState<Command | null>(null);
   const [animating, setAnimating] = useState(false);
   const [wheelOrigin, setWheelOrigin] = useState<number>();
+  // Las marcas vencen incluso si se corta la conexión. Usar la hora de la
+  // última proyección evita consultar la base y depender del reloj del teléfono.
+  const receivedAt = useRef(0);
+  useEffect(() => {
+    if (!game?.signals?.length) return;
+    const expires = Math.min(...game.signals.map((s) => s.expiresAt));
+    const now = () => game.serverNow + performance.now() - receivedAt.current;
+    const timer = window.setTimeout(
+      () => {
+        const cutoff = Math.max(expires, now());
+        setGame((previous) =>
+          previous === game
+            ? {
+                ...game,
+                signals: game.signals?.filter((s) => s.expiresAt > cutoff),
+              }
+            : previous,
+        );
+      },
+      Math.max(0, expires - now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [game]);
   useEffect(() => {
     const remaining = game
       ? Math.max(0, game.animationUntil - game.serverNow)
@@ -182,6 +206,7 @@ export function useCampaign(session: Session | null) {
               setWheelOrigin(received - state.serverNow - lead);
             }
             gameRef.current = state;
+            receivedAt.current = received;
             setGame(state);
           }
         });
@@ -334,6 +359,9 @@ export function useCampaign(session: Session | null) {
     command,
     retry,
     select: (id: string | null) => room.current?.send("select", id),
+    signal: (request: SignalRequest) => {
+      if (connected) room.current?.send("signal", request);
+    },
   };
 }
 export type CampaignConnection = ReturnType<typeof useCampaign>;

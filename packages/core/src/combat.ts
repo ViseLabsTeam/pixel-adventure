@@ -101,6 +101,7 @@ export function addEvent(
     Event,
     | "actorId"
     | "targetId"
+    | "itemId"
     | "ability"
     | "amount"
     | "source"

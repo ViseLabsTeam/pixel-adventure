@@ -142,7 +142,7 @@ export function matchesDefinition(
     item.heal === definition.heal &&
     item.restoreResource === definition.restoreResource &&
     (a.cursed
-      ? item.id.startsWith(item.ownerId + ":treasure:") &&
+      ? item.id.startsWith((item.originId ?? item.ownerId) + ":treasure:") &&
         a.rarity === "legendary"
       : a.rarity === b.rarity) &&
     sameBonus(a.affix, b.affix) &&

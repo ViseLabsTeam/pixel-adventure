@@ -300,6 +300,12 @@ Ejemplo conceptual de un movimiento:
 
 En la demo, abrir cofres mediante `INTERACT` requiere adyacencia y consume la acción. Los costos definitivos de transferencias y altares siguen pendientes; esta tabla describe intenciones objetivo, no todos los nombres del protocolo implementado.
 
+### Cooperación implementada en la versión 0.3
+
+- En el descanso, `TRANSFER_ITEM` lleva `targetId` e `itemId` y `TRANSFER_COINS` lleva `targetId` y `amount`. El servidor toma al emisor de la sesión. Exige la revisión vigente para una entrega nueva, verifica ambos inventarios o saldos y confirma la entrega con el recibo y el evento. El objeto mantiene su ID y registra al dueño original mientras está en otras manos. Consultá las [reglas de entrega](docs/eventos-botin.md#compartir-entre-viajeros).
+- Dentro de `PLAN_ATTACK`, una orden `assist` identifica al aliado con `targetId` y el modo con `guard`, `intercept` o `boost`. La iniciativa determina cuándo se ejecuta. El plan conserva las intercepciones y los impulsos pendientes. Los [objetivos opcionales](docs/misiones.md) guardan su progreso en `dungeon.quest` y pagan al pasar al descanso.
+- El mensaje de sala `signal` contiene `kind` (`target`, `rally` o `danger`), `x`, `y` y `since` de la etapa. La [sala](apps/server/src/rooms/map-signals.ts) limita la frecuencia, comprueba sesión, fase y casilla, y agrega autor y vencimiento a la vista. Las señales son efímeras y no generan revisión, evento ni recibo.
+
 Errores tipados: `NOT_YOUR_TURN`, `WRONG_PHASE`, `STALE_REVISION`, `OUT_OF_RANGE`, `BLOCKED_PATH`, `NO_MOVEMENT`, `ACTION_USED`, `INSUFFICIENT_RESOURCE`, `ITEM_NOT_OWNED`, `CHEST_ALREADY_RESOLVED`, `PLAYER_DEAD` y `WAITING_EXIT`. El cliente los traduce a mensajes claros.
 
 ## 10. Resolución y sincronización

@@ -4,7 +4,7 @@ En las expediciones nuevas de la web, tanto locales como online, **todos eligen 
 
 ## I · Posición
 
-En tu celular, tocá una casilla verde y revisá a cuántos enemigos tendrías a distancia de ataque. Podés recorrer hasta cuatro pasos horizontales o verticales sin atravesar paredes ni combatientes vivos. Tu equipo puede planear desde el mismo tablero inicial. Al confirmar **Mover a…**, reservás el destino. Si otro lo reservó antes, elegí uno distinto.
+En tu celular, tocá una casilla verde y revisá a cuántos enemigos tendrías a distancia de ataque. Podés recorrer hasta cuatro pasos horizontales o verticales sin atravesar paredes ni combatientes vivos. Las Botas del errante te permiten dar cinco y el impulso de un aliado suma dos al límite. Tu equipo puede planear desde el mismo tablero inicial. Al confirmar **Mover a…**, reservás el destino. Si otro lo reservó antes, elegí uno distinto.
 
 Antes de confirmar, podés cambiar equipo, descartar y tomar **una poción por ronda** sin perder el ataque. **Quedarme aquí** conserva tu posición. Con Raíces es la única opción de movimiento. Si se acaba el tiempo, te quedás donde estás.
 
@@ -26,6 +26,16 @@ La flecha de cada enemigo señala **hacia dónde mira**. Ese frente se fija al e
 
 **Cobertura −3.** Las cuatro casillas vecinas en cruz de un muro protegen a héroes y enemigos. Un golpe directo desde más de una casilla recibe un ajuste de −3 al daño si el blanco tiene cobertura. Varios muros juntos dan la misma protección. A una casilla de distancia, el golpe conserva su daño.
 
+### Señales en el mapa
+
+Durante Posición o Ataque, tocá **Señal** en tu celular, elegí el aviso y tocá el mapa para enviarlo. Podés hacerlo mientras esperás al resto, incluso si ya confirmaste tu orden.
+
+- **Objetivo** rodea a un enemigo vivo con una mira dorada.
+- **Reunirse** marca una casilla con un recuadro verde.
+- **Peligro** muestra un triángulo rojo en la mesa y un borde rojo discontinuo en los celulares. Es una advertencia de otro jugador. Las trampas siguen ocultas.
+
+La mesa y los celulares muestran la marca junto con el nombre del viajero y las coordenadas de su última señal. Cada viajero en pie puede mantener una señal a la vez y reemplazarla tras un segundo. Se borra al cabo de siete segundos, cuando el viajero sale, al pausar o al cambiar de etapa. Señalar conserva el destino elegido, la acción y el tiempo restante.
+
 ## II · Ataque
 
 Elegí **Básico**, **Especial** o **Ulti** y, si hace falta, tocá un rival con borde dorado. Revisá las [zonas de peligro](combate-dungeon.md#leer-las-marcas) antes de tocar **Confirmar ataque**. Si podés eliminar o aturdir al enemigo que amenaza una zona, podés salvar a varios compañeros.
@@ -33,6 +43,18 @@ Elegí **Básico**, **Especial** o **Ulti** y, si hace falta, tocá un rival con
 También podés **Pasar**, usar **Proteger** con el paladín o [auxiliar a un caído](combate-dungeon.md#auxiliar-a-un-compañero) en tu casilla o a un paso cardinal. Si se acaba el tiempo sin confirmar, hacés un básico contra el enemigo válido más cercano. Si no hay ninguno, pasás.
 
 Para abrir un camino, tocá un muro marcado en alcance y con línea de visión. Confirmá **Derribar muro**. La demolición usa tu acción sin gastar recurso ni abrir la ruleta. Cuando te toque actuar, el muro dejará escombros transitables y se perderá la cobertura que daba. Si dos viajeros eligieron el mismo muro, solo lo derriba el primero y el segundo pasa. Coordiná con el grupo antes de confirmar.
+
+### Apoyar a un compañero
+
+En campaña y en el Abismo, cualquier clase puede tocar **Apoyar**, elegir a otro viajero en pie, seleccionar una acción y confirmarla. Cuesta el ataque de la ronda y no gasta recurso. Podés volver al mapa antes de confirmar. Necesitás línea de visión y hasta tres pasos de distancia.
+
+| Acción | Efecto |
+| --- | --- |
+| **Proteger** | Repone hasta 8 puntos de escudo. Comparte el límite con [Melodía sagrada](elite-combos.md) y dura hasta agotarse o cambiar de sala. |
+| **Interceptar** | Quedate junto al aliado en una de las cuatro casillas en cruz. Si falla la esquiva, recibís por él el primer golpe directo con daño de esta ronda. No cubre peligros de casilla, trampas ni veneno. |
+| **Impulsar** | Da dos pasos adicionales durante la posición de la próxima ronda en esta sala. Dos impulsos sobre el mismo aliado no se suman. Las raíces y las reservas siguen vigentes. |
+
+Solo vos ves tu orden hasta que se ejecuta. La mesa anuncia el apoyo cuando llega tu turno. Si el aliado cae o ya no cumple los requisitos, pasás. Si varios interceptan al mismo compañero, cada golpe usa una sola intercepción en el orden de actuación, antes del desvío pasivo del Paladín. El daño se calcula con las defensas del aliado y consume el escudo de quien lo recibe.
 
 ## Resolución
 

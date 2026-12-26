@@ -9,11 +9,13 @@ import { Recovery } from "./recovery";
 import type { CampaignConnection } from "../connection/use-campaign";
 import { useImpactPresentation } from "../ui/use-impact-presentation";
 import { ComboAnnouncer } from "./elite-combos";
+import { SignalNotice } from "./field-signals";
 import { TableDiceSpotlight } from "./table-dice-spotlight";
 import { CombatWheel } from "./combat-wheel";
 import { PauseButton } from "./expedition-pause";
 import { challengeName } from "./challenge";
 import { actionIcon, recentActionEvents } from "./table-chronicle";
+import { SideQuest } from "./side-quest";
 import { expeditionObjective } from "./expedition-objective";
 import { BossHealth, getBoss } from "./boss-intro";
 import {
@@ -85,7 +87,7 @@ export function Table({
     update();
     const timer = window.setInterval(update, 200);
     return () => window.clearInterval(timer);
-  }, [game]);
+  }, [game?.serverNow, game?.turnDeadlineAt, game?.turnRemainingMs]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -157,6 +159,7 @@ export function Table({
             onFinalStrike={onFinalStrike}
           />
         </Suspense>
+        <SignalNotice game={visibleGame} />
         <ComboAnnouncer
           game={visibleGame}
           reducedMotion={preferences.reducedMotion}
@@ -337,9 +340,13 @@ export function Table({
         </div>
       )}
 
-      {actionEvents.length > 0 && (
+      {(actionEvents.length > 0 || visibleGame.dungeon?.quest) && (
         <section className="table-chronicle" aria-label="Crónica de la mesa">
-          <span className="eyebrow">CRÓNICA DE LA MESA</span>
+          {visibleGame.dungeon?.quest ? (
+            <SideQuest game={visibleGame} />
+          ) : (
+            <span className="eyebrow">CRÓNICA DE LA MESA</span>
+          )}
           <ol className="event-log" aria-live="polite">
             {actionEvents.map((event) => (
               <li key={event.id}>

@@ -114,7 +114,9 @@ it("abatir al jefe de la quinta oleada liquida la escolta y entrega una sola rec
   expect(after.dungeon?.treasure).toBe(true);
   expect(after.plan).toBeUndefined();
   expect(after.wheel).toBeUndefined();
-  expect(after.players[1].coins).toBe(g.players[1].coins! + 3);
+  expect(after.dungeon?.quest).toEqual({ kind: "flawless", progress: 1 });
+  expect(after.events.filter((e) => e.kind === "QUEST_REWARD")).toHaveLength(1);
+  expect(after.players[1].coins).toBe(g.players[1].coins! + 3 + 1);
   expect(ready(after).abyss?.wave).toBe(6);
 });
 

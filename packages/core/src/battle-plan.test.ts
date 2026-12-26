@@ -17,6 +17,8 @@ import { applyEffect } from "./status-effects";
 import { focused } from "./passives";
 import { nextOrder } from "./battle-plan";
 import { captureFront } from "./battlefield";
+import { damagePlayer } from "./combat";
+import { interceptHit } from "./assists";
 
 function step(g: Game, id: string | null, action: Action, now = 1000) {
   const next = resolve(g, id, action, prototype, () => 1, now);
@@ -52,6 +54,101 @@ const advance = (g: Game) => step(g, null, { type: "ADVANCE_PLAN" });
 const stop = (g: Game) =>
   step(g, g.wheel!.playerId, { type: "STOP_WHEEL" }, g.wheel!.startsAt);
 const basic = { kind: "attack", targetId: "goblin", ability: "basic" } as const;
+
+const protect = { kind: "assist", mode: "guard", targetId: "mage" } as const;
+const pass = { kind: "pass" } as const;
+
+it("mantiene privado el apoyo y repone el escudo sin acumular ni cobrar recurso", () => {
+  const g = advance(move(start(), "mage", 1, 4));
+  expect(planView(g, "archer")!.assistTargets).toEqual(["mage"]);
+  expect(planView(g, null)).not.toHaveProperty("assistTargets");
+  expect(() =>
+    order(g, "archer", { ...protect, targetId: "archer" }),
+  ).toThrow();
+  expect(() =>
+    order(g, "archer", { ...protect, targetId: "goblin" }),
+  ).toThrow();
+  g.players[1].comboShield = 8;
+  expect(() => order(g, "archer", protect)).toThrow();
+  g.players[1].comboShield = 3;
+  const saved = order(g, "archer", protect);
+  expect(planView(saved, "archer")?.order).toEqual(protect);
+  expect(planView(saved, "mage")?.order).toBeUndefined();
+  expect(planView(saved, null)?.order).toBeUndefined();
+  expect(() => order(saved, "archer", protect)).toThrow();
+  const queued = order(saved, "mage", pass);
+  expect(queued.players[1].comboShield).toBe(3);
+  const result = advance(queued);
+  expect(result.players[0].resource).toEqual(g.players[0].resource);
+  expect(result.events.filter((e) => e.kind === "ASSIST_GUARD")).toMatchObject([
+    { actorId: "archer", targetId: "mage", amount: 5 },
+  ]);
+  expect(result.players[1].comboShield).toBe(8);
+  expect(damagePlayer(result.players[1], 10, result)).toBe(2);
+  expect(result.players[1].comboShield).toBeUndefined();
+});
+
+it("reserva una intercepción por golpe a un aliado contiguo y la consume en la fase enemiga", () => {
+  const intercept = { ...protect, mode: "intercept" } as const;
+  const tooFar = advance(move(start(), "mage", 3, 3));
+  expect(() => order(tooFar, "archer", intercept)).toThrow();
+  const g = advance(move(start(), "mage", 1, 4));
+  const goblin = g.enemies.find((e) => e.id === "goblin")!;
+  Object.assign(goblin, { x: 2, y: 4 });
+  for (const enemy of g.enemies) if (enemy !== goblin) enemy.hp = 0;
+  g.plan!.front = captureFront(g);
+  const ready = advance(order(order(g, "mage", pass), "archer", intercept));
+  expect(ready.plan?.interceptors).toEqual(["archer"]);
+  const copy = structuredClone(ready);
+  expect(interceptHit(copy, copy.players[1], 0)).toBeUndefined();
+  expect(interceptHit(copy, copy.players[1], 6)?.share).toBe(6);
+  expect(interceptHit(copy, copy.players[1], 6)).toBeUndefined();
+  const pending = advance(ready);
+  expect(pending.wheel).toMatchObject({ kind: "dodge", playerId: "mage" });
+  const result = resolve(
+    pending,
+    "mage",
+    { type: "STOP_WHEEL" },
+    prototype,
+    (s) => s,
+    pending.wheel!.endsAt,
+  );
+  validateCombat(result, prototype);
+  expect(result.players[0].hp).toBeLessThan(g.players[0].hp);
+  // El daño de casilla llega antes del ataque directo y nunca se desvía.
+  expect(pending.players[1].hp).toBe(g.players[1].hp - 2);
+  expect(result.players[1].hp).toBe(pending.players[1].hp);
+  expect(result.events.filter((e) => e.kind === "GUARD")).toMatchObject([
+    { actorId: "archer", targetId: "mage" },
+  ]);
+  expect(result.plan?.interceptors).toBeUndefined();
+  expect(stop(pending).players[0].hp).toBe(pending.players[0].hp);
+});
+
+it("el impulso habilita dos pasos solo en la siguiente posición y respeta raíces", () => {
+  const g = advance(move(start(), "mage", 1, 4));
+  for (const enemy of g.enemies) if (enemy.id !== "goblin-archer") enemy.hp = 0;
+  const boost = { ...protect, mode: "boost" } as const;
+  let next = order(order(g, "archer", boost), "mage", pass);
+  for (let i = 0; i < 10 && next.round === 1; i++)
+    next = next.wheel ? stop(next) : advance(next);
+  expect(next.plan?.step).toBe("position");
+  expect(planView(next, "mage")?.boosts).toEqual(["mage"]);
+  const normal = structuredClone(next);
+  delete normal.plan!.boosts;
+  const distance = (p: { x: number; y: number }) =>
+    Math.abs(p.x - 1) + Math.abs(p.y - 4);
+  const options = planView(next, "mage")!.options;
+  expect(Math.max(...options.map(distance))).toBe(6);
+  expect(Math.max(...planView(normal, "mage")!.options.map(distance))).toBe(4);
+  const far = options.find((p) => distance(p) === 6)!;
+  expect(() => move(normal, "mage", far.x, far.y)).toThrow();
+  expect(
+    advance(move(next, "mage", far.x, far.y)).plan?.boosts,
+  ).toBeUndefined();
+  applyEffect(next.players[1], "root", "goblin");
+  expect(planView(next, "mage")?.options).toEqual([{ x: 1, y: 4 }]);
+});
 
 it("calcula la puntería de la arquera según su propio desplazamiento", () => {
   const initial = start(["mage", "archer"]);

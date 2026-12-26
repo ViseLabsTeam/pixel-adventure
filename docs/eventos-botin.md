@@ -11,6 +11,18 @@ Al recibir todos los votos, el servidor aplica la decisión una sola vez. Se nec
 3. En **Preparate**, elegí talentos y revisá tu equipo mientras votan los demás. Desplegá **Encuentro opcional** para visitar al personaje o interactuar con el objeto de la sala. El mercader y el herrero muestran el precio y el saldo que te quedaría. Mirá el porcentaje de vida al entrar antes de confirmar. Los puntos de talento pendientes se conservan.
 4. Al cerrar el Consejo, mirá la mesa. Si anuncia un [pasaje](#pasajes-y-reliquias), tocá **Elegir reliquia** en el celular antes de marcar **Estoy listo**. Podés seguir de largo.
 
+## Compartir entre viajeros
+
+En el descanso, tocá **Compartir** en tu celular. Podés hacerlo incluso antes de abrir el cofre para liberar una casilla. Tanto en la red local como en partidas online, los dos viajeros tienen que seguir preparándose. Al marcar **Estoy listo** o confirmar una ausencia se cierran las entregas de ese personaje hasta el próximo descanso.
+
+1. Elegí al destinatario por asiento, nombre y clase.
+2. Elegí una poción, una pieza de la bolsa o **Monedas**. Para las monedas, ingresá una cantidad entera que puedas pagar. Si el otro viajero ya tiene 47, puede recibir hasta 3.
+3. Tocá **Revisar entrega**. Comprobá qué vas a entregar y a quién. Podés volver, cancelar o tocar **Confirmar entrega**. Si cambia la partida durante la revisión, volvé a comprobar los datos.
+
+El servidor acredita la entrega completa una sola vez. Ambos celulares muestran la última entrega que los involucra en ese descanso. Cada objeto conserva su identidad, sus atributos y su origen. Hace falta una casilla libre en el cinturón para las pociones o en la bolsa para el equipo. La pieza debe ser compatible con la clase del destinatario. Las piezas equipadas, las que llevan una runa activa y el premio de un cofre con votación de maldición pendiente quedan fuera de la entrega.
+
+Las mismas [reglas de entrega](../packages/core/src/transfers.ts) rigen [entre oleadas del Abismo](abismo-eterno.md#entre-oleadas).
+
 ## Gestionar una ausencia
 
 Si un viajero pierde la conexión en el tesoro y todavía no está listo, quien coordina puede abrir **Gestionar ausencia** en la mesa. Elegí al viajero sin conexión, revisá el aviso y tocá **Confirmar ausencia**. Hace falta al menos un control conectado. Si el viajero volvió antes de la confirmación, decide por sí mismo.

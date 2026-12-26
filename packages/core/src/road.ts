@@ -133,8 +133,9 @@ export function validateRoad(game: Game) {
   }
   for (const item of Object.values(game.items)) {
     if (!item.id.includes(":road:")) continue;
-    const owner = game.players.find((p) => p.id === item.ownerId);
-    const prefix = item.ownerId + ":road:";
+    const originId = item.originId ?? item.ownerId;
+    const owner = game.players.find((p) => p.id === originId);
+    const prefix = originId + ":road:";
     const match = /^([123]):([123])$/.exec(item.id.slice(prefix.length));
     requireRule(
       owner && match && d && game.stage && item.id.startsWith(prefix),

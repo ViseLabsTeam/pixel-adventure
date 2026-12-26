@@ -15,6 +15,7 @@ import { RuleError } from "@umbral/core";
 import { ZodError } from "zod";
 import { SESSION_REPLACED } from "@umbral/protocol";
 import { validRoomSessions } from "../application/room-sessions.js";
+import { MapSignals } from "./map-signals.js";
 export const roomCreationKey = randomBytes(32).toString("hex");
 export const activeRooms = new Map<string, string>();
 export class CampaignRoom extends Room {
@@ -26,6 +27,7 @@ export class CampaignRoom extends Room {
   private refreshRequested = false;
   private messageCounts = new Map<string, { since: number; count: number }>();
   private lastSync = new Map<string, number>();
+  private signals = new MapSignals();
   private turnTimer?: ReturnType<typeof setTimeout>;
   private idleTimer?: ReturnType<typeof setTimeout>;
   private retryTurnAt = 0;
@@ -70,6 +72,19 @@ export class CampaignRoom extends Room {
               "No se pudo confirmar el fin de la animación. Reintentá la sincronización.",
           });
       }
+    });
+    this.onMessage("signal", (client, payload: unknown) => {
+      if (
+        this.credentials.has(client.sessionId) &&
+        this.allowMessage(client.sessionId) &&
+        this.signals.request(
+          client.sessionId,
+          client.auth as Auth,
+          payload,
+          Date.now(),
+        )
+      )
+        void this.refresh();
     });
     this.onMessage("select", async (client, payload: unknown) => {
       if (!this.allowMessage(client.sessionId)) return;
@@ -165,10 +180,12 @@ export class CampaignRoom extends Room {
     await this.refresh();
   }
   private replace(client: Client) {
+    this.signals.remove(client.sessionId);
     this.credentials.delete(client.sessionId);
     client.leave(SESSION_REPLACED);
   }
   onLeave(client: Client) {
+    this.signals.remove(client.sessionId);
     this.credentials.delete(client.sessionId);
     this.messageCounts.delete(client.sessionId);
     this.lastSync.delete(client.sessionId);
@@ -248,21 +265,27 @@ export class CampaignRoom extends Room {
               this.replace(client);
           }
           const online = this.onlineIds();
+          const authorized = recipients.filter(({ client }) =>
+            this.credentials.has(client.sessionId),
+          );
+          const signals = this.signals.authorized(
+            game,
+            authorized.map(({ client }) => client.sessionId),
+            Date.now(),
+          );
           // La ruta prevista solo depende del tablero público de esta revisión.
           const field = publicField(game);
-          for (const { client, auth } of recipients) {
-            if (this.credentials.has(client.sessionId))
-              client.send(
-                "state",
-                projectView(
-                  game,
-                  auth,
-                  online,
-                  this.selectedTarget,
-                  this.storageError,
-                  field,
-                ),
-              );
+          for (const { client, auth } of authorized) {
+            const view = projectView(
+              game,
+              auth,
+              online,
+              this.selectedTarget,
+              this.storageError,
+              field,
+            );
+            if (signals.length) view.signals = signals;
+            client.send("state", view);
           }
         } catch {
           this.storageError = true;

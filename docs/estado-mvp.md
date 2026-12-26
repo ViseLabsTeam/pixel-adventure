@@ -1,5 +1,17 @@
 # Estado y verificación del MVP
 
+## Umbral 0.3 · 26 de diciembre de 2026
+
+Las [novedades de cooperación](../README.md#novedades-de-la-versión-03) incluyen entregas de objetos y monedas, señales, apoyo, dos técnicas de pareja y [cinco misiones secundarias](misiones.md). En mesas nuevas cada clase tiene equipo exclusivo. Entre clases se comparten pociones, tónicos y elixires. Falta definir transferencias fuera del descanso.
+
+En Windows, `pnpm check` pasó tipos, 1.112 pruebas en 116 archivos, validación de contenido y formato. Continúa la advertencia conocida de la planta `object-5` del mapa de prueba. `pnpm test:integration` pasó 314 pruebas en 22 archivos con PostgreSQL 18.7 aislado. La [prueba de persistencia](../apps/server/tests/plan-persistence.test.ts) confirmó una sola entrega al repetir una petición, rechazó un gasto concurrente del mismo saldo y recuperó el recibo anterior. Las [pruebas de apoyo](../apps/server/tests/assist-save.test.ts) cubren privacidad y restauración en campaña y Abismo.
+
+En una sala de tesoro preparada para la prueba, dos controles emulados de Edge transfirieron dos monedas y una poción antes de abrir el cofre. Se comprobó el saldo y la misma instancia de poción tras recargar el control receptor. Se revisaron los diálogos de confirmación a 320 × 568. Las pruebas de navegador usan emulación. Queda la validación en teléfonos físicos.
+
+Tras `pnpm build`, se pausó una campaña con una orden de Impulsar y se reinició el servidor compilado en un proceso de prueba sobre una base separada. Al recuperar la mesa y reconectar los dos controles, se conservaron misión, posiciones, inventarios y tiempo restante. Solo el emisor pudo ver su orden pendiente. La señal anterior quedó descartada. En otra prueba con Edge se interrumpió el WebSocket de un celular y se desconectó su contexto de red. La marca desapareció en 7,03 segundos y la reconexión mantuvo la revisión.
+
+Sobre la compilación final pasaron cinco recorridos de Playwright en Edge. Se comprobó el [combate simultáneo](../tests/e2e/battle-plan.spec.ts), la [coordinación con señales, Proteger e Impulsar](../tests/e2e/cooperation.spec.ts) a 320 × 568 y 390 × 844 y la [mesa con cuatro, cinco y seis controles](../tests/e2e/table-hud.spec.ts). Se revisaron las capturas de selección de señal, tablero marcado, ataque y apoyo.
+
 ## Umbral 0.2 · 26 de diciembre de 2026
 
 Las [novedades](../README.md#novedades-de-la-versión-02) abarcan las rondas de práctica, las ausencias entre combates, la reconexión y el balance de las salas nuevas. Las cifras y restricciones anteriores se conservan más abajo como registro histórico.
@@ -59,7 +71,7 @@ Los logs del servidor aún registran `turn_timer_storage_error` intermitente al 
 | Docker          | PostgreSQL 18, backend Node 24 y web Nginx construidos y levantados; base y backend saludables.                                                                          |
 | Assets          | 37 imágenes fuente centralizadas, retratos, dados y spritesheets derivados; guerrero W/S, arquera y goblin integrados.                                                   |
 | Pruebas         | Motor, PostgreSQL y navegador; resultados y límites de cada iteración abajo.                                                                                             |
-| Pendientes      | Ajustar objetos menores del escenario, recursos ausentes, balance, habilidades, aventura, percepción, stages, reglas definitivas de altares, transferencias, CI y dispositivos físicos.        |
+| Pendientes      | Ajustar objetos menores del escenario, recursos ausentes, balance, habilidades, aventura, percepción, stages, reglas definitivas de altares y entregas fuera del descanso, CI y dispositivos físicos. |
 
 ## Partículas y sonidos de la mesa — 27–28/10/2026
 
@@ -181,7 +193,7 @@ Se comprobaron rutas de Markdown y se actualizaron reglas, brief, arquitectura, 
 - Ampliar recuperación con salud/equipo modificados y fallo exactamente durante commit.
 - Completar recursos ausentes manteniendo W → arriba y S → abajo para el paladín; cerrar orientaciones verticales del resto y las habilidades del mago.
 - Definir estadísticas y habilidades definitivas antes de sustituir los fixtures.
-- Continuar la aventura: percepción, botín de exploración, transferencias, stages, altares y revelación final del guía.
+- Continuar la aventura con percepción, botín de exploración, entregas fuera del descanso, stages, altares y revelación final del guía.
 - Agregar CI, reglas automáticas de importaciones, limpieza de sesiones/salas y procedimiento de backup antes de operación pública.
 
 ## Segunda iteración: recursos y mesa ampliada

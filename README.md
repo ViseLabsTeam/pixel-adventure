@@ -10,6 +10,14 @@ El [análisis de la mesa y el control](docs/analisis-ui-ux.md#estado-del-redise�
 
 **Para jugar por oleadas**, elegí [El Abismo Eterno](docs/abismo-eterno.md) en el inicio antes de crear la mesa. El grupo intenta superar su récord entre descansos, jefes y maldiciones. La [hoja de ruta](docs/hoja-de-ruta.md) reúne las seis líneas de trabajo.
 
+## Novedades de la versión 0.3
+
+- **Coordiná al grupo.** Durante Posición o Ataque, usá [Señal](docs/combate-simultaneo.md#señales-en-el-mapa) para marcar un enemigo, acordar dónde reunirse o advertir de un peligro. La marca aparece en la mesa y los controles durante un máximo de siete segundos.
+- **Apoyá a un aliado.** En lugar de atacar, podés [protegerlo, interceptar un golpe o darle dos pasos más](docs/combate-simultaneo.md#apoyar-a-un-compañero) en la próxima ronda.
+- **Combiná técnicas.** Probá [Fractura espectral y Flor de sangre](docs/elite-combos.md#técnicas-de-pareja) con Guerrero y Nigromante, o Arquera y Druida.
+- **Cumplí una misión opcional.** Cada combate táctico nuevo de campaña o del Abismo ofrece [uno de cinco objetivos](docs/misiones.md). Si lo cumplen y ganan, cada viajero recibe una moneda extra hasta el límite de 50.
+- **Compartí el botín.** En el descanso, antes de marcarse como listos, pueden [entregar objetos compatibles o monedas](docs/eventos-botin.md#compartir-entre-viajeros). Revisá el destinatario y la entrega en tu celular antes de confirmar.
+
 ## Novedades de la versión 0.2
 
 - **Tutorial.** En [Cómo jugar](docs/entrenamiento.md#cómo-jugar) practicá una ronda simultánea junto al paladín. Elegí posición y ataque, frená las ruletas, usá una poción y decidí qué hacer en la sala del tesoro.
@@ -176,7 +184,7 @@ En mapa abierto, el grupo comparte la experiencia de cada enemigo derrotado y ca
 
 La ficha móvil muestra ocho atributos con símbolos en dos columnas. Son precisión, esquive, agilidad, defensa física, resistencia mágica, alcance y daños físico y mágico. La barra de vida muestra los puntos actuales y máximos. Cada clase crece a un ritmo distinto. El límite de 10 corresponde a los atributos base y el equipo puede aumentarlos por encima de 10. La caminata lateral del guerrero reproduce 32 cuadros de perfil en dos segundos por casilla.
 
-Quedan pendientes el balance definitivo de estadísticas, habilidades, progresión, percepción, alarmas y sigilo, las orientaciones definitivas de animaciones, las transferencias y las reglas definitivas de resurrección.
+Quedan pendientes el balance definitivo de estadísticas, habilidades, progresión, percepción, alarmas y sigilo, las orientaciones definitivas de animaciones, las transferencias fuera del descanso y las reglas definitivas de resurrección.
 
 ## Nivel 2 · Santuario de la Luna Sumergida
 

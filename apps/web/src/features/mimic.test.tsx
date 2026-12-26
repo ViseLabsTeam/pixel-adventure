@@ -36,6 +36,7 @@ function hall(resolved: boolean) {
   }));
   return {
     stage: 2,
+    events: [],
     players,
     onlinePlayerIds: ["elyra", "teo"],
     dungeon: { room: 1, treasure: true, claimed: ["elyra", "teo"], ready: [] },

@@ -15,8 +15,10 @@ import { findEffect } from "./status-effects";
 import { clearPath, distance, same, ultimateTargets } from "./targeting";
 import { incomingStrike } from "./tactical-balance";
 import { canBreak, captureFront, type Front } from "./battlefield";
+import { assistTarget, inAssistRange, type Assist } from "./assists";
 
 export type BattleOrder =
+  | Assist
   | { kind: "attack"; targetId: string; ability: Ability }
   | { kind: "paladin"; ability: "special" | "ultimate" }
   | { kind: "revive"; targetId: string }
@@ -33,6 +35,8 @@ export interface BattlePlan {
   moves: (Point & { playerId: string; moved?: true })[];
   orders: { playerId: string; order: BattleOrder }[];
   usedPotions: string[];
+  boosts?: string[];
+  interceptors?: string[];
   traps: Point[];
   sprung: Point[];
 }
@@ -70,7 +74,9 @@ function destinations(g: Game, p: Player) {
   const seen = new Set([key(p)]);
   if (findEffect(p, "root")) return cells;
   let start = 0;
-  const steps = p.charm?.kind === "stride" ? 5 : 4;
+  const steps =
+    (p.charm?.kind === "stride" ? 5 : 4) +
+    (g.plan?.boosts?.includes(p.id) ? 2 : 0);
   for (let step = 0; step < steps; step++) {
     const end = cells.length;
     for (; start < end; start++)
@@ -96,6 +102,14 @@ export function planView(g: Game, playerId: string | null) {
     ready,
     moves: plan.moves,
     sprung: plan.sprung,
+    ...(plan.boosts && { boosts: plan.boosts }),
+    ...(player &&
+      plan.step === "attack" &&
+      !order && {
+        assistTargets: living(g)
+          .filter((p) => p !== player && inAssistRange(g, player, p, "boost"))
+          .map((p) => p.id),
+      }),
     options:
       player && plan.step === "position" && !ready.includes(player.id)
         ? destinations(g, player).filter(
@@ -143,7 +157,7 @@ export function beginPlan(game: Game, dice: Dice) {
   };
 }
 export function restartPlan(game: Game) {
-  const { traps, sprung } = game.plan!;
+  const { traps, sprung, boosts } = game.plan!;
   game.plan = {
     front: captureFront(game),
     step: "position",
@@ -152,6 +166,7 @@ export function restartPlan(game: Game) {
     orders: [],
     traps,
     sprung,
+    ...(boosts && { boosts }),
     usedPotions: [],
   };
 }
@@ -214,6 +229,7 @@ function finishPositions(g: Game) {
   }
   g.activePlayerId = living(g)[0].id;
   g.phase = "ACTION";
+  delete plan.boosts;
   plan.step = "attack";
   plan.since = g.revision + 1;
   addEvent(g, "POSITIONED", "Formación cerrada. Elijan sus ataques.");
@@ -240,6 +256,7 @@ function canPay(p: Player, ability: Ability, c: Content) {
 }
 function legal(g: Game, p: Player, o: BattleOrder, c: Content) {
   if (o.kind === "pass") return true;
+  if (o.kind === "assist") return !!assistTarget(g, p, o);
   if (o.kind === "break") return canBreak(g, p, o);
   if (o.kind === "revive") {
     const ally = g.players.find((a) => a.id === o.targetId);
@@ -350,7 +367,13 @@ export function nextOrder(g: Game, c: Content): Action {
   const p = g.players.find((p) => p.id === g.activePlayerId)!;
   const order = g.plan!.orders.find((o) => o.playerId === p.id)?.order;
   // Un héroe revivido durante la ejecución no tenía una orden esta ronda.
-  if (g.actionUsed || !order || order.kind === "pass" || order.kind === "break")
+  if (
+    g.actionUsed ||
+    !order ||
+    order.kind === "pass" ||
+    order.kind === "break" ||
+    order.kind === "assist"
+  )
     return { type: "END_TURN" };
   const valid = legal(g, p, order, c);
   if (order.kind === "attack") {
@@ -424,6 +447,45 @@ export function validatePlan(g: Game, content: Content) {
       validIds(orders.map((o) => o.playerId)) &&
       validIds(usedPotions),
   );
+  // Mientras resuelve la compañía solo se pueden haber activado apoyos
+  // de puestos anteriores. En una esquiva ya terminaron todos los héroes.
+  const slot = (id: string) => g.players.find((p) => p.id === id)!.slot;
+  const turn = g.enemySequence ? Infinity : slot(g.activePlayerId!);
+  if (plan.boosts)
+    check(
+      step !== "attack" &&
+        g.players.length > 1 &&
+        plan.boosts.length > 0 &&
+        validIds(plan.boosts) &&
+        (step === "position"
+          ? g.round > 1
+          : plan.boosts.every((id) =>
+              orders.some(
+                ({ order, playerId }) =>
+                  slot(playerId) < turn &&
+                  order.kind === "assist" &&
+                  order.mode === "boost" &&
+                  order.targetId === id,
+              ),
+            )),
+    );
+  if (plan.interceptors)
+    check(
+      step === "resolve" &&
+        plan.interceptors.length > 0 &&
+        validIds(plan.interceptors) &&
+        plan.interceptors.every(
+          (id, i, ids) =>
+            slot(id) < turn &&
+            (!i || slot(ids[i - 1]) < slot(id)) &&
+            orders.some(
+              ({ playerId, order }) =>
+                playerId === id &&
+                order.kind === "assist" &&
+                order.mode === "intercept",
+            ),
+        ),
+    );
   const all = [...traps, ...sprung];
   check(
     all.length === trapCount(g) &&
@@ -477,6 +539,11 @@ export function validatePlan(g: Game, content: Content) {
           (hero.classId !== "paladin" || order.ability === "basic"),
       );
     if (order.kind === "paladin") check(hero.classId === "paladin");
+    if (order.kind === "assist" && step === "resolve") {
+      const from = moves.find((m) => m.playerId === playerId)!;
+      const to = moves.find((m) => m.playerId === order.targetId);
+      check(to && to !== from && inAssistRange(g, from, to, order.mode));
+    }
     if (order.kind === "break" && step === "resolve") {
       // Después de resolver órdenes el enemigo puede desplazar al héroe.
       // Su alcance se comprueba desde la posición que confirmó.
