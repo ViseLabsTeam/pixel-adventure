@@ -140,6 +140,7 @@ export const dungeonSchema = z.strictObject({
   variant: z.enum(["veil", "ruin", "fury"]).optional(),
   broken: z.array(plannedCell).min(1).max(77).optional(),
   formation: z.literal(2).optional(),
+  balance: z.literal(2).optional(),
   finale: z.literal(true).optional(),
   bloodPact: z.literal(true).optional(),
   cursedRooms: z.array(z.number().int().min(1).max(8)).min(1).max(8).optional(),
@@ -157,6 +158,7 @@ export const dungeonSchema = z.strictObject({
   treasure: z.boolean(),
   claimed: z.array(z.string().min(1)).max(maxPlayers),
   ready: z.array(z.string().min(1)).max(maxPlayers),
+  absent: z.array(z.string().min(1)).min(1).max(maxPlayers).optional(),
 });
 const gearLevel = z.number().int().min(2).max(6);
 const gearValue = z.number().int().positive().max(10);
@@ -419,6 +421,7 @@ export const commandSchema = z.strictObject({
       potion: z.enum(["potion", "tonic", "cleanse"]).nullable(),
     }),
     z.strictObject({ type: z.literal("READY_ROOM") }),
+    z.strictObject({ type: z.literal("READY_ABSENT"), playerId: z.uuid() }),
     z.strictObject({ type: z.literal("ROAD_DEAL"), choice: roadChoiceSchema }),
     z.strictObject({ type: z.literal("ABYSS_BUY"), service: serviceSchema }),
     z.strictObject({ type: z.literal("ABYSS_VOTE"), curse: curseSchema }),
@@ -1009,6 +1012,7 @@ export const receiptSchema: z.ZodType<Receipt> = z.object({
 });
 
 export const failureSchema = z.object({
+  commandId: z.uuid().nullish(),
   code: z.string(),
   message: z.string(),
 });

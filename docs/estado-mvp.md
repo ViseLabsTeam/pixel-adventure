@@ -1,5 +1,35 @@
 # Estado y verificación del MVP
 
+## Umbral 0.2 · 26 de diciembre de 2026
+
+Las [novedades](../README.md#novedades-de-la-versión-02) abarcan las rondas de práctica, las ausencias entre combates, la reconexión y el balance de las salas nuevas. Las cifras y restricciones anteriores se conservan más abajo como registro histórico.
+
+En Windows, `pnpm check` pasó tipos, 1.078 pruebas en 111 archivos, contenido y formato con dos procesos de prueba. Persiste la advertencia previa de la planta `object-5` en el mapa abierto. El [tutorial de rondas simultáneas](../tests/e2e/training.spec.ts) se recorrió en Edge a 320 × 568 y 390 × 844, incluido el voto en ambos sentidos. Son tamaños emulados. Quedan por medir alcance del pulgar y rendimiento en Android e iOS físicos.
+
+`pnpm build` compiló la web y el servidor. `pnpm test:integration` pasó las 311 pruebas de 21 archivos con PostgreSQL 18.7 aislado. En otra base de prueba se detuvo el servidor compilado con una partida pausada y dos controles. Al reiniciar y recuperar por código se conservaron la revisión, el saldo del reloj, los personajes y puestos, el inventario, el equipo, las órdenes y la formación. Se pudo reanudar la partida.
+
+En Edge a 1280 × 720, sobre una sala del tesoro preparada en la base de prueba, se verificaron la cancelación, el cierre del diálogo cuando vuelve el jugador y la confirmación tras una segunda desconexión. Al recargar se mantuvo una sola revisión nueva. Las [pruebas del tesoro](../apps/server/tests/treasure-save.test.ts) cubren el cofre ya abierto, voto emitido, inventario lleno y la maldición de los premios efectivamente entregados.
+
+En una prueba local de 300 segundos con el SDK de Colyseus, una mesa y seis controles, se alternaron 18 desconexiones de 15 segundos con la partida en pausa. En cada ciclo se comprobó la presencia de cinco y luego seis viajeros, los identificadores, los puestos y clases, la salud del servidor y la nueva revisión compartida tras reanudar. Las 18 vueltas terminaron sin errores. La conexión desde la solicitud de sala hasta recuperar la presencia completa tardó entre 185 y 2.862 ms. Esta medición cubre el transporte local en una sola máquina.
+
+En la primera ejecución compartida con otros procesos de prueba, los recorridos de dos y cuatro jugadores en Edge agotaron sus plazos. Se repitió la selección de Playwright sobre la web compilada, con un solo trabajador y sin grabar trazas. Pasaron los seis recorridos en 4,8 minutos, con [combate de dos jugadores](../tests/e2e/battle-plan.spec.ts), [mesas de cuatro, cinco y seis](../tests/e2e/table-hud.spec.ts) y los dos tamaños de tutorial. Al desconectar el sexto control, la mesa pausó la partida. El mismo control recuperó su personaje, los seis volvieron al combate y el servidor respondió a la comprobación de salud.
+
+### Muestra de combate
+
+Se compararon 42 formaciones por tamaño de equipo, con las mismas semillas, antes y después del [ajuste de la 0.2](combate-dungeon.md#dificultad-según-el-grupo). La [simulación](laboratorio.md#compará-el-balance-de-la-primera-sala) usa la primera sala del patio en Normal, con trampas y plantillas de laboratorio sin variantes.
+
+| Héroes | Victorias anteriores con acierto y golpe recibido | Victorias 0.2 con acierto y golpe recibido | Victorias 0.2 con ruleta al azar |
+| ---: | ---: | ---: | ---: |
+| 2 | 18 | 27 | 1 |
+| 3 | 8 | 18 | 0 |
+| 4 | 11 | 22 | 2 |
+| 5 | 15 | 24 | 0 |
+| 6 | 11 | 22 | 0 |
+
+Con aciertos garantizados y sin esquives se pasó de 63 a 113 victorias en 210 combates. Con ruleta al azar se pasó de 0 a 3 sobre 210. La segunda política deja la puntería al azar. Falta contrastar ambas muestras con personas que apunten y esquiven, sobre todo en grupos de cinco y seis.
+
+## Historial de la demo 0.1
+
 Revisión: **7 de noviembre de 2026**. Entrega: demo 0.1.0 en el árbol de trabajo, sin commit creado por el agente. Este registro distingue la demo solicitada de la aventura completa; ver [contrato](demo.md) y [brief](../rpg-cooperativo-brief-mvp.md).
 
 ## Exploración, cofres y goblin arquero — 07/11/2026

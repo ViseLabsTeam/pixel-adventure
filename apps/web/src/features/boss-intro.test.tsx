@@ -45,6 +45,17 @@ describe("Llegada del jefe", () => {
       ).toContain(advice);
     },
   );
+  it("solo muestra la ayuda de entrada en el patio Normal con el ajuste nuevo", () => {
+    const game = fight(1, "goblin");
+    game.dungeon!.room = 1;
+    const tactics = () =>
+      renderToStaticMarkup(<Tactics game={game} player={game.players[0]} />);
+    expect(tactics()).not.toContain("−2 al daño");
+    game.dungeon!.balance = 2;
+    expect(tactics()).toContain("−2 al daño");
+    game.dungeon!.challenge = "dificil";
+    expect(tactics()).not.toContain("−2 al daño");
+  });
   it("explica el ajuste de la sala y distingue guardados previos", () => {
     const game = fight(1, "final-boss");
     const tactics = () =>

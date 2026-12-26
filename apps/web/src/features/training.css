@@ -68,8 +68,7 @@ dialog.training {
   border-top: 2px solid #0e1713;
 }
 .training-range img,
-.training-range span,
-.training-range button {
+.training-range span {
   position: absolute;
   bottom: 19%;
   width: calc(100% / 6);
@@ -81,18 +80,12 @@ dialog.training {
 .training-range img {
   left: calc((5 - var(--gap)) * 100% / 6);
 }
-.training-range span,
-.training-range button {
+.training-range span {
   right: 0;
   display: flex;
   align-items: end;
   justify-content: center;
   padding: 0;
-}
-.training-range button {
-  border: 2px solid #ffdd81;
-  background: #e9bd4740;
-  box-shadow: 0 0 16px #ffc7605e;
 }
 .training-range svg {
   width: 90%;
@@ -185,6 +178,35 @@ dialog.training {
   flex: 1 0 auto;
   font-size: 16px;
   padding: 9px;
+  min-height: 44px;
+}
+.training-row + .training-controls {
+  margin-top: 12px;
+}
+.training-party {
+  display: flex;
+  justify-content: space-evenly;
+  color: #b9e6ff;
+  font-size: 16px;
+  margin: 12px 0 7px;
+}
+.training-party span + span {
+  color: #a3edb6;
+}
+.training .training-board {
+  width: min(100%, 335px);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+.training-board img {
+  position: absolute;
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.training-board .plan-cell:focus-visible {
+  z-index: 2;
 }
 .training :focus-visible,
 .training-links :focus-visible {

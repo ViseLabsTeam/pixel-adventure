@@ -29,6 +29,7 @@ function presentationTime(
   if (
     action.type === "START" ||
     action.type === "READY_ROOM" ||
+    action.type === "READY_ABSENT" ||
     action.type === "REMATCH" ||
     action.type === "HOST_DUEL"
   )

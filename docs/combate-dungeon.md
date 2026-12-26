@@ -44,12 +44,16 @@ En cada sala aparecen **tres enemigos por viajero**, antes de sumar los refuerzo
 | Héroes | Rivales en Normal | Vida del núcleo y refuerzos | Ataque común | Vida de jefes | Ataque de jefes |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 2 | 6 | 100 % | +0 | 100 % | +0 |
-| 3 | 9 | 130 % | +0 | 140 % | +1 |
-| 4 | 12 | 160 % | +1 | 180 % | +1 |
-| 5 | 15 | 190 % | +1 | 220 % | +2 |
-| 6 | 18 | 220 % | +2 | 260 % | +2 |
+| 3 | 9 | 120 % | +0 | 140 % | +1 |
+| 4 | 12 | 140 % | +0 | 180 % | +1 |
+| 5 | 15 | 160 % | +1 | 220 % | +2 |
+| 6 | 18 | 180 % | +1 | 260 % | +2 |
 
-El [núcleo de cada sala](demo.md#expedición-por-fases) y los refuerzos de dificultad usan el porcentaje de vida de la tabla. Las tropas que completan el mínimo de tres por viajero se identifican con un número tras el nombre y tienen la mitad de sus PV base con cualquier tamaño de grupo. Después se aplica la [dificultad elegida](../rpg-cooperativo-reglas-v01.md#nivel-de-dificultad-de-la-expedición). Con cuatro viajeros en Normal, un goblin de las ruinas tiene 32 PV si sale en el núcleo y 10 PV si sale como tropa ligera.
+El [núcleo de cada sala](demo.md#expedición-por-fases) y los refuerzos de dificultad usan el porcentaje de vida de la tabla. Las tropas que completan el mínimo de tres por viajero se identifican con un número tras el nombre y tienen la mitad de sus PV base con cualquier tamaño de grupo. Después se aplica la [dificultad elegida](../rpg-cooperativo-reglas-v01.md#nivel-de-dificultad-de-la-expedición). Con cuatro viajeros en Normal, un goblin de las ruinas tiene 28 PV si sale en el núcleo y 10 PV si sale como tropa ligera.
+
+Este ajuste provisional de la 0.2 rige en las salas nuevas de la campaña simultánea y en el laboratorio. Solo en la primera sala del patio en Normal, con dos o más héroes, las tropas restan 2 a sus golpes directos antes de aplicar la vulnerabilidad del héroe. El mago usa el 95 % de su potencia en lugar del 85 %. Al causar daño con Raíces ancestrales, la druida también cura hasta 6 PV al héroe vivo que más vida haya perdido, incluida ella. En empate se respeta el orden de la mesa.
+
+Al cargar una sala anterior se conservan sus reglas hasta pasar a la siguiente. El Abismo y los turnos individuales mantienen el ajuste previo de 30 puntos porcentuales de vida por héroe adicional y un punto de ataque por cada dos héroes adicionales a partir de la pareja.
 
 El Rey de los Goblins, Selene, Varkhul y el Anfitrión usan las columnas de jefe. Los bonos de ataque se suman a los del golpe directo y a la [Brujería real](#la-guardia-del-rey). El daño de cada marca y la experiencia por sala se mantienen iguales para cualquier tamaño de grupo.
 

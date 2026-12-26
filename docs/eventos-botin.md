@@ -11,6 +11,16 @@ Al recibir todos los votos, el servidor aplica la decisión una sola vez. Se nec
 3. En **Preparate**, elegí talentos y revisá tu equipo mientras votan los demás. Desplegá **Encuentro opcional** para visitar al personaje o interactuar con el objeto de la sala. El mercader y el herrero muestran el precio y el saldo que te quedaría. Mirá el porcentaje de vida al entrar antes de confirmar. Los puntos de talento pendientes se conservan.
 4. Al cerrar el Consejo, mirá la mesa. Si anuncia un [pasaje](#pasajes-y-reliquias), tocá **Elegir reliquia** en el celular antes de marcar **Estoy listo**. Podés seguir de largo.
 
+## Gestionar una ausencia
+
+Si un viajero pierde la conexión en el tesoro y todavía no está listo, quien coordina puede abrir **Gestionar ausencia** en la mesa. Elegí al viajero sin conexión, revisá el aviso y tocá **Confirmar ausencia**. Hace falta al menos un control conectado. Si el viajero volvió antes de la confirmación, decide por sí mismo.
+
+- Si su cofre sigue cerrado, se abre sin poción. Se equipa la pieza nueva y la anterior va a la bolsa. Si no hay dónde guardar la pieza anterior, conserva su equipo y solo cobra las monedas del cofre.
+- Si ya abrió el cofre o votó, conserva lo que recibió y su voto. Si le faltaba votar, figura como **Paso** y sigue contando para calcular la mayoría del grupo.
+- Queda listo solo para este descanso. La confirmación se mantiene aunque vuelva enseguida. Al reconectarse conserva su personaje y su progreso para la próxima fase.
+
+En combate siguen vigentes la [pausa y la reanudación](entrenamiento.md#vibración-y-desconexiones). El [Abismo](abismo-eterno.md#gestionar-una-ausencia) tiene otras reglas para las votaciones.
+
 ## Las cinco propuestas
 
 | Propuesta | Qué pasa si la aceptan |

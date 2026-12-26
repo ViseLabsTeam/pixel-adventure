@@ -28,6 +28,7 @@ export type Challenge = keyof typeof challenges;
 export interface Dungeon {
   variant?: BossVariant;
   formation?: 2;
+  balance?: 2;
   encounterSeed?: number;
   broken?: Point[];
   finale?: true;
@@ -37,6 +38,7 @@ export interface Dungeon {
   treasure: boolean;
   claimed: string[];
   ready: string[];
+  absent?: string[];
   challenge?: Challenge;
   difficulty?: Difficulty;
 }
@@ -63,14 +65,17 @@ interface Difficulty {
 
 // Balance provisional por encima de la pareja base. Contamos a todos los
 // viajeros inscritos, incluidos los que hayan caído o estén desconectados.
-export function difficultyFor(players: number): Difficulty | undefined {
+export function difficultyFor(
+  players: number,
+  balance?: Dungeon["balance"],
+): Difficulty | undefined {
   if (players <= 2) return;
   const extra = players - 2;
   return {
     players,
-    enemyHpPercent: 100 + extra * 30,
+    enemyHpPercent: 100 + extra * (balance === 2 ? 20 : 30),
     bossHpPercent: 100 + extra * 40,
-    enemyAttack: Math.floor(extra / 2),
+    enemyAttack: Math.floor(extra / (balance === 2 ? 3 : 2)),
     bossAttack: Math.ceil(extra / 2),
   };
 }
@@ -88,10 +93,21 @@ export function dungeonAttackBonus(game: Game, enemy: Enemy) {
   const difficulty = game.dungeon?.difficulty;
   const boss = isBoss(enemy.archetypeId ?? enemy.id);
   const bonus = boss ? difficulty?.bossAttack : difficulty?.enemyAttack;
+  const challenge = encounterChallenge(game);
+  // Dar margen para aprender a esquivar en el patio sin modificar jefes,
+  // trampas, auras ni los duelos individuales del laboratorio.
+  const intro =
+    game.dungeon?.balance === 2 &&
+    game.stage === 1 &&
+    game.dungeon.room === 1 &&
+    game.players.length >= 2 &&
+    challenge === "normal" &&
+    !boss;
   return (
     (bonus ?? 0) +
-    challenges[encounterChallenge(game)].damage +
-    waveAttackBonus(game, enemy, boss)
+    challenges[challenge].damage +
+    waveAttackBonus(game, enemy, boss) -
+    (intro ? 2 : 0)
   );
 }
 
@@ -354,7 +370,10 @@ export function prepareDungeonEnemies(
   dice: Dice | undefined,
 ) {
   const d = game.dungeon!;
-  const difficulty = difficultyFor(game.players.length);
+  // Se fija al crear el encuentro. Una ruleta o sala recuperada conserva
+  // sus valores hasta la siguiente transición.
+  if (game.tactical && game.status !== "LOBBY" && !game.abyss) d.balance = 2;
+  const difficulty = difficultyFor(game.players.length, d.balance);
   if (difficulty) d.difficulty = difficulty;
   if (game.status !== "LOBBY") d.formation = 2;
   if (game.status !== "LOBBY" && !game.abyss) {
@@ -636,6 +655,10 @@ export function validateDungeon(game: Game, content: Content) {
     requireRule(ok, "INCOMPATIBLE_SAVE", "La sala guardada es incompatible.");
   }
   checkSave(validBossVariant(game));
+  if (d.balance !== undefined)
+    checkSave(
+      d.balance === 2 && !!game.tactical && d.encounterSeed !== undefined,
+    );
   if (d.encounterSeed !== undefined)
     checkSave(
       validSeed(d.encounterSeed) &&
@@ -726,7 +749,7 @@ export function validateDungeon(game: Game, content: Content) {
   // Sin ajuste persistido, las campañas anteriores terminan la fase con
   // su formación original y adoptan la dificultad al pasar de sala.
   if (d.difficulty !== undefined) {
-    const expected = difficultyFor(game.players.length);
+    const expected = difficultyFor(game.players.length, d.balance);
     const saved = d.difficulty;
     checkSave(
       game.status !== "LOBBY" &&
@@ -800,6 +823,13 @@ export function validateDungeon(game: Game, content: Content) {
       d.claimed.every((id) => game.players.some((p) => p.id === id)) &&
       d.ready.every((id) => d.claimed.includes(id)),
   );
+  if (d.absent)
+    checkSave(
+      d.treasure &&
+        d.absent.length > 0 &&
+        new Set(d.absent).size === d.absent.length &&
+        d.absent.every((id) => d.ready.includes(id)),
+    );
   // Se pueden descartar premios. Los que quedan deben corresponder a su
   // propietario y a una sala ya superada, incluso después de cambiar de nivel.
   for (const [id, item] of Object.entries(game.items)) {

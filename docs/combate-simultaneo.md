@@ -46,7 +46,8 @@ La cantidad de trampas por sala es el número de viajeros más el número de fas
 
 | Clase | Factor sobre el multiplicador de daño propio | Golpes directos recibidos y trampas |
 | --- | --- | --- |
-| Mago | ×0,85 | ×1,25 |
+| Mago | ×0,95 en [campaña 0.2](combate-dungeon.md#dificultad-según-el-grupo) y laboratorio, ×0,85 en el Abismo y salas anteriores | ×1,25 |
+| Nigromante | ×0,85 | ×1,25 |
 | Arquera | ×0,90 | ×1,25 |
 | Bardo | ×0,90 | ×1,15 |
 | Paladín, guerrero y druida | ×1 | ×1 |

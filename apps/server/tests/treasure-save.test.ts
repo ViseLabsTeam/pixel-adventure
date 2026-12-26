@@ -22,7 +22,7 @@ function session() {
   const game = resolve(lobby(), null, { type: "START" }, prototype, () => 1);
   return finishRoom(game);
 }
-function finishRoom(game: Game) {
+function finishRoom(game: Game, stop = 1) {
   const actor = game.players[0];
   Object.assign(game.enemies[0], { x: actor.x + 1, y: actor.y, hp: 1 });
   if (game.dungeon?.room !== 3)
@@ -34,7 +34,13 @@ function finishRoom(game: Game) {
     prototype,
     (n) => (n === 20 ? 20 : 1),
   );
-  return resolve(d20, actor.id, { type: "ROLL_ATTACK_D6" }, prototype, () => 1);
+  return resolve(
+    d20,
+    actor.id,
+    { type: "ROLL_ATTACK_D6" },
+    prototype,
+    () => stop,
+  );
 }
 function reload(game: Game) {
   return validateSave(JSON.parse(JSON.stringify(game)));
@@ -65,6 +71,115 @@ function draw(game: Game, roll: number) {
 }
 
 describe("seguridad y recuperación del tesoro", () => {
+  it("con bolsa llena conserva lo equipado y solo maldice los premios recibidos", () => {
+    const party = addPlayer(lobby(), randomUUID(), "Cora", "archer", prototype);
+    const active = resolve(party, null, { type: "START" }, prototype, () => 1);
+    const treasure = finishRoom(active, 2);
+    const [absent, ...others] = treasure.players;
+    const piece = (id: string) => {
+      const definitionId = "warrior-set-helm";
+      const { allowedClasses, ...item } = structuredClone(
+        prototype.items[definitionId],
+      );
+      treasure.items[id] = { ...item, definitionId, id, ownerId: absent.id };
+      return id;
+    };
+    absent.equipment.helmet = piece("old-helmet");
+    absent.inventory = absent.inventory.map(
+      (id, i) => id ?? piece("spare-" + i),
+    );
+    const before = reload(treasure);
+    const skip = { type: "READY_ABSENT", playerId: absent.id } as const;
+    expect(() =>
+      resolve(before, others[0].id, skip, prototype, () => 2),
+    ).toThrow(expect.objectContaining({ code: "FORBIDDEN" }));
+    const saved = reload(resolve(before, null, skip, prototype, () => 2));
+    expect(saved.dungeon).toMatchObject({
+      ready: [absent.id],
+      claimed: [absent.id],
+      absent: [absent.id],
+    });
+    expect(saved.players[0]).toMatchObject({
+      inventory: absent.inventory,
+      equipment: absent.equipment,
+      potions: absent.potions,
+      coins: (absent.coins ?? 0) + prototype.treasureCoins,
+    });
+    expect(saved.items).toEqual(before.items);
+    expect(saved.roadStop?.council).toEqual({
+      kind: "curse",
+      votes: [{ playerId: absent.id, accept: false }],
+    });
+    expect(() => resolve(saved, null, skip, prototype, () => 2)).toThrow();
+    const forged = structuredClone(saved);
+    delete forged.dungeon!.absent;
+    expect(() => reload(forged)).toThrow();
+    let game = saved;
+    for (const p of others) {
+      game = resolve(
+        game,
+        p.id,
+        { type: "OPEN_TREASURE", potion: null },
+        prototype,
+        () => 1,
+      );
+      game = reload(
+        resolve(
+          game,
+          p.id,
+          { type: "ROAD_VOTE", accept: true },
+          prototype,
+          () => 1,
+        ),
+      );
+    }
+    expect(view(game, null).roadStop?.council?.result).toBe("passed");
+    expect(game.items["old-helmet"]).toEqual(before.items["old-helmet"]);
+    expect(game.items[absent.id + ":treasure:1:1"]).toBeUndefined();
+    for (const p of others) {
+      expect(game.items[p.id + ":treasure:1:1"].gear).toMatchObject({
+        cursed: true,
+        rarity: "legendary",
+      });
+      game = resolve(game, p.id, { type: "READY_ROOM" }, prototype, () => 1);
+    }
+    const next = reload(game);
+    expect(next.dungeon?.room).toBe(2);
+    expect(next.dungeon?.absent).toBeUndefined();
+    expect(next.players[0].inventory).toEqual(absent.inventory);
+    expect(next.players[0].equipment).toEqual(absent.equipment);
+  });
+
+  it("confirmar una ausencia después del voto conserva el premio, la poción y la decisión", () => {
+    const opened = draw(session(), 1);
+    const [p] = opened.players;
+    const voted = resolve(
+      opened,
+      p.id,
+      { type: "ROAD_VOTE", accept: true },
+      prototype,
+      () => 1,
+    );
+    const saved = reload(
+      resolve(
+        voted,
+        null,
+        { type: "READY_ABSENT", playerId: p.id },
+        prototype,
+        () => {
+          throw new Error("No debe repetir la tirada de cofre");
+        },
+      ),
+    );
+    expect(saved.items).toEqual(opened.items);
+    expect(saved.players[0].coins).toBe(p.coins);
+    expect(saved.players[0].potions).toEqual(p.potions);
+    expect(saved.roadStop?.council?.votes).toEqual([
+      { playerId: p.id, accept: true },
+    ]);
+    expect(saved.dungeon?.ready).toEqual([p.id]);
+  });
+
   it("guarda la victoria sobre el rey sin detonar la escolta ni repetir el premio", () => {
     let game = session();
     for (let room = 1; room <= 2; room++) {

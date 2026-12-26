@@ -105,6 +105,7 @@ function settle(game: Game, council: Council, dice: Dice, content: Content) {
       );
       for (const p of game.players) {
         const gear = prize(game, p.id)?.gear;
+        if (!gear && game.dungeon!.absent?.includes(p.id)) continue;
         requireRule(gear, "INCOMPATIBLE_SAVE", "Falta el premio del pacto.");
         gear.cursed = true;
         gear.rarity = "legendary";
@@ -205,7 +206,12 @@ export function validateCouncil(game: Game, stopIndex: number) {
   if (c.kind === "curse" && c.result === "passed") check(d.cursedRooms);
   for (const id of d.claimed) {
     const item = prize(game, id);
-    if (c.kind === "curse" && !c.result) check(item?.gear);
+    if (c.kind === "curse" && !c.result)
+      check(
+        item?.gear ||
+          (d.absent?.includes(id) &&
+            game.players.find((p) => p.id === id)?.inventory.every(Boolean)),
+      );
     if (item)
       check(
         !!item.gear?.cursed === (c.kind === "curse" && c.result === "passed"),

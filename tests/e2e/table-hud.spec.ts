@@ -7,7 +7,7 @@ for (const size of [4, 5, 6])
     browser,
     baseURL,
   }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(size === 6 ? 180_000 : 90_000);
     const host = await browser.newPage({
       viewport: { width: 1440, height: 900 },
     });
@@ -65,6 +65,36 @@ for (const size of [4, 5, 6])
       });
       const cards = host.locator(".table-hud .party-bar article");
       await expect(cards).toHaveCount(size);
+      if (size === 6) {
+        // El mismo celular interrumpe el transporte y vuelve con su sesión.
+        const last = phones[5];
+        const control = await last.evaluate(
+          () => JSON.parse(sessionStorage.getItem("umbral.session")!).playerId,
+        );
+        expect(control).toBeTruthy();
+        await last.goto("about:blank");
+        const pause = host.getByRole("dialog", { name: "Partida en pausa" });
+        await expect(pause).toContainText("Viajero 6", { timeout: 45_000 });
+        await last.goto(baseURL + "/#/session");
+        await expect(
+          last.getByRole("dialog", { name: "Partida en pausa" }),
+        ).toBeVisible();
+        await expect(pause).not.toContainText("Sin conexión");
+        expect(
+          await last.evaluate(
+            () =>
+              JSON.parse(sessionStorage.getItem("umbral.session")!).playerId,
+          ),
+        ).toBe(control);
+        await pause.getByRole("button", { name: "Reanudar partida" }).click();
+        await Promise.all(
+          phones.map((phone) =>
+            expect(phone.locator(".expedition-pause")).toBeHidden(),
+          ),
+        );
+        await expect(cards).toHaveCount(6);
+        expect((await host.request.get("/health/ready")).ok()).toBe(true);
+      }
 
       for (const viewport of [
         { width: 1440, height: 900 },

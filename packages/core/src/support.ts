@@ -32,16 +32,19 @@ export function supportOnHit(
 ) {
   const healing = caster.classId === "druid";
   if (!healing && caster.classId !== "bard") return;
-  const basic = ability === "basic";
-  if (!basic && ability !== (healing ? "ultimate" : "special")) return;
+  const roots = healing && ability === "special" && game.dungeon?.balance === 2;
+  const focused = ability === "basic" || roots;
+  if (!focused && ability !== (healing ? "ultimate" : "special")) return;
   const cap = content.resource.max;
-  const single = basic ? passiveTarget(game, caster, cap) : undefined;
-  const bonus = basic ? 0 : talentBonus(caster, content, "support");
-  const power = (healing ? (basic ? 4 : 12) : basic ? 25 : 75) + bonus;
+  const single = focused ? passiveTarget(game, caster, cap) : undefined;
+  const singlePower = healing ? (roots ? 6 : 4) : 25;
+  const power = focused
+    ? singlePower
+    : (healing ? 12 : 75) + talentBonus(caster, content, "support");
   for (const member of game.players) {
     if (
       !onBoard(member) ||
-      (basic && member !== single) ||
+      (focused && member !== single) ||
       (!healing && member.id === caster.id)
     )
       continue;

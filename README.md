@@ -1,6 +1,6 @@
 # Umbral — RPG cooperativo web
 
-Demo para **2 a 6 jugadores**, en modo local u online. Una pantalla compartida muestra el tablero y cada celular muestra su ficha y envía acciones. En online, el anfitrión comparte la pantalla del tablero por videollamada. Revisado el **21 de diciembre de 2026**.
+Demo para **2 a 6 jugadores**, en modo local u online. Una pantalla compartida muestra el tablero y cada celular muestra su ficha y envía acciones. En online, el anfitrión comparte la pantalla del tablero por videollamada. Revisado el **26 de diciembre de 2026**.
 
 **Para probar en solitario**, abrí [Laboratorio de combate](http://127.0.0.1:8088/laboratorio) con la demo levantada o elegilo desde el inicio. Armá una pelea con 1 a 6 héroes y hasta 18 enemigos. Podés [comparar el daño golpe por golpe](docs/laboratorio.md) sin reloj o [simular hasta 1.000 combates por equipo](docs/laboratorio.md#simulá-combates-y-compará-equipos) sin crear una campaña. Para probar al **Nigromante** y sus espíritus aliados, elegí [Osario](docs/laboratorio.md#osario).
 
@@ -9,6 +9,13 @@ En el inicio también podés [aprender a jugar y practicar las ruletas](docs/ent
 El [análisis de la mesa y el control](docs/analisis-ui-ux.md#estado-del-rediseño) distingue los cambios de interfaz ya implementados de las propuestas pendientes.
 
 **Para jugar por oleadas**, elegí [El Abismo Eterno](docs/abismo-eterno.md) en el inicio antes de crear la mesa. El grupo intenta superar su récord entre descansos, jefes y maldiciones. La [hoja de ruta](docs/hoja-de-ruta.md) reúne las seis líneas de trabajo.
+
+## Novedades de la versión 0.2
+
+- **Tutorial.** En [Cómo jugar](docs/entrenamiento.md#cómo-jugar) practicá una ronda simultánea junto al paladín. Elegí posición y ataque, frená las ruletas, usá una poción y decidí qué hacer en la sala del tesoro.
+- **Reconexión.** Si se corta la red, la mesa y los controles [espacian los reintentos](docs/entrenamiento.md#vibración-y-desconexiones). Cuando vuelven a recibir el estado de la partida, recuperan la orden pendiente con su identificador original.
+- **Ausencias.** Si alguien se desconecta entre combates, quien coordina puede marcarlo como listo para ese descanso. Consultá las reglas de [cofres y votos en campaña](docs/eventos-botin.md#gestionar-una-ausencia) y de [maldiciones en el Abismo](docs/abismo-eterno.md#gestionar-una-ausencia).
+- **Balance de campaña.** En las [rondas simultáneas](docs/combate-simultaneo.md), el mago pega más fuerte y el especial de la druida también cura. La primera pelea del patio en Normal da más margen para aprender a esquivar. Los enemigos comunes ganan menos vida al aumentar el grupo. El balance sigue en prueba.
 
 ## Jugar en Windows
 

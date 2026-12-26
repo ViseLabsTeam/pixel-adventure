@@ -59,6 +59,36 @@ const buy = (g: Game, service: "weapon" | "chest" | "mana" | "heal") =>
   run(g, { type: "ABYSS_BUY", service }, "warrior");
 const advance = (g: Game) => run(g, { type: "ADVANCE_PLAN" });
 
+it("avanza tras una ausencia con o sin voto previo y respeta el desempate", () => {
+  let g = start();
+  for (let i = 1; i < 10; i++) g = ready(clear(g));
+  const camp = clear(g);
+  const skip = { type: "READY_ABSENT", playerId: "warrior" } as const;
+  expect(() => run(camp, skip, "mage")).toThrow(/mesa/);
+  expect(() => run(camp, skip)).toThrow(/votos/);
+  const voted = vote(camp, "mage", "famine");
+  expect(() => run(voted, { type: "READY_ROOM" }, "mage")).toThrow(/votos/);
+  const absent = run(voted, skip);
+  expect(absent.abyss?.votes).toEqual(voted.abyss!.votes);
+  const invalid = structuredClone(absent);
+  invalid.abyss!.votes = [];
+  expect(() => load(invalid)).toThrow();
+  expect(absent.abyss?.purchases).toEqual([]);
+  const next = run(absent, { type: "READY_ROOM" }, "mage");
+  expect(next.abyss?.wave).toBe(11);
+  expect(next.abyss?.curses.famine).toBe(1);
+  expect(next.dungeon?.absent).toBeUndefined();
+  const prior = run(camp, { type: "ABYSS_VOTE", curse: "hide" }, "warrior");
+  const second = run(
+    run(prior, skip),
+    { type: "ABYSS_VOTE", curse: "fury" },
+    "mage",
+  );
+  expect(run(second, { type: "READY_ROOM" }, "mage").abyss?.curses.hide).toBe(
+    1,
+  );
+});
+
 function finishFirstEnemy(g: Game) {
   const enemy = g.enemies[0];
   Object.assign(enemy, { x: 2, y: 3, hp: 1 });

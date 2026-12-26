@@ -497,6 +497,7 @@ export function BattlePlan({
       <div className="plan-tools">
         <StatusGuide
           stage={game.stage}
+          balance={game.dungeon?.balance}
           player={player}
           enemies={game.enemies}
         />

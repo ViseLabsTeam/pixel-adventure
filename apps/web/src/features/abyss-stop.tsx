@@ -87,9 +87,15 @@ function tally(game: GameView) {
   const winner = game.players
     .map((p) => votes.find((v) => v.playerId === p.id)?.curse)
     .find((c) => c && count(c) === most);
+  const eligible = game.players.filter(
+    (p) =>
+      !game.dungeon?.absent?.includes(p.id) ||
+      votes.some((v) => v.playerId === p.id),
+  ).length;
   return {
     count,
-    winner: votes.length === game.players.length ? winner : undefined,
+    eligible,
+    winner: votes.length === eligible ? winner : undefined,
   };
 }
 
@@ -116,7 +122,7 @@ export function AbyssStop({
   const me = p && d.ready.includes(p.id);
   const [smithBusy, setBusy] = useState(false);
   const locked = !connected || !!pending || animating || !!me || smithBusy;
-  const { count, winner } = tally(game);
+  const { count, winner, eligible } = tally(game);
   const vote = a.votes.find((v) => v.playerId === p?.id);
   const bought = a.purchases.filter((b) => b.playerId === p?.id);
   const offers = (keys: (keyof typeof services)[]) =>
@@ -294,7 +300,7 @@ export function AbyssStop({
               : vote
                 ? "Votaste " + curses[vote.curse].name
                 : "Elegí con tu control"}{" "}
-            · {a.votes.length}/{game.players.length}
+            · {a.votes.length}/{eligible}
           </strong>
         </section>
       )}

@@ -470,6 +470,7 @@ export type Action =
   | { type: "ROAD_VOTE"; accept: boolean }
   | { type: "OPEN_TREASURE"; potion: "potion" | "tonic" | "cleanse" | null }
   | { type: "READY_ROOM" }
+  | { type: "READY_ABSENT"; playerId: string }
   | { type: "LEARN_TALENT"; talentId: string }
   | { type: "CLAIM_GEAR"; level: number }
   | { type: "START" | "ROLL_MOVEMENT" | "FINISH_MOVEMENT" | "END_TURN" }
@@ -1889,6 +1890,68 @@ export function resolve(
   return next;
 }
 
+function openTreasure(
+  game: Game,
+  player: Player,
+  potion: Extract<Action, { type: "OPEN_TREASURE" }>["potion"],
+  content: Content,
+  dice: Dice,
+) {
+  const d = game.dungeon!;
+  requireRule(
+    !d.claimed.includes(player.id),
+    "ALREADY_CLAIMED",
+    "Ya abriste tu cofre.",
+  );
+  const slot = treasureSlot(game);
+  const id = `${player.id}:treasure:${game.stage}:${d.room}`;
+  const previous = player.equipment[slot];
+  // Nunca descartar un objeto del ausente para hacer sitio al nuevo.
+  const full =
+    !!previous &&
+    !player.inventory.includes(null) &&
+    d.absent?.includes(player.id);
+  const free = previous && !full ? freeItemSlot(player.inventory) : undefined;
+  if (potion !== null) {
+    requireRule(
+      ["potion", "tonic", "cleanse"].includes(potion),
+      "UNKNOWN_ITEM",
+      "Poción inválida.",
+    );
+    giveItem(game, player, id + ":potion", potion, content);
+  }
+  const definition = rollTreasure(game, player, content, dice);
+  const prize = {
+    ...itemProperties(content, definition),
+    definitionId: definition,
+    id,
+    ownerId: player.id,
+  };
+  d.claimed.push(player.id);
+  if (game.roadStop) offerCouncil(game, stopIndex(game.roadStop), prize);
+  player.coins = Math.min(50, (player.coins ?? 0) + content.treasureCoins);
+  if (full) {
+    addEvent(
+      game,
+      "CHEST_COINS",
+      player.name + " conserva su equipo y cobra las monedas. Bolsa llena.",
+      undefined,
+      { actorId: player.id },
+    );
+    return;
+  }
+  if (free !== undefined) player.inventory[free] = previous;
+  game.items[id] = prize;
+  player.equipment[slot] = id;
+  addEvent(
+    game,
+    "CHEST_OPEN",
+    player.name + " equipa " + prize.name + ".",
+    undefined,
+    { actorId: player.id, targetId: id },
+  );
+}
+
 function resolveAction(
   input: Game,
   actorId: string | null,
@@ -2036,6 +2099,15 @@ function resolveAction(
     "La aventura no está activa.",
   );
   const treasure = game.dungeon?.treasure;
+  if (action.type === "READY_ABSENT") {
+    requireRule(
+      actorId === null,
+      "FORBIDDEN",
+      "Solo la mesa gestiona las ausencias.",
+    );
+    requireRule(treasure, "WRONG_PHASE", "Esperá al descanso entre combates.");
+    actorId = action.playerId;
+  }
   requireRule(
     actorId &&
       (treasure ||
@@ -2049,20 +2121,21 @@ function resolveAction(
   if (treasure) {
     requireRule(
       !game.dungeon!.ready.includes(player.id) &&
-        (game.abyss
-          ? ["ABYSS_BUY", "ABYSS_VOTE", "LEARN_TALENT", "READY_ROOM"]
-          : [
-              "ROAD_DEAL",
-              "TAKE_CHARM",
-              "ROAD_VOTE",
-              "OPEN_TREASURE",
-              "READY_ROOM",
-              "LEARN_TALENT",
-              "EQUIP",
-              "UNEQUIP",
-              "DISCARD_ITEM",
-            ]
-        ).includes(action.type),
+        (action.type === "READY_ABSENT" ||
+          (game.abyss
+            ? ["ABYSS_BUY", "ABYSS_VOTE", "LEARN_TALENT", "READY_ROOM"]
+            : [
+                "ROAD_DEAL",
+                "TAKE_CHARM",
+                "ROAD_VOTE",
+                "OPEN_TREASURE",
+                "READY_ROOM",
+                "LEARN_TALENT",
+                "EQUIP",
+                "UNEQUIP",
+                "DISCARD_ITEM",
+              ]
+          ).includes(action.type)),
       "WRONG_PHASE",
       "La sala de tesoros no permite esa acción.",
     );
@@ -2108,49 +2181,26 @@ function resolveAction(
     case "ROAD_DEAL":
       makeDeal(game, player, action.choice, dice, content, giveItem);
       break;
-    case "OPEN_TREASURE": {
-      const d = game.dungeon!;
-      requireRule(
-        !d.claimed.includes(player.id),
-        "ALREADY_CLAIMED",
-        "Ya abriste tu cofre.",
-      );
-      const slot = treasureSlot(game);
-      const id = `${player.id}:treasure:${game.stage}:${d.room}`;
-      const previous = player.equipment[slot];
-      // Comprobar capacidad e intención antes de consumir la única tirada.
-      const free = previous ? freeItemSlot(player.inventory) : undefined;
-      if (action.potion !== null) {
-        requireRule(
-          ["potion", "tonic", "cleanse"].includes(action.potion),
-          "UNKNOWN_ITEM",
-          "Poción inválida.",
-        );
-        giveItem(game, player, id + ":potion", action.potion, content);
-      }
-      const definition = rollTreasure(game, player, content, dice);
-      if (free !== undefined) player.inventory[free] = previous;
-      game.items[id] = {
-        ...itemProperties(content, definition),
-        definitionId: definition,
-        id,
-        ownerId: player.id,
-      };
-      player.equipment[slot] = id;
-      d.claimed.push(player.id);
-      if (game.roadStop)
-        offerCouncil(game, stopIndex(game.roadStop), game.items[id]);
-      player.coins = Math.min(50, (player.coins ?? 0) + content.treasureCoins);
-      addEvent(
-        game,
-        "CHEST_OPEN",
-        player.name + " equipa " + game.items[id].name + ".",
-        undefined,
-        { actorId: player.id, targetId: id },
-      );
+    case "OPEN_TREASURE":
+      openTreasure(game, player, action.potion, content, dice);
       break;
-    }
+    case "READY_ABSENT":
     case "READY_ROOM":
+      if (action.type === "READY_ABSENT") {
+        const room = game.dungeon!;
+        (room.absent ??= []).push(player.id);
+        if (!game.abyss && !room.claimed.includes(player.id))
+          openTreasure(game, player, null, content, dice);
+        addEvent(
+          game,
+          "ABSENCE",
+          "La mesa confirmó la ausencia de " +
+            player.name +
+            " durante este descanso.",
+          undefined,
+          { actorId: player.id },
+        );
+      }
       if (game.abyss) readyWave(game, player, content);
       else {
         // Clientes anteriores que confirman sin votar cuentan como un «paso».

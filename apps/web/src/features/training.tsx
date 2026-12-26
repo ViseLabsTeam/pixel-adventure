@@ -9,6 +9,7 @@ import { X } from "lucide-react";
 import { MenuIcon } from "./menu-icon";
 import { classes } from "@umbral/content";
 import { CombatWheel, wheelSectors } from "./combat-wheel";
+import { TrainingPlan } from "./training-plan";
 import {
   practiceFeedback,
   trainingWheel,
@@ -30,34 +31,52 @@ const example = {
 };
 const steps = [
   [
-    "Tu primer turno",
-    "En expedición todos eligen a la vez. Tenés 20 s para ubicarte y otros 20 s para atacar. Esta práctica de dados usa el movimiento clásico y podés ir a tu ritmo.",
+    "position",
+    "I · Posición",
+    "Todos eligen a la vez. Tenés 20 s para ubicarte y otros 20 s para atacar. Acá vas a tu ritmo. Tocá una casilla verde a un máximo de 4 pasos, sin diagonales.",
   ],
   [
-    "Avanzá dos pasos",
-    "En esta práctica salió 2 en el D6. En una expedición nueva elegís directamente una casilla a cuatro pasos o menos. Cuidado con las trampas ocultas.",
+    "attack",
+    "II · Ataque",
+    "¡Se movieron los dos! Ahora tienen 20 s para elegir una acción. Apuntá con el básico de la arquera y revisá tu puntería. Al confirmar ya no podés cambiar de idea.",
   ],
   [
-    "Elegí tu objetivo",
-    "La arquera alcanza hasta tres casillas. Seleccioná el blanco que está frente a vos.",
-  ],
-  [
+    "shoot",
     "Soltá la flecha",
-    "En la partida confirmás tu ataque. Cuando todos estén listos, se resuelven en orden. Frená tu ruleta en verde para acertar.",
+    "¡Los dos listos! Las órdenes se resuelven en el orden de la sala de espera. Primero vos y después el paladín. Frená la aguja en verde para acertar.",
   ],
   [
+    "dodge",
     "Esquivá el ataque",
-    "Frená en verde para esquivar. Si acertás en el centro azul, también contraatacás. A una casilla gira más rápido y el margen se achica.",
+    "Después de los héroes atacan los enemigos. Frená en verde para esquivar. Si acertás en el centro azul, también contraatacás.",
   ],
   [
-    "Visitá el inventario",
-    "Un aliado te avisa que estás envenenada. ¿Qué poción elimina el veneno?",
+    "inventory",
+    "Inventario",
+    "Nueva ronda. Antes de confirmar tu posición podés cambiar equipo y tomar una poción sin gastar el ataque. ¿Cuál elimina el veneno?",
   ],
   [
+    "chest",
+    "Sala del tesoro",
+    "¡Ganaron la pelea! Pureza te quitó el veneno y también sirve contra raíces. Ahora elegí una poción para llevar y abrí tu cofre. Acá no hay reloj.",
+  ],
+  [
+    "council",
+    "Consejo del grupo",
+    "El paladín quiere aceptar el Altar de sangre. Si gana el sí, todos tendrán +3 de daño en la próxima fase, pero empezarán con el 60 % de vida. ¿Aceptás?",
+  ],
+  [
+    "ready",
+    "Preparate",
+    "Antes de avanzar, podés elegir talentos y revisar el equipo. Cuando todos estén listos empieza la próxima fase.",
+  ],
+  [
+    "finish",
     "¡Lista para la aventura!",
-    "Pureza quita veneno y raíces. Tras cada combate, abrí tu cofre, equipá el botín y elegí tus talentos. Al completar dos fases llega el jefe.",
+    "Ya sabés coordinarte con tu equipo. En la campaña, superá dos fases para llegar al jefe. Esta práctica termina acá y no afecta tus partidas.",
   ],
 ] as const;
+const potions = ["Curación", "Furia", "Pureza"] as const;
 
 export function PracticeButtons({
   onOpenChange,
@@ -94,13 +113,7 @@ export function PracticeButtons({
   );
 }
 
-function Range({
-  distance,
-  select,
-}: {
-  distance: number;
-  select?: () => void;
-}) {
+function Range({ distance }: { distance: number }) {
   const target = (
     <svg aria-hidden="true" viewBox="0 0 24 30" shapeRendering="crispEdges">
       <path
@@ -132,13 +145,7 @@ function Range({
       style={{ "--gap": distance } as CSSProperties}
     >
       <img alt="Arquera" src={classes.archer.portrait} />
-      {select ? (
-        <button type="button" aria-label="Elegir blanco" onClick={select}>
-          {target}
-        </button>
-      ) : (
-        <span>{target}</span>
-      )}
+      <span>{target}</span>
       <b>
         {distance} {distance === 1 ? "casilla" : "casillas"}
       </b>
@@ -214,10 +221,16 @@ export function Training({
   const modal = useRef<HTMLDialogElement>(null);
   const guided = mode === "guide";
   const [step, setStep] = useState(0);
-  const [distance, setDistance] = useState(5);
+  const [name, title, description] = steps[step];
+  const stage = guided ? name : "practice";
+  const planning = stage === "position" || stage === "attack";
+  const shooting = stage === "shoot" || stage === "dodge" || !guided;
+  const [distance, setDistance] = useState<TrainingOptions["distance"]>(3);
+  const [potion, setPotion] = useState<(typeof potions)[number]>();
+  const [accepted, setAccepted] = useState(false);
   const [options, setOptions] = useState(baseline);
   const settings: TrainingOptions = guided
-    ? { ...baseline, kind: step === 4 ? "dodge" : "attack" }
+    ? { ...baseline, distance, kind: stage === "dodge" ? "dodge" : "attack" }
     : options;
   const [message, setMessage] = useState("");
   const [last, setLast] = useState<ReturnType<typeof practiceFeedback>>();
@@ -234,6 +247,10 @@ export function Training({
     el?.showModal();
     return () => el?.close();
   }, []);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (guided) heading.current?.focus();
+  }, [guided, step]);
   function next() {
     setLast(undefined);
     setStep((s) => s + 1);
@@ -277,7 +294,6 @@ export function Training({
     );
     return () => window.clearTimeout(timer);
   }, [attempt]);
-  const [title, description] = steps[step];
   return (
     <dialog
       className="training"
@@ -310,11 +326,10 @@ export function Training({
           <span aria-hidden="true">U</span>Invitación del Anfitrión
         </div>
       )}
-      <h2 id="training-title">{guided ? title : "Entrenar ruletas"}</h2>
-      <Range
-        distance={guided ? distance : settings.distance}
-        select={guided && step === 2 ? next : undefined}
-      />
+      <h2 id="training-title" ref={heading} tabIndex={-1}>
+        {guided ? title : "Entrenar ruletas"}
+      </h2>
+      {shooting && <Range distance={settings.distance} />}
       {guided ? (
         <p aria-live="polite">{description}</p>
       ) : (
@@ -341,7 +356,18 @@ export function Training({
           </p>
         </>
       )}
-      {(!guided || step === 3 || step === 4) && (
+      {planning && (
+        <TrainingPlan
+          moving={stage === "position"}
+          move={(gap) => {
+            setDistance(gap);
+            next();
+          }}
+          attack={next}
+          chance={wheel.chance}
+        />
+      )}
+      {shooting && (
         <div className="training-metrics">
           <span>
             {wheel.chance}% {wheel.kind === "attack" ? "verde" : "esquive"}
@@ -357,49 +383,57 @@ export function Training({
           <span>5,5 s de plazo</span>
         </div>
       )}
-      <div className="training-score" role="status">
-        {last?.turn !== undefined && (
-          <span
-            className="practice-mark"
-            aria-hidden="true"
-            style={
-              {
-                ...wheelSectors(last.chance, last.counterChance),
-                "--stop": last.turn + "turn",
-              } as CSSProperties
-            }
-          />
-        )}
-        {attempt
-          ? "Preparate…"
-          : last?.timing
-            ? last.timing + " · " + message
-            : message}{" "}
-        {!guided && (
-          <span>
-            Aciertos · {hits} de {tries}
-          </span>
-        )}
-      </div>
+      {!planning && (
+        <div className="training-score" role="status">
+          {last?.turn !== undefined && (
+            <span
+              className="practice-mark"
+              aria-hidden="true"
+              style={
+                {
+                  ...wheelSectors(last.chance, last.counterChance),
+                  "--stop": last.turn + "turn",
+                } as CSSProperties
+              }
+            />
+          )}
+          {attempt
+            ? "Preparate…"
+            : last?.timing
+              ? last.timing + " · " + message
+              : message}{" "}
+          {!guided && (
+            <span>
+              Aciertos · {hits} de {tries}
+            </span>
+          )}
+          {stage === "council" && <>Equipo nuevo · {potion} · +2 monedas</>}
+          {stage === "ready" &&
+            (accepted
+              ? "2 a favor · Pacto aceptado · 60 % de vida y +3 de daño"
+              : "Empate · Siguen de largo con toda la vida")}
+        </div>
+      )}
+      {stage === "chest" && (
+        <div
+          className="training-row"
+          role="group"
+          aria-label="Poción del cofre"
+        >
+          {potions.map((p) => (
+            <button
+              type="button"
+              key={p}
+              aria-pressed={potion === p}
+              onClick={() => setPotion(p)}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="training-controls">
-        {guided && step === 0 && (
-          <button type="button" className="button gold" onClick={next}>
-            Tirar movimiento D6
-          </button>
-        )}
-        {guided && step === 1 && (
-          <button
-            type="button"
-            className="button gold"
-            onClick={() => {
-              setDistance(distance - 1);
-              if (distance === 4) next();
-            }}
-          >
-            Avanzar una casilla →
-          </button>
-        )}
-        {(!guided || step === 3 || step === 4) && (
+        {shooting && (
           <button
             type="button"
             className="button gold"
@@ -407,24 +441,23 @@ export function Training({
             onClick={start}
           >
             {guided
-              ? step === 3
-                ? "Tirar D20 + D6"
+              ? stage === "shoot"
+                ? "Practicar ataque"
                 : "Practicar esquive"
               : tries
                 ? "Volver a intentar"
                 : "Empezar práctica"}
           </button>
         )}
-        {guided &&
-          step === 5 &&
-          ["Curación", "Furia", "Pureza"].map((p, i) => (
+        {stage === "inventory" &&
+          potions.map((p) => (
             <button
               type="button"
               className="button"
               key={p}
               onClick={() => {
                 setLast(undefined);
-                i === 2
+                p === "Pureza"
                   ? next()
                   : setMessage(
                       p + " recupera vida, pero el veneno sigue. Probá otra.",
@@ -434,7 +467,39 @@ export function Training({
               {p}
             </button>
           ))}
-        {guided && step === 6 && (
+        {stage === "chest" && (
+          <button
+            type="button"
+            className="button gold"
+            disabled={!potion}
+            onClick={next}
+          >
+            Abrir mi cofre
+          </button>
+        )}
+        {stage === "council" && (
+          <>
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setAccepted(true);
+                next();
+              }}
+            >
+              A favor
+            </button>
+            <button type="button" className="button" onClick={next}>
+              En contra
+            </button>
+          </>
+        )}
+        {stage === "ready" && (
+          <button type="button" className="button gold" onClick={next}>
+            Estoy listo
+          </button>
+        )}
+        {stage === "finish" && (
           <>
             <button type="button" className="button" onClick={onClose}>
               Volver al inicio

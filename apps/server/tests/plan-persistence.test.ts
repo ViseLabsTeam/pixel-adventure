@@ -79,8 +79,7 @@ async function table() {
   return { host, a, b, read, clock, tick, view, send };
 }
 
-it("reserva los pasajes hasta cerrar el Consejo y confirma cada reliquia una vez", async () => {
-  const { host, a, b, read, view, send } = await table();
+async function vault(read: () => ReturnType<typeof api.readGame>) {
   const game = await read();
   // Fixture de tesoro en una campaña exclusiva de la base de prueba.
   delete game.plan;
@@ -95,6 +94,85 @@ it("reserva los pasajes hasta cerrar el Consejo y confirma cada reliquia una vez
     JSON.stringify(game),
     game.id,
   ]);
+  return game;
+}
+
+it("solo la mesa confirma una ausencia real y el reintento recupera el mismo cofre", async () => {
+  const { host, a, b, read, view, send } = await table();
+  const game = await vault(read);
+  const action = { type: "READY_ABSENT", playerId: b.playerId };
+  const cmd = request(game.revision, action);
+  const present = [a.playerId!];
+  expect(
+    commandSchema.safeParse({ ...cmd, action: { ...action, accept: true } })
+      .success,
+  ).toBe(false);
+  expect(
+    commandSchema.safeParse({ ...cmd, action: { ...action, playerId: "" } })
+      .success,
+  ).toBe(false);
+  await expect(api.execute(a.token, cmd, present)).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  await expect(api.execute(host.token, cmd, [])).rejects.toMatchObject({
+    code: "PLAYER_OFFLINE",
+  });
+  await expect(
+    api.execute(host.token, cmd, () => [...present, b.playerId!]),
+  ).rejects.toMatchObject({ code: "PLAYER_ONLINE" });
+  await expect(
+    api.execute(
+      host.token,
+      request(game.revision, { ...action, playerId: randomUUID() }),
+      present,
+    ),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect((await read()).revision).toBe(game.revision);
+  const receipts = await Promise.all([
+    api.execute(host.token, cmd, present),
+    api.execute(host.token, cmd, present),
+  ]);
+  expect(receipts[0]).toEqual(receipts[1]);
+  expect(
+    receipts[0].events.filter((e) => e.kind === "CHEST_OPEN"),
+  ).toHaveLength(1);
+  const current = await view(b);
+  expect(current.dungeon).toMatchObject({
+    claimed: [b.playerId],
+    ready: [b.playerId],
+    absent: [b.playerId],
+  });
+  expect(current.roadStop?.council?.votes).toEqual([
+    { playerId: b.playerId, accept: false },
+  ]);
+  expect(current.players[1].potions).toEqual(game.players[1].potions);
+  expect(current.revision).toBe(game.revision + 1);
+  await expect(
+    api.execute(host.token, request(current.revision, action), present),
+  ).rejects.toMatchObject({ code: "WRONG_PHASE" });
+  await expect(
+    api.execute(
+      host.token,
+      { ...cmd, action: { ...action, playerId: a.playerId } },
+      present,
+    ),
+  ).rejects.toMatchObject({ code: "COMMAND_REUSED" });
+  await send(
+    a,
+    request(current.revision, { type: "OPEN_TREASURE", potion: null }),
+  );
+  await send(a, request((await read()).revision, { type: "READY_ROOM" }));
+  const next = await read();
+  expect(next.dungeon).toMatchObject({ room: 2, treasure: false, ready: [] });
+  expect(next.dungeon?.absent).toBeUndefined();
+  expect(next.plan?.step).toBe("position");
+  expect(await send(host, cmd)).toEqual(receipts[0]);
+  expect((await read()).revision).toBe(next.revision);
+});
+
+it("reserva los pasajes hasta cerrar el Consejo y confirma cada reliquia una vez", async () => {
+  const { host, a, b, read, view, send } = await table();
+  await vault(read);
   const open = { type: "OPEN_TREASURE", potion: null };
   const vote = { type: "ROAD_VOTE", accept: false };
   for (const s of [a, b]) {

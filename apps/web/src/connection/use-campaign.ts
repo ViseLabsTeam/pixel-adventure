@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Client, type Room } from "@colyseus/sdk";
-import { isRetryableFailure } from "./command-retry";
+import { commandFailure } from "./command-retry";
+import { reconnectSchedule } from "./reconnect";
 import type {
   Command,
   GameView,
@@ -18,12 +19,15 @@ import {
   sessionSchema,
   storageErrorSchema,
 } from "@umbral/protocol";
+class ExpiredSession extends Error {}
 export async function api<Path extends ApiPath>(
   path: Path,
   body: unknown = {},
   token?: string,
+  signal?: AbortSignal,
 ): Promise<ApiResponse<Path>> {
   const response = await fetch(`/api/${path}`, {
+    signal,
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -34,11 +38,12 @@ export async function api<Path extends ApiPath>(
   const result: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const failure = storageErrorSchema.safeParse(result);
-    throw new Error(
-      failure.success
-        ? failure.data.message
-        : "No se pudo completar la operación.",
-    );
+    const message = failure.success
+      ? failure.data.message
+      : "No se pudo completar la operación.";
+    if (path === "connect" && response.status === 401)
+      throw new ExpiredSession(message);
+    throw new Error(message);
   }
   const parsed = apiResponseSchemas[path].safeParse(result);
   if (!parsed.success) throw new Error("La respuesta de la mesa no es válida.");
@@ -75,6 +80,7 @@ export function loadSession() {
 export function useCampaign(session: Session | null) {
   const [game, setGame] = useState<GameView | null>(null),
     [connected, setConnected] = useState(false),
+    [storageWarning, setStorageWarning] = useState(""),
     [error, setError] = useState(""),
     [pending, setPending] = useState<Command | null>(null);
   const [animating, setAnimating] = useState(false);
@@ -91,14 +97,17 @@ export function useCampaign(session: Session | null) {
     return () => clearTimeout(timer);
   }, [game?.animationUntil, game?.serverNow, game?.animationPending]);
   const room = useRef<Room | null>(null),
+    retryConnection = useRef<(() => void) | null>(null),
     gameRef = useRef<GameView | null>(null),
     pendingRef = useRef<Command | null>(null);
   const storageKey = `umbral.pending.${session?.campaignId}.${session?.playerId ?? session?.role}`;
   useEffect(() => {
     if (!session) return;
-    let disposed = false,
-      timer: ReturnType<typeof setTimeout> | undefined,
-      current: Room | undefined;
+    let disposed = false;
+    let request: AbortController | undefined;
+    const reconnect = reconnectSchedule(() => void connect());
+    retryConnection.current = reconnect.retryNow;
+    window.addEventListener("online", reconnect.retryNow);
     try {
       const saved: unknown = JSON.parse(
         sessionStorage.getItem(storageKey) ?? "null",
@@ -113,7 +122,14 @@ export function useCampaign(session: Session | null) {
     }
     const connect = async () => {
       try {
-        const { roomId } = await api("connect", {}, session.token);
+        request = new AbortController();
+        const timer = setTimeout(() => request?.abort(), 15_000);
+        const { roomId } = await api(
+          "connect",
+          {},
+          session.token,
+          request.signal,
+        ).finally(() => clearTimeout(timer));
         if (disposed) return;
         const joined = await new Client(`${location.origin}/realtime`).joinById(
           roomId,
@@ -123,15 +139,14 @@ export function useCampaign(session: Session | null) {
           void joined.leave();
           return;
         }
-        current = joined;
         // Rejoin using our durable token, including after a backend restart.
         joined.reconnection.enabled = false;
         room.current = joined;
-        setConnected(true);
-        setError("");
+        let synchronized = false;
         let rtt = 0,
           measuredAt = -Infinity;
         joined.onMessage("state", (input: unknown) => {
+          if (room.current !== joined) return;
           const received = performance.now();
           if (received - measuredAt > 15000) {
             measuredAt = received;
@@ -140,12 +155,21 @@ export function useCampaign(session: Session | null) {
             });
           }
           const parsed = gameViewSchema.safeParse(input);
-          if (!parsed.success) {
+          if (!parsed.success || parsed.data.id !== session.campaignId) {
             setError("El estado recibido de la mesa no es válido.");
             return;
           }
           const state = parsed.data;
           if (!gameRef.current || state.revision >= gameRef.current.revision) {
+            if (!state.storageError) setStorageWarning("");
+            if (!synchronized) {
+              synchronized = true;
+              reconnect.reset();
+              setConnected(true);
+              setError("");
+              if (pendingRef.current)
+                joined.send("command", pendingRef.current);
+            }
             // Mismo reloj para ambas pantallas. Una medición congestionada
             // al entrar a la sala no debe adelantar la aguja media vuelta.
             if (
@@ -162,6 +186,7 @@ export function useCampaign(session: Session | null) {
           }
         });
         joined.onMessage("receipt", (input: unknown) => {
+          if (room.current !== joined) return;
           const parsed = receiptSchema.safeParse(input);
           if (!parsed.success) {
             setError("El recibo recibido de la mesa no es válido.");
@@ -172,35 +197,40 @@ export function useCampaign(session: Session | null) {
             pendingRef.current = null;
             setPending(null);
             sessionStorage.removeItem(storageKey);
+            setError("");
           }
-          setError("");
         });
         joined.onMessage("failure", (input: unknown) => {
+          if (room.current !== joined) return;
           const parsed = failureSchema.safeParse(input);
           if (!parsed.success) {
             setError("La respuesta de la mesa no es válida.");
             return;
           }
           const failure = parsed.data;
+          const outcome = commandFailure(
+            failure,
+            pendingRef.current?.commandId,
+          );
+          if (outcome === "ignore") return;
           setError(failure.message);
-          if (!isRetryableFailure(failure.code)) {
+          if (outcome === "reject") {
             pendingRef.current = null;
             setPending(null);
             sessionStorage.removeItem(storageKey);
           }
-          joined.send("sync");
         });
         joined.onMessage("storage-error", (input: unknown) => {
+          if (room.current !== joined) return;
           const parsed = storageErrorSchema.safeParse(input);
           if (!parsed.success) return;
-          const failure = parsed.data;
-          setError(failure.message);
+          setStorageWarning(parsed.data.message);
           setGame((previous) =>
             previous ? { ...previous, storageError: true } : null,
           );
         });
         joined.onLeave((code: number) => {
-          if (disposed) return;
+          if (room.current !== joined) return;
           setConnected(false);
           room.current = null;
           if (code === SESSION_REPLACED) {
@@ -209,29 +239,35 @@ export function useCampaign(session: Session | null) {
             );
             return;
           }
-          timer = setTimeout(connect, 1500);
+          setError("Conexión interrumpida. Volviendo a la mesa…");
+          reconnect.afterFailure();
         });
-        joined.onError((_code: number, message?: string) =>
-          setError(message ?? "Conexión interrumpida."),
-        );
-        joined.send("sync");
-        if (pendingRef.current) joined.send("command", pendingRef.current);
+        joined.onError((_code: number, message?: string) => {
+          if (room.current === joined)
+            setError(message ?? "Conexión interrumpida.");
+        });
+        // Colyseus entrega el estado enviado en onJoin al completar el saludo.
       } catch (cause) {
         if (!disposed) {
           setConnected(false);
           setError(
             cause instanceof Error ? cause.message : "No se pudo conectar.",
           );
-          timer = setTimeout(connect, 2500);
+          if (!(cause instanceof ExpiredSession)) reconnect.afterFailure();
         }
       }
     };
     void connect();
     return () => {
       disposed = true;
-      clearTimeout(timer);
+      request?.abort();
+      reconnect.reset();
+      retryConnection.current = null;
+      window.removeEventListener("online", reconnect.retryNow);
+      const current = room.current;
       room.current = null;
       gameRef.current = null;
+      setStorageWarning("");
       setGame(null);
       setConnected(false);
       void current?.leave();
@@ -241,6 +277,7 @@ export function useCampaign(session: Session | null) {
     // El inicio de la ruleta lo fija el servidor. El acuse de la animación
     // anterior puede tardar más en llegar al control que la propia animación.
     if (
+      !connected ||
       !room.current ||
       !gameRef.current ||
       pendingRef.current ||
@@ -281,8 +318,9 @@ export function useCampaign(session: Session | null) {
   function retry() {
     if (room.current) {
       room.current.send("sync");
-      if (pendingRef.current) room.current.send("command", pendingRef.current);
-    }
+      if (connected && pendingRef.current)
+        room.current.send("command", pendingRef.current);
+    } else retryConnection.current?.();
   }
   return {
     wheelOrigin,
@@ -291,7 +329,7 @@ export function useCampaign(session: Session | null) {
     animating,
     game,
     connected,
-    error,
+    error: error || storageWarning,
     pending,
     command,
     retry,

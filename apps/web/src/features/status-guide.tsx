@@ -112,6 +112,7 @@ const sites = new Map(moonSites.map((s) => [s.kind, s]));
 
 export function StatusGuide({
   stage,
+  balance,
   lunarSites,
   player,
   enemies,
@@ -119,6 +120,7 @@ export function StatusGuide({
 }: {
   player: PlayerView;
   stage?: 1 | 2 | 3;
+  balance?: 2;
   lunarSites?: boolean;
   enemies: EnemyView[];
   perception?: boolean;
@@ -197,6 +199,8 @@ export function StatusGuide({
           )}
           {player.classId === "druid" && (
             <p>
+              {balance === 2 &&
+                "Especial · Con daño, curás hasta 6 PV a quien más vida le falte, incluida vos. "}
               Ulti · {abilities.druid.ultimate} cura hasta 12 PV a todos los
               héroes vivos del tablero, incluida la druida. Con Primavera, hasta
               17 PV.
