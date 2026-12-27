@@ -191,7 +191,7 @@ export function combatBadges(entity: Combatant): Badge[] {
       kind: "melody",
       value: String(entity.comboShield),
       description:
-        "Melodía sagrada · Escudo de " +
+        "Escudo de " +
         entity.comboShield +
         " puntos. " +
         effectSymbols.melody.detail,

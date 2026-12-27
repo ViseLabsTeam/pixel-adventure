@@ -26,12 +26,14 @@ Las técnicas se activan con las habilidades habituales. Necesitan un impacto qu
 
 Si la Arquera o el Guerrero actúan antes que su pareja, las raíces o el hielo se conservan hasta su próxima oportunidad.
 
-En las rondas tácticas con orientación de los enemigos se suman dos técnicas. Cada una consume un estado ya aplicado por su pareja. Si una definitiva alcanza a varios enemigos preparados, solo se activa sobre el primero que recibe daño.
+En las rondas tácticas con orientación de los enemigos se suman cuatro técnicas. Cada una consume un estado ya aplicado por su pareja. Si una definitiva alcanza a varios enemigos preparados, solo se considera el primero que recibe daño.
 
 - **Acorde de brasas**. La definitiva del Guerrero aplica quemadura. El básico o la definitiva del Bardo consume esa quemadura, suma 6 de daño al blanco y 3 a cada enemigo contiguo en cruz. El especial del Bardo queda reservado para Melodía sagrada.
 - **Juicio celeste**. El especial de la Arquera marca al enemigo. El básico o la definitiva del Paladín aprovecha primero el multiplicador de la marca y luego la consume. Suma 5 de daño al blanco y lanza un rayo de 4 de daño al enemigo visible más cercano a dos casillas o menos. En caso de empate se usa el orden de la formación.
+- **Fractura espectral**. El especial del Guerrero rompe la armadura. Si el enemigo sobrevive al básico o a la definitiva del Nigromante, se consume la rotura y recibe 9 de daño adicional.
+- **Flor de sangre**. La definitiva de la Arquera aplica sangrado. Si el enemigo sobrevive al básico o a la definitiva de la Druida, se consume el sangrado y recibe 5 de daño adicional. Si la Arquera sigue en pie, recupera tantos PV como pierde el blanco por la técnica, hasta completar su vida. La curación habitual de la Druida se resuelve después.
 
-La quemadura y la marca conservan su duración habitual de dos activaciones. Aunque el golpe inicial mate al blanco, la descarga sale de esa casilla y llega a los demás enemigos sin atravesar muros. El laboratorio registra por separado el daño de la técnica y la vida realmente perdida por cada enemigo.
+Los cuatro estados conservan su duración habitual de dos activaciones. En Acorde de brasas y Juicio celeste, aunque el golpe inicial mate al blanco, la descarga sale de esa casilla y llega a los demás enemigos sin atravesar muros. El laboratorio registra por separado el daño de la técnica y la vida realmente perdida por cada enemigo.
 
 En el celular, la ayuda de técnicas señala «Preparado» cuando el blanco seleccionado tiene el estado que necesita tu personaje. La mesa muestra un efecto sobre las casillas y un anuncio con el nombre de la pareja. El modo de movimiento reducido conserva el anuncio sin animación.
 

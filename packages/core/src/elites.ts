@@ -80,9 +80,10 @@ export function assertEliteState(game: Game) {
         Number.isInteger(p.comboShield) &&
         p.comboShield > 0 &&
         p.comboShield <= 8 &&
-        ["paladin", "bard"].every((id) =>
-          game.players.some((player) => player.classId === id),
-        )),
+        ((game.tactical && game.players.length > 1) ||
+          ["paladin", "bard"].every((id) =>
+            game.players.some((player) => player.classId === id),
+          ))),
   );
   requireRule(
     valid && resurrection && shield,

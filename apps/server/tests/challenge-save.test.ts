@@ -105,7 +105,14 @@ describe("desafío de la expedición", () => {
     expect(() => reload({ ...paused, turnDeadlineAt: 24000 })).toThrow();
     expect(() => reload({ ...paused, turnRemainingMs: 0 })).toThrow();
   });
-  it.each(["normal", "dificil", "descabellado", "hardcore", "tontin"] as const)(
+  it.each([
+    "historia",
+    "normal",
+    "dificil",
+    "descabellado",
+    "hardcore",
+    "tontin",
+  ] as const)(
     "conserva %s en guardados locales y online sin mostrar refuerzos en el lobby",
     (challenge) => {
       for (const mode of ["LOCAL", "ONLINE"] as const) {
@@ -132,6 +139,7 @@ describe("desafío de la expedición", () => {
       { challenge: "normal" },
       { challenge: "tontin", stage: 2 },
       { challenge: "inexistente", dungeon: true },
+      { challenge: "historia", dungeon: true, tactical: true, abyss: true },
       { challenge: null, dungeon: true },
     ])
       expect(createCampaignSchema.safeParse(input).success).toBe(false);

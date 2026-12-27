@@ -45,6 +45,7 @@ export const webAssets = [
   ]),
   ...animations("enemigos/goblin_archer/generated/preview/animations.json"),
   manifest.map,
+  manifest.titleScreen,
   manifest.treasury,
   "mapas/generated/moon-sanctuary.png",
   ...trees.map((tree) => tree.image),

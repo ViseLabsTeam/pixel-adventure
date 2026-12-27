@@ -9,6 +9,7 @@ export const campaignModeSchema = z.enum(["LOCAL", "ONLINE"]);
 export type CampaignMode = z.infer<typeof campaignModeSchema>;
 export const challengeSchema = z.enum([
   "tontin",
+  "historia",
   "normal",
   "dificil",
   "descabellado",
@@ -27,7 +28,12 @@ export const createCampaignSchema = z
   .strict()
   .refine((v) => (!v.challenge && !v.tactical) || v.dungeon === true)
   .refine(
-    (v) => !v.abyss || (v.tactical && v.dungeon && v.stage === undefined),
+    (v) =>
+      !v.abyss ||
+      (v.tactical &&
+        v.dungeon &&
+        v.stage === undefined &&
+        v.challenge !== "historia"),
   );
 export const classSchema = z.enum([
   "paladin",
@@ -80,6 +86,10 @@ export const roadChoiceSchema = z.enum([
   "might",
   "grace",
   "risk",
+  "blaze",
+  "bark",
+  "feather",
+  "toss",
 ]);
 const charmKind = z.enum(["stride", "bastion", "moon", "chalice"]);
 const charmSchema = z.strictObject({
@@ -102,7 +112,16 @@ export const roadStopSchema = z.strictObject({
       result: z.enum(["passed", "declined", "won", "lost"]).optional(),
     })
     .optional(),
-  kind: z.enum(["merchant", "altar", "smith", "camp", "shrine", "mimic"]),
+  kind: z.enum([
+    "merchant",
+    "altar",
+    "smith",
+    "camp",
+    "shrine",
+    "mimic",
+    "alchemist",
+    "raven",
+  ]),
   deals: z
     .array(
       z.strictObject({
@@ -136,10 +155,44 @@ const cell = {
   y: z.number().int().min(0).max(6),
 };
 const plannedCell = z.strictObject(cell);
+export const signalRequestSchema = plannedCell.extend({
+  kind: z.enum(["target", "rally", "danger"]),
+  since: z.number().int().positive(),
+});
+export type SignalRequest = z.infer<typeof signalRequestSchema>;
+const mapSignalSchema = signalRequestSchema.extend({
+  playerId: z.string().min(1).max(80),
+  expiresAt: z.number().int().positive(),
+});
+export type MapSignal = z.infer<typeof mapSignalSchema>;
 export const dungeonSchema = z.strictObject({
+  quest: z
+    .strictObject({
+      kind: z.enum([
+        "triple",
+        "combos",
+        "rescue",
+        "swift",
+        "flawless",
+        "support",
+        "dodge",
+      ]),
+      progress: z.number().int().min(0).max(3),
+    })
+    .refine(
+      ({ kind, progress }) =>
+        progress <=
+        (kind === "triple"
+          ? 3
+          : kind === "combos" || kind === "support" || kind === "dodge"
+            ? 2
+            : 1),
+    )
+    .optional(),
   variant: z.enum(["veil", "ruin", "fury"]).optional(),
   broken: z.array(plannedCell).min(1).max(77).optional(),
   formation: z.literal(2).optional(),
+  balance: z.literal(2).optional(),
   finale: z.literal(true).optional(),
   bloodPact: z.literal(true).optional(),
   cursedRooms: z.array(z.number().int().min(1).max(8)).min(1).max(8).optional(),
@@ -157,6 +210,7 @@ export const dungeonSchema = z.strictObject({
   treasure: z.boolean(),
   claimed: z.array(z.string().min(1)).max(maxPlayers),
   ready: z.array(z.string().min(1)).max(maxPlayers),
+  absent: z.array(z.string().min(1)).min(1).max(maxPlayers).optional(),
 });
 const gearLevel = z.number().int().min(2).max(6);
 const gearValue = z.number().int().positive().max(10);
@@ -347,6 +401,11 @@ export const battlefieldSchema = z.strictObject({
 });
 export type Battlefield = z.infer<typeof battlefieldSchema>;
 const battleOrderSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("assist"),
+    mode: z.enum(["guard", "intercept", "boost"]),
+    targetId: participant,
+  }),
   z.strictObject({ kind: z.literal("break"), ...cell }),
   z.strictObject({
     kind: z.literal("attack"),
@@ -361,6 +420,30 @@ const battleOrderSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("pass") }),
 ]);
 export type BattleOrder = z.infer<typeof battleOrderSchema>;
+const count = z.number().int().nonnegative();
+const roundTallySchema = z.strictObject({
+  combos: count,
+  heroes: z
+    .array(
+      z.strictObject({
+        playerId: participant,
+        damageDealt: count,
+        damageTaken: count,
+        healing: count,
+        kills: count,
+        dodges: count,
+        revives: count,
+        criticals: count,
+        assists: count.max(1),
+      }),
+    )
+    .min(1)
+    .max(maxPlayers),
+});
+export const roundSummarySchema = roundTallySchema.extend({
+  round: z.number().int().positive(),
+});
+export type RoundSummary = z.infer<typeof roundSummarySchema>;
 const sharedPlan = {
   step: z.enum(["position", "attack", "resolve"]),
   since: z.number().int().nonnegative(),
@@ -374,10 +457,13 @@ const sharedPlan = {
     )
     .max(maxPlayers),
   sprung: z.array(plannedCell).max(77),
+  boosts: z.array(participant).max(maxPlayers).optional(),
 };
 // Las trampas sin detonar y las órdenes de otros jugadores solo existen en el guardado.
 export const battlePlanSchema = z.strictObject({
   ...sharedPlan,
+  tally: roundTallySchema.optional(),
+  interceptors: z.array(participant).max(maxPlayers).optional(),
   front: z.array(z.strictObject(front)).max(77).optional(),
   traps: z.array(plannedCell).max(77),
   orders: z
@@ -387,6 +473,8 @@ export const battlePlanSchema = z.strictObject({
 });
 const planViewSchema = z.strictObject({
   ...sharedPlan,
+  assistTargets: z.array(participant).max(maxPlayers).optional(),
+  reviveTargets: z.array(participant).max(maxPlayers).optional(),
   ready: z.array(participant).max(maxPlayers),
   options: z.array(plannedCell).max(77),
   order: battleOrderSchema.optional(),
@@ -419,6 +507,17 @@ export const commandSchema = z.strictObject({
       potion: z.enum(["potion", "tonic", "cleanse"]).nullable(),
     }),
     z.strictObject({ type: z.literal("READY_ROOM") }),
+    z.strictObject({
+      type: z.literal("TRANSFER_ITEM"),
+      targetId: z.uuid(),
+      itemId: z.string().min(1).max(100),
+    }),
+    z.strictObject({
+      type: z.literal("TRANSFER_COINS"),
+      targetId: z.uuid(),
+      amount: z.number().int().min(1).max(50),
+    }),
+    z.strictObject({ type: z.literal("READY_ABSENT"), playerId: z.uuid() }),
     z.strictObject({ type: z.literal("ROAD_DEAL"), choice: roadChoiceSchema }),
     z.strictObject({ type: z.literal("ABYSS_BUY"), service: serviceSchema }),
     z.strictObject({ type: z.literal("ABYSS_VOTE"), curse: curseSchema }),
@@ -551,6 +650,7 @@ export interface ItemView {
   id: string;
   definitionId: string;
   ownerId: string;
+  originId?: string;
   name: string;
   slot: "helmet" | "chest" | "weapon" | "boots" | "gloves" | "pants" | null;
   defense: number;
@@ -582,6 +682,7 @@ export interface GameView {
   tactical?: true;
   abyss?: z.infer<typeof abyssSchema>;
   plan?: z.infer<typeof planViewSchema>;
+  roundSummary?: RoundSummary;
   field?: Battlefield;
   wheel?: z.infer<typeof wheelSchema>;
   dangerTiles?: { x: number; y: number }[];
@@ -660,6 +761,7 @@ export interface GameView {
     dice?: number[];
     actorId?: string;
     targetId?: string;
+    itemId?: string;
     ability?: "basic" | "special" | "ultimate";
     amount?: number;
     hits?: number[];
@@ -679,6 +781,7 @@ export interface GameView {
     }
   >;
   selectedTarget: string | null;
+  signals?: MapSignal[];
   storageError: boolean;
 }
 export interface Receipt {
@@ -726,6 +829,7 @@ export const eventSchema = z
     dice: z.array(z.number().int().positive()).optional(),
     actorId: z.string().optional(),
     targetId: z.string().optional(),
+    itemId: z.string().optional(),
     ability: z.enum(["basic", "special", "ultimate"]).optional(),
     amount: nonnegative.optional(),
     outcome: z.enum(["critical", "dodge"]).optional(),
@@ -736,6 +840,16 @@ export const eventSchema = z
   })
   .refine((event) => {
     const { kind, dice, amount } = event;
+    if (kind === "ITEM_TRANSFER" || kind === "COIN_TRANSFER") {
+      if (!event.actorId || !event.targetId || event.actorId === event.targetId)
+        return false;
+      return kind === "ITEM_TRANSFER"
+        ? !!event.itemId && amount === undefined
+        : event.itemId === undefined &&
+            amount !== undefined &&
+            amount > 0 &&
+            amount <= 50;
+    }
     if (
       (kind === "ATTACK_D6" || kind === "ATTACK_MISS_ROLL") &&
       dice &&
@@ -816,6 +930,7 @@ const itemViewSchema = z.object({
   definitionId: z.string(),
   gear: gearSchema.optional(),
   ownerId: z.string(),
+  originId: z.string().min(1).optional(),
   name: z.string(),
   slot: equipmentSlotSchema.nullable(),
   defense: z.number(),
@@ -835,6 +950,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
   tactical: z.literal(true).optional(),
   abyss: abyssSchema.optional(),
   plan: planViewSchema.optional(),
+  roundSummary: roundSummarySchema.optional(),
   field: battlefieldSchema.optional(),
   dangerTiles: z.array(pointSchema).max(100).optional(),
   roadStop: roadStopSchema.optional(),
@@ -999,6 +1115,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
     }),
   ),
   selectedTarget: z.string().nullable(),
+  signals: z.array(mapSignalSchema).max(maxPlayers).optional(),
   storageError: z.boolean(),
 });
 
@@ -1009,6 +1126,7 @@ export const receiptSchema: z.ZodType<Receipt> = z.object({
 });
 
 export const failureSchema = z.object({
+  commandId: z.uuid().nullish(),
   code: z.string(),
   message: z.string(),
 });

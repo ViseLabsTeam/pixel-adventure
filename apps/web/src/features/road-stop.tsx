@@ -119,6 +119,46 @@ const stops: Record<
       ".gggggggggg.",
     ],
   },
+  alchemist: {
+    name: "Alquimista lunar",
+    hint: "Entregá 100 de recurso por una mezcla personal para la próxima fase.",
+    choices: [
+      ["blaze", "Brasa"],
+      ["bark", "Corteza"],
+    ],
+    art: [
+      "....gggg....",
+      "....bwwb..a.",
+      ".a..b..b....",
+      "...bw..sb...",
+      "..bw.avvsb..",
+      ".bwaavvvvsb.",
+      ".bwaavvavsb.",
+      ".bvvvvavvsb.",
+      "..bssssssb..",
+      "...bbbbbb...",
+    ],
+  },
+  raven: {
+    name: "Cuervo de la fortuna",
+    hint: "Usá una moneda para comprar la pluma o arriesgala. Si apostás, tenés un 50% de ganar dos monedas netas y un 50% de perder una.",
+    choices: [
+      ["feather", "Comprar pluma"],
+      ["toss", "Apostar"],
+    ],
+    art: [
+      "......ssss..",
+      ".....svvws..",
+      ".....ssssggg",
+      "....bsssss..",
+      "...bvvssss..",
+      "..bvvsssss..",
+      ".bvvsssss.g.",
+      "bssssss..gwg",
+      "...o.o...ggg",
+      "..oo.oo..ooo",
+    ],
+  },
 };
 const colors: Record<string, string> = {
   r: "#d94b40",
@@ -186,6 +226,51 @@ function Offer({
       !player.inventory.includes(null)) ||
     (choice === "potion" && !player.potions.includes(null));
   const onClick = () => choose(choice);
+  if (
+    choice === "blaze" ||
+    choice === "bark" ||
+    choice === "feather" ||
+    choice === "toss"
+  ) {
+    const brew = choice === "blaze" || choice === "bark";
+    const balance = player.coins ?? 0;
+    const missing = 100 - player.resource;
+    const block = brew
+      ? missing > 0 &&
+        (missing === 1 ? "Falta " : "Faltan ") + missing + " de recurso"
+      : balance < 1
+        ? "Falta 1 moneda"
+        : choice === "toss" && balance > 48 && "Monedero sin espacio";
+    const benefit = {
+      blaze: "+2 de daño",
+      bark: "+2 de armadura y resistencia mágica",
+      feather: "+2 de esquive en la próxima fase",
+      toss: "50% · +2 monedas o −1 moneda",
+    }[choice];
+    return (
+      <button
+        className="button road-trade"
+        disabled={disabled || !!block}
+        onClick={onClick}
+      >
+        <span>
+          {label}
+          <small>{benefit}</small>
+        </span>
+        <span>
+          {brew ? "100 de recurso" : "1 moneda"}
+          <small>
+            {block ||
+              (brew
+                ? "Quedan " + (player.resource - 100)
+                : choice === "toss"
+                  ? "Saldo · " + (balance + 2) + " o " + (balance - 1)
+                  : "Saldo · " + (balance - 1))}
+          </small>
+        </span>
+      </button>
+    );
+  }
   if (
     choice !== "weapon" &&
     choice !== "chest" &&
@@ -293,7 +378,11 @@ export function RoadStop({
         <div className="road-offer" aria-live="polite">
           {result ? (
             <strong data-bite={player.boon === "bite"}>
-              {player.boon === "bite" ? "✦ " : "✓ "}
+              {result.choice === "toss"
+                ? "D2 · "
+                : player.boon === "bite"
+                  ? "✦ "
+                  : "✓ "}
               {result.result}
               {rune &&
                 (result.choice === "weapon" || result.choice === "chest") && (
@@ -307,8 +396,13 @@ export function RoadStop({
             </strong>
           ) : (
             <>
-              {(stop.kind === "smith" || stop.kind === "merchant") && (
+              {(stop.kind === "smith" ||
+                stop.kind === "merchant" ||
+                stop.kind === "raven") && (
                 <span className="road-balance">{coins(player.coins ?? 0)}</span>
+              )}
+              {stop.kind === "alchemist" && (
+                <strong>Recurso actual · {player.resource}</strong>
               )}
               <p>{hint}</p>
               {game.tactical &&

@@ -10,8 +10,8 @@ export interface Council {
   result?: "passed" | "declined" | "won" | "lost";
 }
 
-// La parada (D6) y la inscripción del primer cofre (D3) ya se sortearon
-// en el servidor. Rotar las 18 combinaciones evita una tirada extra.
+// La parada (D8 táctico o D6 clásico) y la inscripción del primer cofre
+// (D3) ya se sortearon en el servidor. Rotarlas evita una tirada extra.
 export function offerCouncil(game: Game, stopIndex: number, item: Item) {
   const stop = game.roadStop;
   if (!stop || game.dungeon?.claimed.length !== 1 || stop.council) return;
@@ -105,6 +105,7 @@ function settle(game: Game, council: Council, dice: Dice, content: Content) {
       );
       for (const p of game.players) {
         const gear = prize(game, p.id)?.gear;
+        if (!gear && game.dungeon!.absent?.includes(p.id)) continue;
         requireRule(gear, "INCOMPATIBLE_SAVE", "Falta el premio del pacto.");
         gear.cursed = true;
         gear.rarity = "legendary";
@@ -205,7 +206,13 @@ export function validateCouncil(game: Game, stopIndex: number) {
   if (c.kind === "curse" && c.result === "passed") check(d.cursedRooms);
   for (const id of d.claimed) {
     const item = prize(game, id);
-    if (c.kind === "curse" && !c.result) check(item?.gear);
+    if (c.kind === "curse" && !c.result)
+      check(
+        item
+          ? item.ownerId === id && item.gear
+          : d.absent?.includes(id) &&
+              game.players.find((p) => p.id === id)?.inventory.every(Boolean),
+      );
     if (item)
       check(
         !!item.gear?.cursed === (c.kind === "curse" && c.result === "passed"),

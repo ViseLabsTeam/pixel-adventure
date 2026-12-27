@@ -21,6 +21,15 @@ const blade = (
 );
 
 const icons = {
+  journal: (
+    <>
+      <path fill="#b57140" d="M2 1h11v1h1v13H2v-1H1V2h1Z" />
+      <path fill="#ffe5a0" d="M2 2h10v1H2zm0 11h10v1H2Z" />
+      <path fill="#4d948c" d="M4 3h10v9H4z" />
+      <path fill="#fdda75" d="M8 4h2v2h2v2h-2v2H8V8H6V6h2Z" />
+      <path fill="#fb6e5b" d="M10 11h2v5h-1v-1h-1Z" />
+    </>
+  ),
   swords: (
     <>
       {blade}

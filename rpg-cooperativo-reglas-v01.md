@@ -35,10 +35,13 @@ La elección se conserva durante las nueve salas y al recuperar la partida. Las 
 
 | Dificultad | Refuerzos por sala | Vida sobre el ajuste del grupo | Daño adicional | Condición de derrota |
 | --- | ---: | ---: | ---: | --- |
+| Historia | 0 | 75 % | −2 | Cae todo el grupo |
 | Normal | 0 | 100 % | 0 | Cae todo el grupo |
 | Difícil | 1 | 100 % | 0 | Cae todo el grupo |
 | Descabellado | 1 | 125 % | +3 | Cae todo el grupo |
 | Hardcore | 1 | 125 % | +3 | Cae un héroe |
+
+Historia está disponible en campaña y laboratorio. Conserva el aura y las trampas de Normal. La reducción de 2 al daño se aplica una sola vez, incluso en la sala introductoria. El Abismo conserva su selección de dificultades para las clasificaciones.
 
 Los refuerzos se suman también a las salas de jefe y a la escolta real. Las cantidades, porcentajes y bonos son parámetros de prueba. El modo Hardcore comparte la formación y la fuerza rival de Descabellado. Si un héroe llega a 0 PV, termina la partida en ese momento, aunque aún queden aliados en pie o haya caído el último enemigo.
 
@@ -321,7 +324,7 @@ En la [expedición por fases](#expedición-por-fases-en-la-demo) sin muerte perm
 - Las probabilidades descritas como 33 %, 33 % y 33 % se interpretan como tres resultados equiprobables de un tercio cada uno, para sumar el 100 %.
 - Botín posible: pociones, armas, piezas de armadura y otros ítems por definir.
 - Consecuencias negativas posibles: mímico, serpiente, trampa y otras por definir.
-- Los jugadores pueden pasarse objetos entre ellos.
+- Los jugadores pueden pasarse objetos entre ellos. En la demo 0.3 pueden [compartir objetos y monedas](docs/eventos-botin.md#compartir-entre-viajeros) en los descansos de campaña y del Abismo, antes de marcarse como listos. En ese momento la entrega no exige distancia ni gasta acción.
 - Cada instancia de objeto es única; no puede duplicarse.
 - Un personaje solo puede recibir y tener en su bolsa o equipo objetos compatibles con su clase. No puede recoger, conservar ni equipar objetos exclusivos de otra clase; la restricción también se aplica al botín, recompensas y futuras transferencias. Por ejemplo, un paladín no puede tener arcos de arquera ni botas de mago. Confirmado por el responsable el 20/10/2026.
 - Bolsa de cuatro espacios, más cuatro ranuras de equipo: casco, pechera, arma y botas. En el inventario, el casco queda arriba de la pechera, el arma a su derecha y las botas debajo.
@@ -351,7 +354,7 @@ En mapa abierto, del nivel 2 al 6, cada personaje obtiene además una [recompens
 - Cantidad, calidad y tabla del botín bueno entregado automáticamente tras limpiar la sala.
 - Reparto del botín automático y tratamiento de un inventario lleno.
 - Tablas y balance definitivos dentro del armamento y las pociones; la demo usa armas compatibles y pociones comunes del catálogo.
-- Si abrir un cofre y transferir objetos consumen una acción, y desde qué distancia se realizan.
+- Costos y distancias definitivos para abrir cofres y transferir objetos fuera del descanso.
 
 ## 11. Salas, stages, progresión y final
 

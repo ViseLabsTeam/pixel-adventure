@@ -1,5 +1,90 @@
 # Estado y verificación del MVP
 
+## Umbral 1.0 · 26 y 27 de diciembre de 2026
+
+La [versión 1.0](../README.md#novedades-de-la-versión-10) reúne el diario local por clase, las opciones de lectura y contraste, Historia en campaña y laboratorio, dos encuentros y dos objetivos de grupo. En el mapa abierto, la planta `object-5` pasó de (−20, 16) a (−20, 14) en el catálogo para nuevas partidas. El validador recorre las casillas conectadas desde la aparición inicial y exige acceso a cada interactuable. La portada vuelve a incluir el WebP del castillo.
+
+En Windows, `pnpm check` pasó tipos, 1.147 pruebas en 120 archivos, contenido y formato. La [prueba de campaña](../packages/core/src/tactical-balance.test.ts) serializó y validó las transiciones de nueve salas, 18 cofres, ocho votaciones, el cierre de las Forjas, el duelo y la revancha. Usó enemigos preparados y tiradas controladas. En el [Abismo](../packages/core/src/abyss.test.ts) se comprobaron las misiones de las oleadas 6 y 7 y el rechazo de progresos adelantados o heredados.
+
+Para A09 y A12 se compararon los datos recibidos por la mesa y dos controles del protocolo. En un descanso preparado sobre PostgreSQL de prueba, un héroe con 7 PV abrió su cofre, cambió el equipo y compró Brasa. Después de reiniciar el servidor compilado y recuperar la mesa, se conservaron los PV, identidad y ubicación de los objetos, posiciones, puestos, fase y ventaja. También se recuperaron una orden privada pendiente y el resumen de dos apoyos en campaña Historia y Abismo Normal tras reinicios separados.
+
+En la [prueba de encuentros](../apps/server/tests/plan-persistence.test.ts) se enviaron dos copias concurrentes de la misma orden al Cuervo y al Alquimista. Ambas recuperaron un solo recibo por compra, con un solo cambio de saldo o de recurso. Antes del resultado de la votación, el pasaje secreto permaneció oculto en la vista del otro jugador. Pasaron las 322 pruebas de integración en 22 archivos con PostgreSQL 18.7 aislado.
+
+En tres partidas de prueba se abrieron controles de Edge a 320 × 568. Se compraron Brasa y la pluma, y al recargar se conservó una sola compra en cada descanso. En una derrota preparada se comprobó que el diario conservara una sola entrada tras recargar, con la marca personal de daño. Se canceló el borrado y después se confirmó. El historial no contenía nombres, código de mesa, token ni identificador del compañero.
+
+Pasó `pnpm build`. Con la compilación se completaron 15 recorridos de Playwright en Edge, entre ellos el [inicio y el diario](../tests/e2e/home.spec.ts), el tutorial, el laboratorio, las órdenes simultáneas, las señales, el resumen y la mesa con seis controles. Se repitieron los tres casos de inicio tras ajustar el menú del diario.
+
+Para A15, en WebKit para Windows pasaron los tres casos de inicio y, al repetir el [tutorial](../tests/e2e/training.spec.ts) por separado, sus dos tamaños de pantalla. En un control táctil emulado de 320 × 568 con alto contraste y fuente del sistema, un segundo jugador envió una señal de peligro. Se verificaron la marca, el movimiento, el blanco, la probabilidad de impacto y el comprobante privado sin desborde horizontal. Al detener la ruleta, la mesa recibió el resumen de la primera ronda. En este recorrido se usaron clientes del protocolo para la mesa y el otro jugador. Queda probar en teléfonos físicos y en Safari.
+
+En las primeras ejecuciones con tres vistas simultáneas y dos controles WebKit, la automatización agotó el tiempo de la prueba en la fase de órdenes o al intentar frenar la ruleta. El [recorrido de combate](../tests/e2e/battle-plan.spec.ts) con las tres vistas en WebKit pasó en 51 segundos con movimiento reducido, audio apagado y mesa de 1024 × 680. También pasó al repetir por separado la prueba original con los ajustes predeterminados. Se mantuvieron los tiempos de juego del servidor.
+
+### Comparación de dificultad
+
+Se ejecutó la [muestra de balance](../scripts/balance-sample.ts) en Normal e Historia con las mismas semillas. Son 42 formaciones por tamaño, dificultad y estrategia en la primera sala, 840 combates en total. Los valores indican victorias.
+
+| Viajeros | Normal con aciertos, sin esquivar | Historia con aciertos, sin esquivar | Normal al azar | Historia al azar |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 27 | 32 | 1 | 3 |
+| 3 | 18 | 20 | 0 | 1 |
+| 4 | 22 | 29 | 2 | 2 |
+| 5 | 24 | 28 | 0 | 0 |
+| 6 | 22 | 27 | 0 | 1 |
+| Total sobre 210 | 113 | 136 | 3 | 7 |
+
+En cada dificultad una simulación con cuatro héroes y ruleta al azar alcanzó el límite de 25 rondas. Falta medir la dificultad con personas en partidas completas.
+
+## Umbral 0.4 · 26 de diciembre de 2026
+
+El celular muestra la [orden elegida](combate-simultaneo.md) junto a la confirmación y el comprobante privado durante la espera. Los [avisos](avisos-combate.md) indican peligro, oportunidades de auxilio, ausencias y vencimientos. En la mesa se puede consultar el [resumen de la última ronda](resumen-ronda.md) sin pausar la partida.
+
+En Windows, `pnpm check` pasó tipos, 1.125 pruebas en 118 archivos, contenido y formato. Sigue la advertencia conocida de la planta `object-5` del mapa de prueba. `pnpm test:integration` pasó 315 pruebas en 22 archivos con PostgreSQL 18.7 aislado. La [prueba de persistencia](../apps/server/tests/plan-persistence.test.ts) comprobó que el contador en curso permanece privado, que la mesa recibe el resumen después de la animación y que repetir una orden de apoyo devuelve el mismo recibo sin duplicar resultados.
+
+En campaña y en Abismo se reinició dos veces el servidor compilado con bases de prueba independientes y dos controles conectados. En el primer reinicio se recuperó una orden pendiente de Impulsar visible solo para el emisor, con el mismo tiempo, inventario, misión y formación. Tras reanudar y ejecutar también Proteger, se pausó la segunda ronda. En el siguiente reinicio se recuperó el resumen de la primera ronda con un apoyo por viajero. Solo la mesa recibió el resumen.
+
+Pasó `pnpm build`. Sobre la compilación pasaron ocho recorridos de Playwright en Edge con dos, cuatro, cinco y seis controles. Se verificaron la [selección de blanco y el comprobante](../tests/e2e/battle-plan.spec.ts), los [avisos de desconexión y vencimiento, las señales y el detalle de ronda](../tests/e2e/cooperation.spec.ts), el [derribo de muros](../tests/e2e/battlefield.spec.ts) y la [mesa llena con rechazo del séptimo control](../tests/e2e/table-hud.spec.ts). El control se probó a 320 × 568, 360 × 740 y 390 × 844 en emulación. Queda probar en teléfonos físicos.
+
+## Umbral 0.3 · 26 de diciembre de 2026
+
+Las [novedades de cooperación](../README.md#novedades-de-la-versión-03) incluyen entregas de objetos y monedas, señales, apoyo, dos técnicas de pareja y [cinco misiones secundarias](misiones.md). En mesas nuevas cada clase tiene equipo exclusivo. Entre clases se comparten pociones, tónicos y elixires. Falta definir transferencias fuera del descanso.
+
+En Windows, `pnpm check` pasó tipos, 1.112 pruebas en 116 archivos, validación de contenido y formato. Continúa la advertencia conocida de la planta `object-5` del mapa de prueba. `pnpm test:integration` pasó 314 pruebas en 22 archivos con PostgreSQL 18.7 aislado. La [prueba de persistencia](../apps/server/tests/plan-persistence.test.ts) confirmó una sola entrega al repetir una petición, rechazó un gasto concurrente del mismo saldo y recuperó el recibo anterior. Las [pruebas de apoyo](../apps/server/tests/assist-save.test.ts) cubren privacidad y restauración en campaña y Abismo.
+
+En una sala de tesoro preparada para la prueba, dos controles emulados de Edge transfirieron dos monedas y una poción antes de abrir el cofre. Se comprobó el saldo y la misma instancia de poción tras recargar el control receptor. Se revisaron los diálogos de confirmación a 320 × 568. Las pruebas de navegador usan emulación. Queda la validación en teléfonos físicos.
+
+Tras `pnpm build`, se pausó una campaña con una orden de Impulsar y se reinició el servidor compilado en un proceso de prueba sobre una base separada. Al recuperar la mesa y reconectar los dos controles, se conservaron misión, posiciones, inventarios y tiempo restante. Solo el emisor pudo ver su orden pendiente. La señal anterior quedó descartada. En otra prueba con Edge se interrumpió el WebSocket de un celular y se desconectó su contexto de red. La marca desapareció en 7,03 segundos y la reconexión mantuvo la revisión.
+
+Sobre la compilación final pasaron cinco recorridos de Playwright en Edge. Se comprobó el [combate simultáneo](../tests/e2e/battle-plan.spec.ts), la [coordinación con señales, Proteger e Impulsar](../tests/e2e/cooperation.spec.ts) a 320 × 568 y 390 × 844 y la [mesa con cuatro, cinco y seis controles](../tests/e2e/table-hud.spec.ts). Se revisaron las capturas de selección de señal, tablero marcado, ataque y apoyo.
+
+## Umbral 0.2 · 26 de diciembre de 2026
+
+Las [novedades](../README.md#novedades-de-la-versión-02) abarcan las rondas de práctica, las ausencias entre combates, la reconexión y el balance de las salas nuevas. Las cifras y restricciones anteriores se conservan más abajo como registro histórico.
+
+En Windows, `pnpm check` pasó tipos, 1.078 pruebas en 111 archivos, contenido y formato con dos procesos de prueba. Persiste la advertencia previa de la planta `object-5` en el mapa abierto. El [tutorial de rondas simultáneas](../tests/e2e/training.spec.ts) se recorrió en Edge a 320 × 568 y 390 × 844, incluido el voto en ambos sentidos. Son tamaños emulados. Quedan por medir alcance del pulgar y rendimiento en Android e iOS físicos.
+
+`pnpm build` compiló la web y el servidor. `pnpm test:integration` pasó las 311 pruebas de 21 archivos con PostgreSQL 18.7 aislado. En otra base de prueba se detuvo el servidor compilado con una partida pausada y dos controles. Al reiniciar y recuperar por código se conservaron la revisión, el saldo del reloj, los personajes y puestos, el inventario, el equipo, las órdenes y la formación. Se pudo reanudar la partida.
+
+En Edge a 1280 × 720, sobre una sala del tesoro preparada en la base de prueba, se verificaron la cancelación, el cierre del diálogo cuando vuelve el jugador y la confirmación tras una segunda desconexión. Al recargar se mantuvo una sola revisión nueva. Las [pruebas del tesoro](../apps/server/tests/treasure-save.test.ts) cubren el cofre ya abierto, voto emitido, inventario lleno y la maldición de los premios efectivamente entregados.
+
+En una prueba local de 300 segundos con el SDK de Colyseus, una mesa y seis controles, se alternaron 18 desconexiones de 15 segundos con la partida en pausa. En cada ciclo se comprobó la presencia de cinco y luego seis viajeros, los identificadores, los puestos y clases, la salud del servidor y la nueva revisión compartida tras reanudar. Las 18 vueltas terminaron sin errores. La conexión desde la solicitud de sala hasta recuperar la presencia completa tardó entre 185 y 2.862 ms. Esta medición cubre el transporte local en una sola máquina.
+
+En la primera ejecución compartida con otros procesos de prueba, los recorridos de dos y cuatro jugadores en Edge agotaron sus plazos. Se repitió la selección de Playwright sobre la web compilada, con un solo trabajador y sin grabar trazas. Pasaron los seis recorridos en 4,8 minutos, con [combate de dos jugadores](../tests/e2e/battle-plan.spec.ts), [mesas de cuatro, cinco y seis](../tests/e2e/table-hud.spec.ts) y los dos tamaños de tutorial. Al desconectar el sexto control, la mesa pausó la partida. El mismo control recuperó su personaje, los seis volvieron al combate y el servidor respondió a la comprobación de salud.
+
+### Muestra de combate
+
+Se compararon 42 formaciones por tamaño de equipo, con las mismas semillas, antes y después del [ajuste de la 0.2](combate-dungeon.md#dificultad-según-el-grupo). La [simulación](laboratorio.md#compará-el-balance-de-la-primera-sala) usa la primera sala del patio en Normal, con trampas y plantillas de laboratorio sin variantes.
+
+| Héroes | Victorias anteriores con acierto y golpe recibido | Victorias 0.2 con acierto y golpe recibido | Victorias 0.2 con ruleta al azar |
+| ---: | ---: | ---: | ---: |
+| 2 | 18 | 27 | 1 |
+| 3 | 8 | 18 | 0 |
+| 4 | 11 | 22 | 2 |
+| 5 | 15 | 24 | 0 |
+| 6 | 11 | 22 | 0 |
+
+Con aciertos garantizados y sin esquives se pasó de 63 a 113 victorias en 210 combates. Con ruleta al azar se pasó de 0 a 3 sobre 210. La segunda política deja la puntería al azar. Falta contrastar ambas muestras con personas que apunten y esquiven, sobre todo en grupos de cinco y seis.
+
+## Historial de la demo 0.1
+
 Revisión: **7 de noviembre de 2026**. Entrega: demo 0.1.0 en el árbol de trabajo, sin commit creado por el agente. Este registro distingue la demo solicitada de la aventura completa; ver [contrato](demo.md) y [brief](../rpg-cooperativo-brief-mvp.md).
 
 ## Exploración, cofres y goblin arquero — 07/11/2026
@@ -29,7 +114,7 @@ Los logs del servidor aún registran `turn_timer_storage_error` intermitente al 
 | Docker          | PostgreSQL 18, backend Node 24 y web Nginx construidos y levantados; base y backend saludables.                                                                          |
 | Assets          | 37 imágenes fuente centralizadas, retratos, dados y spritesheets derivados; guerrero W/S, arquera y goblin integrados.                                                   |
 | Pruebas         | Motor, PostgreSQL y navegador; resultados y límites de cada iteración abajo.                                                                                             |
-| Pendientes      | Ajustar objetos menores del escenario, recursos ausentes, balance, habilidades, aventura, percepción, stages, reglas definitivas de altares, transferencias, CI y dispositivos físicos.        |
+| Pendientes      | Ajustar objetos menores del escenario, recursos ausentes, balance, habilidades, aventura, percepción, stages, reglas definitivas de altares y entregas fuera del descanso, CI y dispositivos físicos. |
 
 ## Partículas y sonidos de la mesa — 27–28/10/2026
 
@@ -151,7 +236,7 @@ Se comprobaron rutas de Markdown y se actualizaron reglas, brief, arquitectura, 
 - Ampliar recuperación con salud/equipo modificados y fallo exactamente durante commit.
 - Completar recursos ausentes manteniendo W → arriba y S → abajo para el paladín; cerrar orientaciones verticales del resto y las habilidades del mago.
 - Definir estadísticas y habilidades definitivas antes de sustituir los fixtures.
-- Continuar la aventura: percepción, botín de exploración, transferencias, stages, altares y revelación final del guía.
+- Continuar la aventura con percepción, botín de exploración, entregas fuera del descanso, stages, altares y revelación final del guía.
 - Agregar CI, reglas automáticas de importaciones, limpieza de sesiones/salas y procedimiento de backup antes de operación pública.
 
 ## Segunda iteración: recursos y mesa ampliada

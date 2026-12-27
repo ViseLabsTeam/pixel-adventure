@@ -19,6 +19,7 @@ export function enableAbyss(game: Game) {
       !game.players.length &&
       game.tactical &&
       game.dungeon?.room === 1 &&
+      game.dungeon.challenge !== "historia" &&
       game.stage === 1 &&
       !game.abyss,
     "WRONG_PHASE",
@@ -53,6 +54,7 @@ export function validateAbyss(g: Game) {
   check(
     a &&
       d &&
+      d.challenge !== "historia" &&
       g.tactical &&
       !g.labDamage &&
       !g.roadStop &&
@@ -91,7 +93,11 @@ export function validateAbyss(g: Game) {
     );
     votes.add(v.playerId);
   }
-  if (a.wave % 10 === 0 && d.ready.length) check(votes.size === seats.size);
+  if (a.wave % 10 === 0 && d.ready.length)
+    check(
+      votes.size > 0 &&
+        (d.ready.every((id) => d.absent?.includes(id)) || ballotComplete(g)),
+    );
   const used = new Set<string>();
   for (const buy of a.purchases) {
     check(
@@ -214,6 +220,18 @@ export function abyssVote(g: Game, p: Player, choice: Curse) {
   });
 }
 
+function ballotComplete(g: Game) {
+  const votes = g.abyss!.votes;
+  return (
+    votes.length > 0 &&
+    g.players.every(
+      (p) =>
+        g.dungeon!.absent?.includes(p.id) ||
+        votes.some((v) => v.playerId === p.id),
+    )
+  );
+}
+
 // Pluralidad. A igualdad de votos decide el primer asiento que eligió
 // una de las opciones empatadas, sin depender de la latencia de los controles.
 function verdict(g: Game) {
@@ -235,9 +253,11 @@ export function readyWave(g: Game, p: Player, content: Content) {
   const a = g.abyss!;
   const d = g.dungeon!;
   requireRule(
-    a.wave % 10 !== 0 || a.votes.length === g.players.length,
+    a.wave % 10 !== 0 ||
+      ballotComplete(g) ||
+      (d.absent?.includes(p.id) && a.votes.length > 0),
     "WRONG_PHASE",
-    "Toda la compañía debe votar.",
+    "Faltan votos de la compañía.",
   );
   d.ready.push(p.id);
   addEvent(g, "READY", p.name + " está listo.", undefined, { actorId: p.id });

@@ -5,8 +5,9 @@ import type { Game, Player } from "./index";
 export function strikePower(game: Game, player: Player) {
   const base = player.stats.damageMultiplier ?? 1;
   if (!game.tactical) return base;
-  if (player.classId === "mage" || player.classId === "necromancer")
-    return base * 0.85;
+  if (player.classId === "mage")
+    return base * (game.dungeon?.balance === 2 ? 0.95 : 0.85);
+  if (player.classId === "necromancer") return base * 0.85;
   if (player.classId === "archer" || player.classId === "bard")
     return base * 0.9;
   return base;

@@ -1,8 +1,28 @@
 # Demo implementada: contrato y políticas de prueba
 
-Revisión: 21 de diciembre de 2026. Versión de aplicación 0.1.0, reglas de demo `0.5-demo`, contenido `prototype-content-0.3.0`, formato de guardado `2`. Ver [arranque](../README.md) y [evidencia](estado-mvp.md).
+Revisión del 26 de diciembre de 2026. Versión de aplicación 1.0.0, reglas de demo `0.5-demo`, contenido `prototype-content-0.3.0`, formato de guardado `2`. Ver [arranque](../README.md) y [evidencia](estado-mvp.md).
 
 ## Flujo disponible
+
+### Campaña y controles en la versión 1.0
+
+En la portada podés abrir el [diario del viajero](diario.md) y elegir **Historia** para jugar la campaña con enemigos que tienen un 25 % menos de vida y hacen 2 puntos menos de daño directo. También podés comparar la dificultad en el [laboratorio](laboratorio.md#compará-el-balance-de-la-primera-sala). Al cambiar de Historia al Abismo, la selección vuelve a Normal.
+
+En las Forjas y en el Abismo, las nuevas [misiones](misiones.md) cuentan dos apoyos ejecutados o dos esquives del grupo. Las salas que ya estaban guardadas conservan el objetivo original. En el descanso de campaña pueden aparecer el Alquimista lunar y el Cuervo de la fortuna.
+
+El diario de cada control muestra récords por clase, medallas y doce desenlaces recientes. El diario y las [preferencias de lectura](accesibilidad.md) se guardan en ese navegador. En dispositivos compartidos cualquiera con acceso al mismo perfil puede consultarlos. La recuperación de la mesa conserva la partida del servidor y el equipo de sus viajeros.
+
+### Combate en la versión 0.4
+
+En campaña y Abismo, el control muestra el detalle de la [orden elegida](combate-simultaneo.md) antes de confirmarla y el comprobante privado durante la espera. Los [avisos](avisos-combate.md) usan el plazo común y la información visible. El servidor conserva las decisiones automáticas por vencimiento.
+
+La mesa muestra un [resumen por ronda](resumen-ronda.md) mientras el grupo elige la próxima jugada y al terminar el encuentro. Las salas antiguas incorporan el recuento al iniciar su próxima ronda completa.
+
+### Cooperación en la versión 0.3
+
+Durante la planificación, los celulares pueden [señalar en el mapa](combate-simultaneo.md#señales-en-el-mapa) y enviar [órdenes de apoyo](combate-simultaneo.md#apoyar-a-un-compañero). La orden se mantiene privada hasta su resolución. Las señales se comparten de inmediato y caducan sin alterar el guardado.
+
+Las [misiones secundarias](misiones.md) y las [técnicas de pareja](elite-combos.md#técnicas-de-pareja) se resuelven en el servidor. Al ganar, los jugadores pueden [compartir objetos y monedas](eventos-botin.md#compartir-entre-viajeros) durante el descanso. Las clases son únicas en las mesas nuevas y cada pieza de equipo pertenece a una sola clase. Entre clases distintas se pueden entregar pociones, tónicos y elixires.
 
 ### Expedición por fases
 
@@ -56,6 +76,8 @@ En cada sala de tesoro salvo la última, el servidor sortea un encuentro común 
 | Fogata | Ganá 2 de armadura y resistencia mágica durante la próxima fase. |
 | Santuario misterioso | Acuerden una bendición para la próxima fase. La primera elección otorga a todo el grupo 2 de daño adicional o 2 de esquive. |
 | Cofre mimético | Con espacio en la bolsa, tocá **Arriesgarme**. Tenés un 50 % de probabilidad de conseguir un arma legendaria de tu clase. Una mordida te cuesta hasta dos monedas y te deja con el 45 % de vida al entrar a la próxima fase. |
+| [Alquimista lunar](eventos-botin.md#alquimista-lunar-y-cuervo-de-la-fortuna) | En rondas simultáneas, entregá 100 de recurso por 2 de daño o 2 de armadura y resistencia mágica durante la próxima fase. |
+| [Cuervo de la fortuna](eventos-botin.md#alquimista-lunar-y-cuervo-de-la-fortuna) | En rondas simultáneas, comprá 2 de esquive para la próxima fase por una moneda o arriesgá una moneda para ganar dos netas con un 50 % de probabilidad. |
 
 La tabla describe las expediciones nuevas. Los [pactos de grupo](eventos-botin.md) pueden reducir aún más tu vida. En guardados anteriores, el pacto personal y la mordida mantienen el 75 % de vida inicial y la mordida no quita monedas.
 
@@ -170,7 +192,7 @@ Ambos personajes usan daño mágico. Para lanzar una habilidad elegí un enemigo
 
 | Clase | Básico y pasiva | Especial · 100 | Ulti · 300 |
 | --- | --- | --- | --- |
-| Druida · Elyra | **Espina silvestre** activa **Brote vital**. Quien más vida haya perdido en puntos recupera hasta 4 PV. Puede ser Elyra. | **Raíces ancestrales** impide moverse durante una fase enemiga. El blanco aún puede atacar a alguien a su alcance. | **Florecer eterno** daña a un enemigo y cura hasta 12 PV a cada personaje vivo del tablero, incluida Elyra. |
+| Druida · Elyra | **Espina silvestre** activa **Brote vital**. Quien más vida haya perdido en puntos recupera hasta 4 PV. Puede ser Elyra. | **Raíces ancestrales** impide moverse durante una fase enemiga. El blanco aún puede atacar a alguien a su alcance. Con el [balance 0.2](combate-dungeon.md#dificultad-según-el-grupo), causar daño también cura hasta 6 PV a quien más vida le falte. | **Florecer eterno** daña a un enemigo y cura hasta 12 PV a cada personaje vivo del tablero, incluida Elyra. |
 | Bardo | **Nota punzante** activa **Compás compartido**. El compañero con menos recurso recupera hasta 25 puntos. | **Himno de valor** restaura hasta 75 puntos de recurso a cada compañero vivo del tablero. | **Acorde de trueno** daña al objetivo y a los enemigos en sus ocho casillas vecinas con trayectoria libre desde él. Los que reciben daño pierden el ataque de una fase, pero pueden moverse. El acorde conserva un aturdimiento más largo de Superconducción del mago. |
 
 En los empates de las pasivas tiene prioridad el primer personaje en el orden de turno. Los apoyos respetan los máximos de vida y recurso, excluyen a quienes cayeron o salieron del tablero y nunca restauran la propia Inspiración del bardo.
@@ -417,11 +439,13 @@ Después del commit, el aviso de actualización de campaña dispara una sola dif
 
 El registro de salas y la promesa de creación por campaña mantienen una sala por proceso. La creación pública directa está bloqueada; solo el endpoint autenticado puede crearla. **El despliegue soportado es un único backend**; no escalar réplicas sin diseñar exclusión distribuida. La base es la autoridad durable; las salas solo mantienen presencia y selección visual. El guardado se valida con Zod antes de cargar y se rechaza si las versiones no coinciden.
 
+La web espera el primer estado válido de la campaña antes de habilitar órdenes. Si se corta la conexión, espacia los reintentos de uno a quince segundos. Una sesión reemplazada deja de reintentarlo. El servidor vuelve a comprobar las sesiones de los destinatarios en una consulta por actualización. Tras un minuto sin clientes puede liberar salas sin reloj pendiente y recuperarlas desde PostgreSQL cuando vuelva el grupo.
+
 Los comandos pendientes se conservan en sessionStorage para conciliar tras recarga. La última sesión se guarda localmente para volver desde el dispositivo. Los códigos de recuperación no forman parte del estado público. Reasociar conserva personaje e inventario y revoca el token anterior al canjear el código.
 
 ## Límites de esta entrega
 
-Sin cuentas, alojamiento público permanente, TLS propio configurado, backups/restauración operativa, limpieza programada de campañas o salas inactivas, múltiples réplicas ni CI. El acceso online de prueba depende de un túnel HTTPS temporal hacia la misma web, API y WebSocket; deja de funcionar cuando se detiene el túnel. Sin pruebas físicas Android/iOS ni mediciones de latencia/FPS. El Santuario tiene animaciones propias para sus cinco tipos de enemigos. Siguen pendientes las orientaciones definitivas y el audio narrativo.
+Sin cuentas, alojamiento público permanente, TLS propio configurado, backups/restauración operativa, limpieza programada de campañas o salas inactivas, múltiples réplicas. El [CI del repositorio](../.github/workflows/viselabs-ci.yml) valida los PR a master. El acceso online de prueba depende de un túnel HTTPS temporal hacia la misma web, API y WebSocket; deja de funcionar cuando se detiene el túnel. Sin pruebas físicas Android/iOS ni mediciones de latencia/FPS. El Santuario tiene animaciones propias para sus cinco tipos de enemigos. Siguen pendientes las orientaciones definitivas y el audio narrativo.
 
 El Anfitrión es el guía visible. La decisión narrativa de que sea el villano final queda documentada en las reglas, sin textos de revelación ni encuentro final en el cliente actual.
 
@@ -429,7 +453,7 @@ El Anfitrión es el guía visible. La decisión narrativa de que sea el villano 
 
 El mapa de la mesa ocupa toda la ventana. Una franja superpuesta arriba reúne las tarjetas de personajes con vida y recurso, el actor activo, la ronda, los segundos restantes y las casillas de movimiento. Las tarjetas se compactan al aumentar el grupo; si no caben con un tamaño legible, la franja permite desplazamiento horizontal. Abajo a la izquierda, la crónica deja visibles las dos acciones recientes en orden temporal, con texto ligeramente translúcido: omite avisos de incorporación, narración inicial y cambio de turno; el D20 pendiente aparece hasta que el ataque completo lo sustituye. Los pasos individuales no generan entradas. El menú compacto ofrece invitación, recuperación de controles, configuración, salida, revisión de guardado y leyenda. Las tiradas mantienen su tarjeta animada debajo de la franja superior. El móvil conserva la ficha sin tablero.
 
-Valores temporales aceptados por el responsable: capacidad 300, inicio 100, básico +100 incluso al fallar, poción +100 (tope 300), especial cuesta 100 y ulti 300 incluso al fallar. Un comando inválido no consume ni tira dados. Todos los ataques gastan la acción y respetan alcance y obstáculos. Multiplicadores de daño: paladín 0,65; guerrero 1; mago 1,35; arquera 1,2. Los multiplicadores de prueba de la druida y del bardo son 1,05 y 0,95 respectivamente. El nigromante tiene un multiplicador base de 1. En rondas tácticas, tanto el mago como el nigromante aplican un factor de 0,85 al daño directo y reciben un 25 % adicional en los golpes y trampas. Especial multiplica por 1,5 y ulti por 2,5 antes del redondeo y defensa. Nombres y efectos no son habilidades definitivas.
+Valores temporales aceptados por el responsable: capacidad 300, inicio 100, básico +100 incluso al fallar, poción +100 (tope 300), especial cuesta 100 y ulti 300 incluso al fallar. Un comando inválido no consume ni tira dados. Todos los ataques gastan la acción y respetan alcance y obstáculos. Multiplicadores de daño: paladín 0,65; guerrero 1; mago 1,35; arquera 1,2. Los multiplicadores de prueba de la druida y del bardo son 1,05 y 0,95 respectivamente. El nigromante tiene un multiplicador base de 1. En rondas tácticas, el mago y el nigromante reciben un 25 % adicional en los golpes y trampas. El nigromante aplica un factor de 0,85 al daño directo. El mago aplica 0,95 en campaña y laboratorio desde el [ajuste de la 0.2](combate-dungeon.md#dificultad-según-el-grupo) y conserva 0,85 en el Abismo y en salas anteriores. Especial multiplica por 1,5 y ulti por 2,5 antes del redondeo y defensa. Nombres y efectos no son habilidades definitivas.
 
 Las barras de recurso se dividen en tercios. El paladín usa Fe dorada, el guerrero Furia roja, el mago Maná celeste, la arquera Enfoque verde claro, la druida Savia turquesa, el bardo Inspiración ámbar y el nigromante Ánima violeta.
 

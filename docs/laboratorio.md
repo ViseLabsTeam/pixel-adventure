@@ -48,6 +48,19 @@ Este escenario permite probar al [Nigromante](demo.md#nigromante) desde la prime
 3. Buscá **Golpe espectral** en el informe. El goblin cae y su espíritu golpea al centinela. Le quedan dos rondas de vínculo. El daño real del primer golpe contra el goblin se limita a los PV que tenía.
 4. Tocá **Volver un paso** y probá **Ulti · Legión de ultratumba** sobre E4. Revisá qué rivales alcanza la cruz. Si eliminás a todos con el golpe directo, la práctica termina sin invocaciones.
 
+## Compará el balance de la primera sala
+
+Desde la raíz del proyecto, ejecutá estos comandos para comparar el patio en Normal e Historia.
+
+| Dificultad | Comando |
+| --- | --- |
+| Normal | `node --import tsx scripts/balance-sample.ts` |
+| Historia | `node --import tsx scripts/balance-sample.ts --historia` |
+
+La [muestra reproducible](../scripts/balance-sample.ts) rota las siete clases en 42 formaciones por tamaño de grupo, de dos a seis héroes. Ambos comandos usan las mismas semillas, trampas activadas, posiciones de campaña y plantillas del laboratorio. Cada ejecución simula 420 combates en total, 210 por política de ruleta. El proceso corre localmente y no crea campañas.
+
+Compará por separado las victorias, rondas y combates que alcanzan el límite con cada política de ruleta. El modo de aciertos garantizados permite aislar cambios de daño, curación y resistencia. El modo al azar modela una aguja detenida sin apuntar. Para orientar el [balance de las salas](combate-dungeon.md#dificultad-según-el-grupo) todavía hace falta observar el desempeño de grupos humanos.
+
 ## Probá el terreno
 
 Abrí **Tácticas · Intenciones y cobertura** para leer el pronóstico enemigo. Mirá [qué indica cada flecha](combate-simultaneo.md#cómo-leer-el-tablero) antes de mover al grupo. Para comparar resultados, usá el **Patio de las ruinas**, fase 1, sin trampas y con las mismas tiradas en cada intento. Las letras identifican columnas y los números indican filas desde arriba.
@@ -59,6 +72,7 @@ Abrí **Tácticas · Intenciones y cobertura** para leer el pronóstico enemigo.
 ## Armá tu propia pelea
 
 - Podés partir de **Duelo**, **Emboscada**, **Guardia real** u **Osario**. Elegí un mapa, una fase y una dificultad. Activá las trampas si querés incluirlas en la prueba.
+- Para practicar con rivales de menor vida, elegí [Historia](combate-dungeon.md#nivel-de-dificultad). Las tropas y los jefes conservan el 75 % de sus PV ajustados, con redondeo, y restan 2 puntos al ataque directo. En la primera sala del patio con dos o más héroes, la ayuda inicial de Normal ya resta esos 2 puntos a las tropas. En Historia se descuentan una sola vez.
 - Agregá entre 1 y 6 héroes de clases distintas y entre 1 y 18 enemigos. Podés mezclar enemigos de distintos niveles y repetirlos. Elegí cada unidad y tocá una casilla libre para ubicarla.
 - Ajustá **Vida inicial (%)** entre 1 y 100. Para los héroes también podés elegir el recurso inicial entre 0 y 300. Con 100 podés probar el especial y con 300 la ulti.
 - **Refuerzo ligero** usa el 50 % de la vida base del enemigo en lugar del ajuste por tamaño del grupo. Después se aplica la dificultad. **Vida inicial (%)** decide con qué fracción de ese máximo entra a la pelea.

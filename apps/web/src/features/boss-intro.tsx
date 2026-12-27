@@ -511,6 +511,22 @@ export function Tactics({
           </>
         )}
         <PartyDifficulty game={game} />
+        {game.dungeon?.challenge === "historia" && (
+          <p>
+            <b>Historia</b> Rivales con un 25% menos de vida y −2 al daño
+            directo. Las trampas conservan todo su daño.
+          </p>
+        )}
+        {game.dungeon?.balance === 2 &&
+          game.stage === 1 &&
+          game.dungeon.room === 1 &&
+          (game.dungeon.challenge ?? "normal") === "normal" && (
+            <p>
+              <b>Primera sala</b> En Normal, las tropas tienen −2 al daño de
+              golpes directos antes de aplicar la vulnerabilidad. Las trampas
+              conservan todo su daño.
+            </p>
+          )}
         <p>
           <b>Flanqueo</b> Atacá desde una casilla contigua con un aliado vivo al
           otro lado del enemigo para sumar 3 de daño. Solo en línea recta.

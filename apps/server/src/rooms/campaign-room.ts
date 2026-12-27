@@ -14,6 +14,8 @@ import {
 import { RuleError } from "@umbral/core";
 import { ZodError } from "zod";
 import { SESSION_REPLACED } from "@umbral/protocol";
+import { validRoomSessions } from "../application/room-sessions.js";
+import { MapSignals } from "./map-signals.js";
 export const roomCreationKey = randomBytes(32).toString("hex");
 export const activeRooms = new Map<string, string>();
 export class CampaignRoom extends Room {
@@ -25,7 +27,9 @@ export class CampaignRoom extends Room {
   private refreshRequested = false;
   private messageCounts = new Map<string, { since: number; count: number }>();
   private lastSync = new Map<string, number>();
+  private signals = new MapSignals();
   private turnTimer?: ReturnType<typeof setTimeout>;
+  private idleTimer?: ReturnType<typeof setTimeout>;
   private retryTurnAt = 0;
   private closing = false;
   private changed = () => {
@@ -69,6 +73,19 @@ export class CampaignRoom extends Room {
           });
       }
     });
+    this.onMessage("signal", (client, payload: unknown) => {
+      if (
+        this.credentials.has(client.sessionId) &&
+        this.allowMessage(client.sessionId) &&
+        this.signals.request(
+          client.sessionId,
+          client.auth as Auth,
+          payload,
+          Date.now(),
+        )
+      )
+        void this.refresh();
+    });
     this.onMessage("select", async (client, payload: unknown) => {
       if (!this.allowMessage(client.sessionId)) return;
       try {
@@ -108,7 +125,7 @@ export class CampaignRoom extends Room {
         const receipt = await execute(
           this.credentials.get(client.sessionId)!,
           input,
-          this.onlineIds(),
+          () => this.onlineIds(),
         );
         this.storageError = false;
         await this.refreshChain;
@@ -149,6 +166,7 @@ export class CampaignRoom extends Room {
     return auth;
   }
   async onJoin(client: Client, options: { token: string }) {
+    this.cancelIdleDisposal();
     this.credentials.set(client.sessionId, options.token);
     const auth = client.auth as Auth;
     if (auth.playerId)
@@ -157,11 +175,17 @@ export class CampaignRoom extends Room {
           other !== client &&
           (other.auth as Auth)?.playerId === auth.playerId
         )
-          other.leave(SESSION_REPLACED);
+          this.replace(other);
       }
     await this.refresh();
   }
+  private replace(client: Client) {
+    this.signals.remove(client.sessionId);
+    this.credentials.delete(client.sessionId);
+    client.leave(SESSION_REPLACED);
+  }
   onLeave(client: Client) {
+    this.signals.remove(client.sessionId);
     this.credentials.delete(client.sessionId);
     this.messageCounts.delete(client.sessionId);
     this.lastSync.delete(client.sessionId);
@@ -170,9 +194,24 @@ export class CampaignRoom extends Room {
   onDispose() {
     this.closing = true;
     clearTimeout(this.turnTimer);
+    clearTimeout(this.idleTimer);
     updates.off(this.campaignId, this.changed);
     if (activeRooms.get(this.campaignId) === this.roomId)
       activeRooms.delete(this.campaignId);
+  }
+  private cancelIdleDisposal() {
+    clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
+    this.autoDispose = false;
+  }
+  private disposeWhenIdle() {
+    if (this.idleTimer || this.clients.length) return;
+    // Dejar que Colyseus respete las reservas en curso. El próximo acceso
+    // vuelve a abrir la sala desde el guardado a través de /api/connect.
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = undefined;
+      if (!this.clients.length && !this.closing) this.autoDispose = true;
+    }, 60_000);
   }
   onlineIds() {
     return [
@@ -195,6 +234,7 @@ export class CampaignRoom extends Room {
   }
   refresh() {
     if (this.closing) return this.refreshChain;
+    this.cancelIdleDisposal();
     if (this.refreshRequested) return this.refreshChain;
     this.refreshRequested = true;
     this.refreshChain = this.refreshChain
@@ -203,30 +243,49 @@ export class CampaignRoom extends Room {
         this.refreshRequested = false;
         try {
           const game = await readGame(this.campaignId);
+          if (this.closing) return;
           this.storageError = false;
           this.scheduleTurn(game);
+          // Una sola lectura de sesiones para la mesa y los seis controles.
+          // Una incorporación durante la consulta genera su propia actualización.
+          const recipients = this.clients
+            .filter((client) => this.credentials.has(client.sessionId))
+            .map((client) => ({ client, auth: client.auth as Auth }));
+          if (!recipients.length) return;
+          const valid = await validRoomSessions(
+            this.campaignId,
+            recipients.map(({ auth }) => auth),
+          );
+          if (this.closing) return;
+          for (const { client, auth } of recipients) {
+            if (
+              this.credentials.has(client.sessionId) &&
+              !valid.has(auth.tokenHash)
+            )
+              this.replace(client);
+          }
+          const online = this.onlineIds();
+          const authorized = recipients.filter(({ client }) =>
+            this.credentials.has(client.sessionId),
+          );
+          const signals = this.signals.authorized(
+            game,
+            authorized.map(({ client }) => client.sessionId),
+            Date.now(),
+          );
           // La ruta prevista solo depende del tablero público de esta revisión.
           const field = publicField(game);
-          for (const client of this.clients) {
-            try {
-              const auth = await authenticate(
-                this.credentials.get(client.sessionId) ?? "",
-              );
-              client.send(
-                "state",
-                projectView(
-                  game,
-                  auth,
-                  this.onlineIds(),
-                  this.selectedTarget,
-                  this.storageError,
-                  field,
-                ),
-              );
-            } catch (error) {
-              if (error instanceof RuleError) client.leave(SESSION_REPLACED);
-              else throw error;
-            }
+          for (const { client, auth } of authorized) {
+            const view = projectView(
+              game,
+              auth,
+              online,
+              this.selectedTarget,
+              this.storageError,
+              field,
+            );
+            if (signals.length) view.signals = signals;
+            client.send("state", view);
           }
         } catch {
           this.storageError = true;
@@ -245,13 +304,14 @@ export class CampaignRoom extends Room {
   }
   private scheduleTurn(game: Awaited<ReturnType<typeof readGame>>) {
     clearTimeout(this.turnTimer);
+    if (this.closing) return;
+    this.cancelIdleDisposal();
     if (
-      this.closing ||
       game.pausedAt !== undefined ||
       game.status !== "ACTIVE" ||
       (game.dungeon?.treasure && !game.animationPending)
     )
-      return;
+      return this.disposeWhenIdle();
     const due =
       game.dungeon &&
       !game.dungeon.treasure &&
@@ -271,9 +331,10 @@ export class CampaignRoom extends Room {
     this.turnTimer = setTimeout(
       () => {
         void tickTurn(this.campaignId)
-          .then(() => {
+          .then((changed) => {
             this.retryTurnAt = 0;
-            return this.refresh();
+            // tickTurn ya emitió updates al confirmar un cambio.
+            if (!changed) return this.refresh();
           })
           .catch(() => {
             this.retryTurnAt = Date.now() + 1000;

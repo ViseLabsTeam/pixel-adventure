@@ -5,7 +5,13 @@ import { tileCenter } from "./camera-geometry";
 type Event = GameView["events"][number];
 type Point = { x: number; y: number };
 
-function ice(scene: Phaser.Scene, point: Point, depth: number) {
+function shards(
+  scene: Phaser.Scene,
+  point: Point,
+  depth: number,
+  dark: number,
+  light: number,
+) {
   const center = tileCenter(point);
   for (let i = 0; i < 16; i++) {
     const angle = (Math.PI * i) / 8;
@@ -14,11 +20,8 @@ function ice(scene: Phaser.Scene, point: Point, depth: number) {
       .graphics({ ...center })
       .setDepth(depth)
       .setRotation(angle);
-    shard
-      .fillStyle(0x268acd)
-      .fillRect(-5, -13, 10, 18)
-      .fillRect(-2, -20, 4, 28);
-    shard.fillStyle(0x87edff).fillRect(-4, -12, 5, 14).fillRect(-2, -17, 3, 5);
+    shard.fillStyle(dark).fillRect(-5, -13, 10, 18).fillRect(-2, -20, 4, 28);
+    shard.fillStyle(light).fillRect(-4, -12, 5, 14).fillRect(-2, -17, 3, 5);
     shard.fillStyle(0xf0ffff).fillRect(-3, -9, 3, 8);
     scene.tweens.add({
       targets: shard,
@@ -228,7 +231,12 @@ export function playCombo(
   }
   const target = state.enemies.find((e) => e.id === cue.targetId);
   if (!target) return;
-  if (cue.kind === "COMBO_ICE") ice(scene, target, depth);
+  if (cue.kind === "COMBO_ICE")
+    shards(scene, target, depth, 0x268acd, 0x87edff);
+  if (cue.kind === "COMBO_SHATTER")
+    shards(scene, target, depth, 0x8426cd, 0xe1b4ff);
+  if (cue.kind === "COMBO_BLOOM")
+    shards(scene, target, depth, 0xa51a3a, 0xffabb4);
   if (cue.kind === "COMBO_PIERCE")
     arrow(scene, target, cue.path?.length ? cue.path : [], depth);
   if (cue.kind === "COMBO_EMBERS" || cue.kind === "COMBO_JUDGMENT") {

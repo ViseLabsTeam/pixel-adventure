@@ -4,6 +4,10 @@ import "./challenge.css";
 
 const levels = {
   tontin: ["Tontín", "Un paseo para quienes quieren llegar rápido al tesoro."],
+  historia: [
+    "Historia",
+    "Para aprender en campaña. Rivales con 25% menos de vida y −2 al ataque.",
+  ],
   normal: [
     "Normal",
     "La aventura clásica. La fuerza rival se ajusta al grupo.",
@@ -46,7 +50,15 @@ function Emblem({ level }: { level: Challenge }) {
       fill="currentColor"
       shapeRendering="crispEdges"
     >
-      {level === "tontin" ? (
+      {level === "historia" ? (
+        <>
+          <path fill="currentColor" d="M1 3h5v1h4V3h5v10h-5v1H6v-1H1z" />
+          <path
+            fill="#214047"
+            d="M7 4h2v9H7zM2 6h4v1H2zm8 0h4v1h-4zM2 9h4v1H2zm8 0h4v1h-4z"
+          />
+        </>
+      ) : level === "tontin" ? (
         <>
           <path d="M11 2h4v4h-1v2h-1v2h-2v1H9v1H4V7h1V5h2V4h2V3h2Z" />
           <path
@@ -82,10 +94,12 @@ function Emblem({ level }: { level: Challenge }) {
 
 export function ChallengePicker({
   value,
+  abyss = false,
   onChange,
   disabled,
 }: {
   value: Challenge;
+  abyss?: boolean;
   onChange: (choice: Challenge) => void;
   disabled: boolean;
 }) {
@@ -98,25 +112,27 @@ export function ChallengePicker({
     >
       <legend>Nivel de dificultad</legend>
       <div className="challenge-options">
-        {(Object.keys(levels) as Challenge[]).map((level) => (
-          <label
-            className="challenge-option"
-            key={level}
-            data-challenge={level}
-          >
-            <input
-              type="radio"
-              name="challenge"
-              checked={level === value}
-              value={level}
-              onChange={() => onChange(level)}
-            />
-            <span>
-              <Emblem level={level} />
-              {challengeName(level)}
-            </span>
-          </label>
-        ))}
+        {(Object.keys(levels) as Challenge[])
+          .filter((level) => !abyss || level !== "historia")
+          .map((level) => (
+            <label
+              className="challenge-option"
+              key={level}
+              data-challenge={level}
+            >
+              <input
+                type="radio"
+                name="challenge"
+                checked={level === value}
+                value={level}
+                onChange={() => onChange(level)}
+              />
+              <span>
+                <Emblem level={level} />
+                {challengeName(level)}
+              </span>
+            </label>
+          ))}
       </div>
       <div id={id} aria-live="polite">
         {levels[value][1]}

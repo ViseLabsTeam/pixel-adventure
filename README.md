@@ -1,6 +1,6 @@
 # Umbral — RPG cooperativo web
 
-Demo para **2 a 6 jugadores**, en modo local u online. Una pantalla compartida muestra el tablero y cada celular muestra su ficha y envía acciones. En online, el anfitrión comparte la pantalla del tablero por videollamada. Revisado el **21 de diciembre de 2026**.
+Demo para **2 a 6 jugadores**, en modo local u online. Una pantalla compartida muestra el tablero y cada celular muestra su ficha y envía acciones. En online, el anfitrión comparte la pantalla del tablero por videollamada. Revisado el **26 de diciembre de 2026**.
 
 **Para probar en solitario**, abrí [Laboratorio de combate](http://127.0.0.1:8088/laboratorio) con la demo levantada o elegilo desde el inicio. Armá una pelea con 1 a 6 héroes y hasta 18 enemigos. Podés [comparar el daño golpe por golpe](docs/laboratorio.md) sin reloj o [simular hasta 1.000 combates por equipo](docs/laboratorio.md#simulá-combates-y-compará-equipos) sin crear una campaña. Para probar al **Nigromante** y sus espíritus aliados, elegí [Osario](docs/laboratorio.md#osario).
 
@@ -9,6 +9,34 @@ En el inicio también podés [aprender a jugar y practicar las ruletas](docs/ent
 El [análisis de la mesa y el control](docs/analisis-ui-ux.md#estado-del-rediseño) distingue los cambios de interfaz ya implementados de las propuestas pendientes.
 
 **Para jugar por oleadas**, elegí [El Abismo Eterno](docs/abismo-eterno.md) en el inicio antes de crear la mesa. El grupo intenta superar su récord entre descansos, jefes y maldiciones. La [hoja de ruta](docs/hoja-de-ruta.md) reúne las seis líneas de trabajo.
+
+## Novedades de la versión 1.0
+
+- **Empezá con Historia.** En campaña y laboratorio podés elegir rivales con un 25 % menos de vida y 2 puntos menos de daño directo. [Normal](docs/combate-dungeon.md#dificultad-según-el-grupo) sigue siendo la opción inicial. El Abismo conserva sus dificultades.
+- **Guardá tus marcas.** El [Diario del viajero](docs/diario.md) reúne medallas y récords de cada clase, además de los últimos doce desenlaces. Abrilo en el inicio o al finalizar la partida en el celular. El diario se guarda en el navegador de ese control.
+- **Probá dos encuentros nuevos.** El [Alquimista lunar y el Cuervo de la fortuna](docs/eventos-botin.md#alquimista-lunar-y-cuervo-de-la-fortuna) ofrecen mezclas, una pluma y una apuesta en los descansos de campaña. En las Forjas y el Abismo, dos [misiones](docs/misiones.md) premian los apoyos y esquives del grupo.
+- **Ajustá la lectura.** En [Configuración](docs/accesibilidad.md), activá la fuente del sistema y el alto contraste. Podés distinguir las señales por su forma y recorrer las opciones con el teclado.
+
+## Novedades de la versión 0.4
+
+- **Revisá tu orden en el celular.** La [vista de combate](docs/combate-simultaneo.md) mantiene el destino o blanco junto a los botones. Al elegir una habilidad podés comprobar el coste, la probabilidad de impacto y por qué un blanco queda fuera de alcance. Una vez confirmado el ataque, solo vos ves tu orden mientras esperás.
+- **Anticipá el vencimiento.** Los [avisos de combate](docs/avisos-combate.md) indican cuándo queda poco tiempo, qué hará el personaje si no confirmás y qué compañeros siguen pendientes o se desconectaron. También avisan de peligros y oportunidades de auxilio.
+- **Compará los resultados.** En la mesa, tocá **Detalle** en el [resumen de la última ronda](docs/resumen-ronda.md) para consultar las cifras del grupo y de cada viajero. El reloj de planificación sigue corriendo.
+
+## Novedades de la versión 0.3
+
+- **Coordiná al grupo.** Durante Posición o Ataque, usá [Señal](docs/combate-simultaneo.md#señales-en-el-mapa) para marcar un enemigo, acordar dónde reunirse o advertir de un peligro. La marca aparece en la mesa y los controles durante un máximo de siete segundos.
+- **Apoyá a un aliado.** En lugar de atacar, podés [protegerlo, interceptar un golpe o darle dos pasos más](docs/combate-simultaneo.md#apoyar-a-un-compañero) en la próxima ronda.
+- **Combiná técnicas.** Probá [Fractura espectral y Flor de sangre](docs/elite-combos.md#técnicas-de-pareja) con Guerrero y Nigromante, o Arquera y Druida.
+- **Cumplí una misión opcional.** Cada combate táctico nuevo de campaña o del Abismo ofrece [uno de cinco objetivos](docs/misiones.md). Si lo cumplen y ganan, cada viajero recibe una moneda extra hasta el límite de 50.
+- **Compartí el botín.** En el descanso, antes de marcarse como listos, pueden [entregar objetos compatibles o monedas](docs/eventos-botin.md#compartir-entre-viajeros). Revisá el destinatario y la entrega en tu celular antes de confirmar.
+
+## Novedades de la versión 0.2
+
+- **Tutorial.** En [Cómo jugar](docs/entrenamiento.md#cómo-jugar) practicá una ronda simultánea junto al paladín. Elegí posición y ataque, frená las ruletas, usá una poción y decidí qué hacer en la sala del tesoro.
+- **Reconexión.** Si se corta la red, la mesa y los controles [espacian los reintentos](docs/entrenamiento.md#vibración-y-desconexiones). Cuando vuelven a recibir el estado de la partida, recuperan la orden pendiente con su identificador original.
+- **Ausencias.** Si alguien se desconecta entre combates, quien coordina puede marcarlo como listo para ese descanso. Consultá las reglas de [cofres y votos en campaña](docs/eventos-botin.md#gestionar-una-ausencia) y de [maldiciones en el Abismo](docs/abismo-eterno.md#gestionar-una-ausencia).
+- **Balance de campaña.** En las [rondas simultáneas](docs/combate-simultaneo.md), el mago pega más fuerte y el especial de la druida también cura. La primera pelea del patio en Normal da más margen para aprender a esquivar. Los enemigos comunes ganan menos vida al aumentar el grupo. El balance sigue en prueba.
 
 ## Jugar en Windows
 
@@ -169,7 +197,7 @@ En mapa abierto, el grupo comparte la experiencia de cada enemigo derrotado y ca
 
 La ficha móvil muestra ocho atributos con símbolos en dos columnas. Son precisión, esquive, agilidad, defensa física, resistencia mágica, alcance y daños físico y mágico. La barra de vida muestra los puntos actuales y máximos. Cada clase crece a un ritmo distinto. El límite de 10 corresponde a los atributos base y el equipo puede aumentarlos por encima de 10. La caminata lateral del guerrero reproduce 32 cuadros de perfil en dos segundos por casilla.
 
-Quedan pendientes el balance definitivo de estadísticas, habilidades, progresión, percepción, alarmas y sigilo, las orientaciones definitivas de animaciones, las transferencias y las reglas definitivas de resurrección.
+Quedan pendientes el balance definitivo de estadísticas, habilidades, progresión, percepción, alarmas y sigilo, las orientaciones definitivas de animaciones, las transferencias fuera del descanso y las reglas definitivas de resurrección.
 
 ## Nivel 2 · Santuario de la Luna Sumergida
 

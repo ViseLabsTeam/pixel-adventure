@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { prototype } from "@umbral/content/prototype";
+import { beginStop } from "./road";
+import { clearRoom } from "./dungeon";
 import {
   addPlayer,
   createGame,
@@ -23,12 +25,24 @@ function act(
 ) {
   return resolve(g, actor, action, prototype, dice);
 }
-function start() {
+function start(tactical = false) {
   let g = createGame("road", "ABC234", prototype);
   enableDungeon(g, prototype, 1);
+  if (tactical) g.tactical = true;
   g = addPlayer(g, "one", "Sol", "warrior", prototype);
   g = addPlayer(g, "two", "Luz", "mage", prototype);
   return resolve(g, null, { type: "START" }, prototype, () => 1);
+}
+
+function tacticalVault(roll: number) {
+  const game = start(true);
+  for (const enemy of game.enemies) enemy.hp = 0;
+  clearRoom(game);
+  delete game.plan;
+  const dice = vi.fn(() => roll);
+  beginStop(game, dice);
+  expect(dice.mock.calls).toEqual([[8]]);
+  return game;
 }
 function kill(game: Game, roll: number) {
   const g = structuredClone(game);
@@ -60,6 +74,78 @@ function reject(g: Game, action: Action, code: string, who = "one") {
 }
 
 describe("encuentros entre salas", () => {
+  it("el D8 conserva los seis encuentros anteriores y rechaza valores imposibles", () => {
+    for (let i = 1; i <= 6; i++)
+      expect(tacticalVault(i).roadStop!.kind).toBe(
+        kill(start(), i).roadStop!.kind,
+      );
+    for (const roll of [0, 7.5, 9])
+      expect(() => tacticalVault(roll)).toThrow(
+        expect.objectContaining({ code: "INVALID_ROLL" }),
+      );
+  });
+
+  it("la mezcla es personal y dura una fase, exige el recurso y nunca se acumula", () => {
+    const vault = tacticalVault(7);
+    expect(vault.roadStop?.kind).toBe("alchemist");
+    reject(vault, deal("blaze"), "STOP_UNAVAILABLE");
+    const g = act(act(vault, open), open, "two");
+    g.players[0].resource = 99;
+    reject(g, deal("blaze"), "NOT_ENOUGH_RESOURCE");
+    reject(g, deal("toss"), "INVALID_CHOICE");
+    g.players[0].resource = 100;
+    g.players[1].resource = 150;
+    const dice = vi.fn(() => 1);
+    const first = act(g, deal("blaze"), "one", dice);
+    expect(first.players[0]).toMatchObject({ boon: "might", resource: 0 });
+    expect(first.players[1]).toEqual(g.players[1]);
+    reject(first, deal("bark"), "STOP_USED");
+    const second = act(first, deal("bark"), "two", dice);
+    expect(dice).not.toHaveBeenCalled();
+    expect(second.players[1]).toMatchObject({ boon: "ward", resource: 50 });
+    const enter = (game: Game) => act(act(game, ready), ready, "two");
+    const next = enter(second);
+    const normal = enter(g);
+    const stats = (game: Game, i: number) =>
+      effectiveStats(game, game.players[i]);
+    expect(stats(next, 0).physicalDamage).toBe(
+      stats(normal, 0).physicalDamage! + 2,
+    );
+    expect(stats(next, 1).defense).toBe(stats(normal, 1).defense + 2);
+    expect(stats(next, 1).resistance).toBe(stats(normal, 1).resistance + 2);
+    beginStop(next, () => 1);
+    expect(next.players.every((p) => !p.boon)).toBe(true);
+  });
+
+  it("el cuervo cobra una sola vez, la pluma es personal y la apuesta respeta el monedero", () => {
+    const g = act(tacticalVault(8), open);
+    expect(g.roadStop?.kind).toBe("raven");
+    reject(g, deal("bark"), "INVALID_CHOICE");
+    g.players[0].coins = 0;
+    reject(g, deal("feather"), "NO_COINS");
+    reject(g, deal("toss"), "NO_COINS");
+    g.players[0].coins = 49;
+    reject(g, deal("toss"), "COIN_LIMIT");
+    const dice = vi.fn(() => 1);
+    const bought = act(g, deal("feather"), "one", dice);
+    expect(dice).not.toHaveBeenCalled();
+    expect(bought.players[0]).toMatchObject({ coins: 48, boon: "grace" });
+    expect(bought.players[1].boon).toBeUndefined();
+    reject(bought, deal("toss"), "STOP_USED");
+    g.players[0].coins = 48;
+    const won = act(g, deal("toss"), "one", dice);
+    expect(won.players[0].coins).toBe(50);
+    expect(dice.mock.calls).toEqual([[2]]);
+    reject(won, deal("toss"), "STOP_USED");
+    g.players[0].coins = 1;
+    const lost = act(g, deal("toss"), "one", () => 2);
+    expect(lost.players[0].coins).toBe(0);
+    expect(() => act(g, deal("toss"), "one", () => 3)).toThrow(
+      expect.objectContaining({ code: "INVALID_ROLL" }),
+    );
+    expect(g.players[0].coins).toBe(1);
+    expect(g.roadStop!.deals).toHaveLength(0);
+  });
   it("requiere cofre abierto y elección válida antes de confirmar", () => {
     const g = kill(start(), 6);
     expect(g.roadStop).toEqual({ kind: "mimic", deals: [] });

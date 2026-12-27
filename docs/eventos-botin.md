@@ -11,6 +11,37 @@ Al recibir todos los votos, el servidor aplica la decisión una sola vez. Se nec
 3. En **Preparate**, elegí talentos y revisá tu equipo mientras votan los demás. Desplegá **Encuentro opcional** para visitar al personaje o interactuar con el objeto de la sala. El mercader y el herrero muestran el precio y el saldo que te quedaría. Mirá el porcentaje de vida al entrar antes de confirmar. Los puntos de talento pendientes se conservan.
 4. Al cerrar el Consejo, mirá la mesa. Si anuncia un [pasaje](#pasajes-y-reliquias), tocá **Elegir reliquia** en el celular antes de marcar **Estoy listo**. Podés seguir de largo.
 
+## Alquimista lunar y Cuervo de la fortuna
+
+En las campañas de rondas simultáneas hay [ocho encuentros opcionales](demo.md#encuentros-entre-fases) con la misma probabilidad. El grupo comparte encuentro y cada viajero decide por su cuenta en estas dos nuevas paradas. Abrí el cofre, votá y desplegá **Encuentro opcional**. Revisá el saldo antes de tocar una opción. Podés seguir de largo.
+
+- **Alquimista lunar.** Entregás 100 de recurso. **Brasa** suma 2 de daño, tanto físico como mágico. **Corteza** suma 2 de armadura y 2 de resistencia mágica. Cada mezcla dura el próximo combate. Con menos de 100 de recurso, el control indica cuánto te falta.
+- **Cuervo de la fortuna.** Por una moneda, la **Pluma** suma 2 de esquive durante el próximo combate. También podés **Apostar** una moneda. El servidor tira un D2 una sola vez. Con 1, cobrás tres monedas y ganás dos netas. Con 2, perdés la moneda. La apuesta requiere un saldo de 1 a 48 para que entre el premio completo. Con 49 o 50 monedas todavía podés comprar la pluma.
+
+El [motor](../packages/core/src/road.ts) descuenta el costo al resolver tu elección y registra el resultado en el mismo guardado. Al reconectar, volvés a ver tu decisión y el premio. Los [controles](../apps/web/src/features/road-stop.tsx) muestran el saldo previsto antes de elegir. Estos precios y efectos son provisionales.
+
+## Compartir entre viajeros
+
+En el descanso, tocá **Compartir** en tu celular. Podés hacerlo incluso antes de abrir el cofre para liberar una casilla. Tanto en la red local como en partidas online, los dos viajeros tienen que seguir preparándose. Al marcar **Estoy listo** o confirmar una ausencia se cierran las entregas de ese personaje hasta el próximo descanso.
+
+1. Elegí al destinatario por asiento, nombre y clase.
+2. Elegí una poción, una pieza de la bolsa o **Monedas**. Para las monedas, ingresá una cantidad entera que puedas pagar. Si el otro viajero ya tiene 47, puede recibir hasta 3.
+3. Tocá **Revisar entrega**. Comprobá qué vas a entregar y a quién. Podés volver, cancelar o tocar **Confirmar entrega**. Si cambia la partida durante la revisión, volvé a comprobar los datos.
+
+El servidor acredita la entrega completa una sola vez. Ambos celulares muestran la última entrega que los involucra en ese descanso. Cada objeto conserva su identidad, sus atributos y su origen. Hace falta una casilla libre en el cinturón para las pociones o en la bolsa para el equipo. La pieza debe ser compatible con la clase del destinatario. Las piezas equipadas, las que llevan una runa activa y el premio de un cofre con votación de maldición pendiente quedan fuera de la entrega.
+
+Las mismas [reglas de entrega](../packages/core/src/transfers.ts) rigen [entre oleadas del Abismo](abismo-eterno.md#entre-oleadas).
+
+## Gestionar una ausencia
+
+Si un viajero pierde la conexión en el tesoro y todavía no está listo, quien coordina puede abrir **Gestionar ausencia** en la mesa. Elegí al viajero sin conexión, revisá el aviso y tocá **Confirmar ausencia**. Hace falta al menos un control conectado. Si el viajero volvió antes de la confirmación, decide por sí mismo.
+
+- Si su cofre sigue cerrado, se abre sin poción. Se equipa la pieza nueva y la anterior va a la bolsa. Si no hay dónde guardar la pieza anterior, conserva su equipo y solo cobra las monedas del cofre.
+- Si ya abrió el cofre o votó, conserva lo que recibió y su voto. Si le faltaba votar, figura como **Paso** y sigue contando para calcular la mayoría del grupo.
+- Queda listo solo para este descanso. La confirmación se mantiene aunque vuelva enseguida. Al reconectarse conserva su personaje y su progreso para la próxima fase.
+
+En combate siguen vigentes la [pausa y la reanudación](entrenamiento.md#vibración-y-desconexiones). El [Abismo](abismo-eterno.md#gestionar-una-ausencia) tiene otras reglas para las votaciones.
+
 ## Las cinco propuestas
 
 | Propuesta | Qué pasa si la aceptan |

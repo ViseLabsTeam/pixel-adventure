@@ -40,6 +40,20 @@ const hints = [
     title: "Juicio celeste",
     tip: "El especial de la Arquera marca. El básico o la ulti del Paladín consume la marca y suma 5 de daño al blanco y 4 al enemigo visible más cercano a dos casillas o menos.",
   },
+  {
+    source: "warrior",
+    finisher: "necromancer",
+    effect: "sunder",
+    title: "Fractura espectral",
+    tip: "El especial del Guerrero rompe la armadura. Si el blanco sobrevive al básico o la ulti del Nigromante, consume la rotura y recibe 9 de daño extra.",
+  },
+  {
+    source: "archer",
+    finisher: "druid",
+    effect: "bleed",
+    title: "Flor de sangre",
+    tip: "La ulti de la Arquera causa sangrado. Si el blanco sobrevive al básico o la ulti de la Druida, consume el sangrado y recibe 5 de daño extra. La Arquera recupera los PV que pierde el blanco con ese daño.",
+  },
 ] as const;
 
 export function ComboHint({
@@ -56,9 +70,13 @@ export function ComboHint({
   // de otro viajero aún sin resolver nunca anticipa una combinación.
   const pairs = hints.flatMap((pair) => {
     const { source, finisher, effect } = pair;
-    if ((effect === "burn" || effect === "mark") && !game.field) return [];
+    if (effect && effect !== "freeze" && effect !== "root" && !game.field)
+      return [];
     if (player.classId !== source && player.classId !== finisher) return [];
-    const caster = game.players.find((p) => p.classId === source);
+    const origin = enemy?.effects?.find((e) => e.kind === effect)?.sourceId;
+    const caster =
+      game.players.find((p) => p.classId === source && p.id === origin) ??
+      game.players.find((p) => p.classId === source && p.hp > 0);
     if (
       !caster ||
       !game.players.some((p) => p.classId === finisher && p.hp > 0)
@@ -137,6 +155,38 @@ const cues = {
     icon: "mark",
     color: "#afeaff",
   },
+  COMBO_SHATTER: {
+    pair: hints[5],
+    title: hints[5].title,
+    detail: "Guerrero + Nigromante",
+    icon: "sunder",
+    color: "#e1b4ff",
+  },
+  COMBO_BLOOM: {
+    pair: hints[6],
+    title: hints[6].title,
+    detail: "Arquera + Druida",
+    icon: "bleed",
+    color: "#ffabb4",
+  },
+  ASSIST_GUARD: {
+    title: "Protección",
+    detail: "Apoyo",
+    icon: "melody",
+    color: "#ffda7b",
+  },
+  ASSIST_INTERCEPT: {
+    title: "Intercepción",
+    detail: "Apoyo",
+    icon: "armored",
+    color: "#afeaff",
+  },
+  ASSIST_BOOST: {
+    title: "Impulso",
+    detail: "Apoyo",
+    icon: "root",
+    color: "#aff9c1",
+  },
   DETONATE: {
     title: "Estallido",
     detail: "Élite explosivo",
@@ -153,6 +203,7 @@ const cues = {
 type Notice = { id: string; kind: keyof typeof cues; result?: string };
 export function comboResult(events: GameView["events"], index: number) {
   const cue = events[index];
+  if (cue.kind.startsWith("ASSIST_")) return cue.text;
   if (cue.kind === "COMBO_MELODY" && cue.amount)
     return "+" + cue.amount + " de escudo";
   if (!cue.kind.startsWith("COMBO_")) return;
@@ -196,7 +247,8 @@ export function ComboAnnouncer({
     const timeout = window.setTimeout(() => setNotice(undefined), 1950);
     return () => window.clearTimeout(timeout);
   }, [notice]);
-  if (!notice || game.wheel) return null;
+  if (!notice || (game.wheel && !notice.kind.startsWith("ASSIST_")))
+    return null;
   const cue = cues[notice.kind];
   return (
     <div

@@ -82,7 +82,7 @@ function treasure(initial = start(), face = 1) {
     rolls.push(s);
     return s === 12 ? face : 1;
   });
-  expect(rolls).toEqual(g.dungeon!.room === 2 ? [6, 12] : [6]);
+  expect(rolls).toEqual(g.dungeon!.room === 2 ? [8, 12] : [8]);
   return reload(g);
 }
 

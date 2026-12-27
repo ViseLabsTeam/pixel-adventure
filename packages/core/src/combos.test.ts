@@ -11,7 +11,7 @@ import {
 } from "./index";
 import { resolveHits } from "./resolve-hits";
 import { applyEffect, findEffect } from "./status-effects";
-import { expireEnemyEffects } from "./combos";
+import { expireEnemyEffects, hasComboPair } from "./combos";
 
 function fight(...party: ClassId[]) {
   let g = createGame("combos", "ABC234", prototype);
@@ -152,4 +152,61 @@ it("no detona sin daño, con fuente incorrecta, ni junto con Melodía sagrada", 
   expect(
     g.events.filter((e) => e.kind.startsWith("COMBO_")).map((e) => e.kind),
   ).toEqual(["COMBO_MELODY"]);
+});
+
+it("Fractura espectral consume armadura rota del Guerrero una vez por área", () => {
+  const g = fight("warrior", "necromancer");
+  expect(hasComboPair(g)).toBe(true);
+  const [target, other] = g.enemies;
+  hit(g, 0, "special", 2);
+  expireEnemyEffects(g, target);
+  hit(g, 1, "special");
+  expect(findEffect(target, "sunder")?.remaining).toBe(1);
+  hit(g, 1, "ultimate", 2);
+  expect(findEffect(target, "sunder")).toBeUndefined();
+  expect(findEffect(other, "sunder")).toBeDefined();
+  expect(g.events.filter((e) => e.kind === "COMBO_SHATTER")).toMatchObject([
+    { actorId: "necromancer", targetId: target.id },
+  ]);
+  expect(
+    g.labDamage!.filter((e) => e.kind === "Fractura espectral"),
+  ).toMatchObject([{ amount: 9, targetId: target.id }]);
+});
+
+it("Flor de sangre cura a la Arquera con los PV que quita y respeta el tope de vida", () => {
+  const g = fight("archer", "druid");
+  expect(hasComboPair(g)).toBe(true);
+  const archer = g.players[0];
+  const target = g.enemies[0];
+  hit(g, 0, "ultimate");
+  archer.hp -= 2;
+  hit(g, 1);
+  expect(findEffect(target, "bleed")).toBeUndefined();
+  expect(archer.hp).toBe(archer.stats.maxHp);
+  expect(g.events.filter((e) => e.kind === "COMBO_BLOOM")).toHaveLength(1);
+  expect(g.events.filter((e) => e.kind === "HEAL")).toMatchObject([
+    { targetId: archer.id, amount: 2 },
+  ]);
+  expect(g.labDamage!.filter((e) => e.kind === "Flor de sangre")).toMatchObject(
+    [{ amount: 5 }],
+  );
+  target.hp = target.maxHp;
+  applyEffect(target, "bleed", "druid");
+  hit(g, 1);
+  expect(findEffect(target, "bleed")?.sourceId).toBe("druid");
+  expect(g.events.filter((e) => e.kind === "COMBO_BLOOM")).toHaveLength(1);
+});
+
+it("en una formación antigua cura a la Arquera que causó el sangrado", () => {
+  const g = fight("mage", "archer", "druid");
+  const [first, source] = g.players;
+  first.classId = "archer";
+  first.hp -= 8;
+  source.hp -= 8;
+  hit(g, 1, "ultimate");
+  hit(g, 2);
+  expect(g.events.find((e) => e.kind === "HEAL")).toMatchObject({
+    targetId: source.id,
+    amount: 5,
+  });
 });

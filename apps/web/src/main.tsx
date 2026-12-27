@@ -114,6 +114,8 @@ function App() {
   return (
     <div
       className={`app ${tableMode ? "table-mode" : inVault ? "vault-mode" : ""} ${preferences.reducedMotion ? "reduced-motion" : ""}`}
+      data-system-font={preferences.systemFont || undefined}
+      data-high-contrast={preferences.highContrast || undefined}
     >
       {!tableMode && (
         <Header
@@ -154,6 +156,7 @@ function App() {
           connection.game.status === "WON") ? (
         <GameOver
           game={connection.game}
+          playerId={session.role === "PLAYER" ? session.playerId : null}
           onHome={home}
           host={session.role === "COORDINATOR" ? activeConnection : undefined}
         />

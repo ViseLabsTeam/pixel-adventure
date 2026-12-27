@@ -127,11 +127,13 @@ export function initLab(
   }
   game.map = map;
   game.stage = config.stage;
-  const difficulty = difficultyFor(game.players.length);
+  const balance = 2;
+  const difficulty = difficultyFor(game.players.length, balance);
   game.dungeon = {
     ...game.dungeon!,
     room: config.room,
     formation: 2,
+    balance,
     difficulty,
   };
   const catalog = labEnemies(content);

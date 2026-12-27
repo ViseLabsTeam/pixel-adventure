@@ -8,8 +8,18 @@ const pairs = {
   root: ["druid", "archer"],
   burn: ["warrior", "bard"],
   mark: ["archer", "paladin"],
+  sunder: ["warrior", "necromancer"],
+  bleed: ["archer", "druid"],
 } as const;
 type Primer = keyof typeof pairs;
+
+export function hasComboPair(game: Game): boolean {
+  const party = new Set(game.players.map((p) => p.classId));
+  return (
+    (party.has("bard") && party.has("paladin")) ||
+    Object.values(pairs).some(([a, b]) => party.has(a) && party.has(b))
+  );
+}
 
 function prepared(game: Game, enemy: Enemy, kind: Primer) {
   const effect = findEffect(enemy, kind);
@@ -62,11 +72,13 @@ export function preparedCombo(
   enemy: Enemy,
   ability: Ability,
 ) {
-  // La marca y la quemadura ya duran dos activaciones. El especial del
+  // Estos estados ya duran dos activaciones. El especial del
   // Bardo se reserva para Melodía sagrada, incluso si hay fuego en juego.
   if (game.plan?.front && ability !== "special") {
     if (prepared(game, enemy, "burn")?.hero === player) return "burn";
     if (prepared(game, enemy, "mark")?.hero === player) return "mark";
+    if (prepared(game, enemy, "sunder")?.hero === player) return "sunder";
+    if (prepared(game, enemy, "bleed")?.hero === player) return "bleed";
   }
   return immobilizers.find(
     (kind) => prepared(game, enemy, kind)?.hero === player,
@@ -126,6 +138,44 @@ export function strikeCombo(
     targetId = enemy.id;
   if (kind === "burn" || kind === "mark") {
     detonate(game, player, enemy, kind);
+    return;
+  }
+  if (kind === "sunder" || kind === "bleed") {
+    if (!enemy.hp) return;
+    // En partidas antiguas puede haber dos Arqueras. Solo se cura la
+    // viajera que aplicó el sangrado que estamos consumiendo.
+    const sourceId = findEffect(enemy, kind)?.sourceId;
+    consume(enemy, kind);
+    const bloom = kind === "bleed";
+    const name = bloom ? "Flor de sangre" : "Fractura espectral";
+    const duo = bloom ? "Arquera + Druida" : "Guerrero + Nigromante";
+    addEvent(
+      game,
+      bloom ? "COMBO_BLOOM" : "COMBO_SHATTER",
+      duo + " · " + name,
+      undefined,
+      { actorId, targetId },
+    );
+    const lost = damageEnemy(player, enemy, bloom ? 5 : 9, game, {
+      kind: name,
+    });
+    statusDamage(game, enemy, name, lost, actorId);
+    if (bloom) {
+      const archer = game.players.find(
+        (p) => p.id === sourceId && p.hp > 0 && !p.crossed,
+      );
+      if (!archer) return;
+      const amount = Math.min(lost, archer.stats.maxHp - archer.hp);
+      if (!amount) return;
+      archer.hp += amount;
+      addEvent(
+        game,
+        "HEAL",
+        name + " restaura " + amount + " PV a " + archer.name + ".",
+        undefined,
+        { actorId, targetId: archer.id, amount },
+      );
+    }
     return;
   }
   if (kind === "freeze") {

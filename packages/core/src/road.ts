@@ -4,7 +4,7 @@ import { addEvent } from "./combat";
 import { validateCouncil, type Council } from "./council";
 import { discover, validateDiscovery, type Discovery } from "./secret-room";
 
-const stops = [
+const originalStops = [
   "merchant",
   "altar",
   "smith",
@@ -12,6 +12,8 @@ const stops = [
   "shrine",
   "mimic",
 ] as const;
+// Mantener los índices originales para recuperar el Consejo de cada partida.
+const stops = [...originalStops, "alchemist", "raven"] as const;
 const choices = {
   merchant: ["potion", "gear"],
   altar: ["sacrifice"],
@@ -19,6 +21,8 @@ const choices = {
   camp: ["rest"],
   shrine: ["might", "grace"],
   mimic: ["risk"],
+  alchemist: ["blaze", "bark"],
+  raven: ["feather", "toss"],
 } as const;
 type Kind = (typeof stops)[number];
 export type RoadChoice = (typeof choices)[Kind][number];
@@ -29,6 +33,23 @@ export interface RoadStop {
   deals: { playerId: string; choice: RoadChoice; result: string }[];
 }
 export const stopIndex = (stop: RoadStop) => stops.indexOf(stop.kind);
+const personalBoon: Partial<Record<RoadChoice, Player["boon"]>> = {
+  rest: "ward",
+  sacrifice: "fury",
+  might: "might",
+  grace: "grace",
+  blaze: "might",
+  bark: "ward",
+  feather: "grace",
+};
+const tossWin = "El cuervo te paga · +2 monedas netas";
+const tossLoss = "El cuervo se queda la moneda · −1 moneda";
+
+function availableStops(game: Game) {
+  return game.tactical && !game.labDamage && !game.abyss
+    ? stops
+    : originalStops;
+}
 
 function checkRoll(dice: Dice, sides: number) {
   const value = dice(sides);
@@ -45,7 +66,8 @@ export function beginStop(game: Game, dice: Dice) {
   if (game.dungeon) delete game.dungeon.bloodPact;
   for (const p of game.players) delete p.boon;
   if (game.stage === 3 && game.dungeon?.room === 3) return;
-  game.roadStop = { kind: stops[checkRoll(dice, stops.length) - 1], deals: [] };
+  const pool = availableStops(game);
+  game.roadStop = { kind: pool[checkRoll(dice, pool.length) - 1], deals: [] };
   discover(game, dice);
 }
 
@@ -120,21 +142,26 @@ export function validateRoad(game: Game) {
     check(
       !!d?.treasure &&
         game.status === "ACTIVE" &&
+        availableStops(game).some((kind) => kind === stop.kind) &&
         !(game.stage === 3 && d.room === 3),
     );
     check(
       new Set(stop.deals.map((v) => v.playerId)).size === stop.deals.length &&
         (stop.kind !== "shrine" || stop.deals.length <= 1),
     );
-    for (const v of stop.deals)
+    for (const v of stop.deals) {
       check(
         !!d?.claimed.includes(v.playerId) && validChoice(stop.kind, v.choice),
       );
+      if (v.choice === "toss")
+        check(v.result === tossWin || v.result === tossLoss);
+    }
   }
   for (const item of Object.values(game.items)) {
     if (!item.id.includes(":road:")) continue;
-    const owner = game.players.find((p) => p.id === item.ownerId);
-    const prefix = item.ownerId + ":road:";
+    const originId = item.originId ?? item.ownerId;
+    const owner = game.players.find((p) => p.id === originId);
+    const prefix = originId + ":road:";
     const match = /^([123]):([123])$/.exec(item.id.slice(prefix.length));
     requireRule(
       owner && match && d && game.stage && item.id.startsWith(prefix),
@@ -171,17 +198,7 @@ export function validateRoad(game: Game) {
         (v) => v.playerId === p.id || stop.kind === "shrine",
       )?.choice;
       if (choice === "risk") check(!p.boon || p.boon === "bite");
-      else {
-        const expected =
-          choice === "rest"
-            ? "ward"
-            : choice === "sacrifice"
-              ? "fury"
-              : choice === "might" || choice === "grace"
-                ? choice
-                : undefined;
-        check(p.boon === expected);
-      }
+      else check(p.boon === (choice ? personalBoon[choice] : undefined));
     }
   }
 }
@@ -226,10 +243,43 @@ export function makeDeal(
     choice === "weapon" ||
     choice === "chest"
       ? content.roadPrices[choice]
-      : 0;
+      : choice === "feather"
+        ? 1
+        : 0;
   requireRule((player.coins ?? 0) >= cost, "NO_COINS", "Te faltan monedas.");
   let result: string;
   switch (choice) {
+    case "blaze":
+    case "bark":
+      requireRule(
+        player.resource >= 100,
+        "NOT_ENOUGH_RESOURCE",
+        "Necesitás 100 de recurso para preparar la mezcla.",
+      );
+      player.resource -= 100;
+      player.boon = personalBoon[choice];
+      result =
+        choice === "blaze"
+          ? "Brasa · −100 de recurso · +2 de daño en la próxima fase"
+          : "Corteza · −100 de recurso · +2 de armadura y resistencia mágica en la próxima fase";
+      break;
+    case "feather":
+      player.boon = personalBoon[choice];
+      result = "Pluma · −1 moneda · +2 de esquive en la próxima fase";
+      break;
+    case "toss": {
+      const balance = player.coins ?? 0;
+      requireRule(balance >= 1, "NO_COINS", "Te falta una moneda.");
+      requireRule(
+        balance <= 48,
+        "COIN_LIMIT",
+        "Necesitás lugar para ganar dos monedas.",
+      );
+      const won = checkRoll(dice, 2) === 1;
+      player.coins = balance + (won ? 2 : -1);
+      result = won ? tossWin : tossLoss;
+      break;
+    }
     case "gear":
     case "potion": {
       give(game, player, id, rewardId(game.stage!, player, choice), content);

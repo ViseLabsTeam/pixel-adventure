@@ -5,8 +5,11 @@ import type { CampaignConnection } from "../connection/use-campaign";
 import type { Preferences } from "../ui/shared";
 import { travelerName } from "../ui/party";
 import { AbyssSigil, curses } from "./abyss";
+import { SideQuest } from "./side-quest";
+import { RoundSummary } from "./round-summary";
 import { SmithFeedback } from "./smith-feedback";
 import { TalentMenu } from "./talent-menu";
+import { Sharing } from "./sharing";
 import "./abyss-stop.css";
 
 type Run = NonNullable<GameView["abyss"]>;
@@ -87,9 +90,15 @@ function tally(game: GameView) {
   const winner = game.players
     .map((p) => votes.find((v) => v.playerId === p.id)?.curse)
     .find((c) => c && count(c) === most);
+  const eligible = game.players.filter(
+    (p) =>
+      !game.dungeon?.absent?.includes(p.id) ||
+      votes.some((v) => v.playerId === p.id),
+  ).length;
   return {
     count,
-    winner: votes.length === game.players.length ? winner : undefined,
+    eligible,
+    winner: votes.length === eligible ? winner : undefined,
   };
 }
 
@@ -116,7 +125,7 @@ export function AbyssStop({
   const me = p && d.ready.includes(p.id);
   const [smithBusy, setBusy] = useState(false);
   const locked = !connected || !!pending || animating || !!me || smithBusy;
-  const { count, winner } = tally(game);
+  const { count, winner, eligible } = tally(game);
   const vote = a.votes.find((v) => v.playerId === p?.id);
   const bought = a.purchases.filter((b) => b.playerId === p?.id);
   const offers = (keys: (keyof typeof services)[]) =>
@@ -181,6 +190,8 @@ export function AbyssStop({
           <h1>Oleada {wave} superada</h1>
         </div>
       </header>
+      <SideQuest game={game} />
+      {!p && <RoundSummary game={game} />}
       <ol className="watch-path" aria-label="Camino al próximo jefe">
         {Array.from({ length: 5 }, (_, i) => boss - 4 + i).map((n) => (
           <li
@@ -259,6 +270,9 @@ export function AbyssStop({
           ))}
         </section>
       )}
+      {p && !me && (
+        <Sharing game={game} player={p} command={command} disabled={locked} />
+      )}
       {ballot && (
         <section className="watch-council">
           <h2>El precio del descenso</h2>
@@ -294,7 +308,7 @@ export function AbyssStop({
               : vote
                 ? "Votaste " + curses[vote.curse].name
                 : "Elegí con tu control"}{" "}
-            · {a.votes.length}/{game.players.length}
+            · {a.votes.length}/{eligible}
           </strong>
         </section>
       )}

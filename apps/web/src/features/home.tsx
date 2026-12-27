@@ -26,6 +26,7 @@ import type { Preferences } from "../ui/shared";
 import { ChallengePicker } from "./challenge";
 import { JourneyPicker } from "./abyss";
 import { PracticeButtons } from "./training";
+import { JourneyButton } from "./journey-book";
 import { MenuIcon } from "./menu-icon";
 import "./class-selection.css";
 const titleMark = new URL("./umbral.svg", import.meta.url).href;
@@ -229,10 +230,14 @@ export function Home({
               )}
               <JourneyPicker
                 abyss={abyss}
-                onChange={setAbyss}
+                onChange={(next) => {
+                  if (next && challenge === "historia") setChallenge("normal");
+                  setAbyss(next);
+                }}
                 disabled={busy}
               />
               <ChallengePicker
+                abyss={abyss}
                 value={challenge}
                 onChange={setChallenge}
                 disabled={busy}
@@ -323,6 +328,7 @@ export function Home({
           >
             <MenuIcon name="shield" /> Conocé a los héroes
           </button>
+          <JourneyButton className="journey-link" />
         </nav>
       </section>
       {page !== "home" && error && (

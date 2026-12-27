@@ -1,0 +1,70 @@
+.side-quest {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  line-height: 1.1;
+  color: #fff1cc;
+  font-size: 16px;
+  --quest-accent: #ffd783;
+}
+.side-quest[data-state="met"] {
+  --quest-accent: #91ebc0;
+}
+.side-quest[data-state="failed"] {
+  --quest-accent: #ffa78e;
+}
+.side-quest > :is(svg, b, strong, .side-quest-tag) {
+  color: var(--quest-accent);
+}
+.side-quest > svg {
+  flex: none;
+}
+.side-quest > strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.side-quest-tag {
+  display: none;
+}
+.table-view .table-chronicle:has(.side-quest) {
+  padding-block: 8px;
+}
+.table-chronicle .side-quest {
+  flex-wrap: wrap;
+}
+.table-chronicle .side-quest:has(+ .event-log:not(:empty)) {
+  padding-bottom: 5px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #a7b59747;
+}
+.battle-plan .side-quest {
+  padding-inline: 6px;
+}
+:is(.treasure-room, .abyss-stop) > .side-quest {
+  flex-wrap: wrap;
+  margin: 6px auto;
+  padding: 6px 8px;
+  max-width: min(440px, calc(100% - 12px));
+  background: #19282c;
+  border-inline-start: 3px solid var(--quest-accent);
+}
+@media (min-width: 760px) {
+  .table-chronicle .side-quest-tag {
+    display: inline;
+    font-size: 13px;
+    text-transform: uppercase;
+  }
+}
+@media (max-width: 360px), (max-height: 675px) {
+  .side-quest {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .battle-plan .side-quest {
+    padding-inline: 2px;
+  }
+}

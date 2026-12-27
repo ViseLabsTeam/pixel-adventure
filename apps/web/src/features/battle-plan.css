@@ -256,6 +256,54 @@
   color: #ffb199;
   background: #3a161b;
 }
+.plan-feedback.order-preview {
+  flex: none;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 3px;
+  padding-inline: 8px;
+  border-left: 3px solid var(--brass);
+  text-align: center;
+}
+.order-preview > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.order-preview > div > b {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.order-preview > div > :is(span, strong) {
+  flex: none;
+}
+.order-preview .order-cell {
+  font-weight: 700;
+  padding: 1px 4px;
+  background: #ffda7a;
+  color: #241807;
+}
+.order-preview[data-danger="true"] {
+  border-color: var(--ruby);
+}
+.order-preview[data-danger="true"] :is(b, strong) {
+  color: var(--ruby);
+}
+.order-preview[data-danger="true"] .order-cell,
+.plan-page[data-invalid="true"] .plan-cell[data-selected="true"] {
+  background: #ff927a;
+  border-color: #ffe9cf;
+}
+.plan-receipt {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+.battle-plan :is(button, summary):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
 .plan-actions > button,
 .plan-rescue button,
 .plan-return > button {
@@ -326,8 +374,14 @@
   min-height: 44px;
   font-size: 15px;
 }
-.battle-plan .skill-caption {
-  font-size: 15px;
+.battle-plan .skill-key small {
+  display: block;
+  font-size: 13px;
+  margin-top: 2px;
+  color: #d3e6df;
+}
+.battle-plan .skill-key:disabled small {
+  color: #ffe2b7;
 }
 .battle-plan .combo-hint summary {
   font-size: 15px;
@@ -382,9 +436,6 @@
   .plan-help span {
     display: none;
   }
-  .battle-plan .skill-caption {
-    display: none;
-  }
   .battle-plan .skill-key svg {
     width: 20px;
     height: 20px;
@@ -414,6 +465,16 @@
   }
   .battle-plan .skill-key {
     min-height: 38px;
+    padding-block: 2px 4px;
+  }
+  .battle-plan .plan-page .plan-map {
+    width: min(100%, max(232px, 45dvh));
+  }
+  .battle-plan .plan-page .plan-cell {
+    aspect-ratio: 1.12;
+  }
+  .order-preview > div {
+    gap: 4px;
   }
   .plan-actions > button {
     min-height: 42px;

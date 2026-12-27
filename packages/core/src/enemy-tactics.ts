@@ -35,6 +35,7 @@ export function magicAttack(game: Game, enemy: Enemy) {
 }
 
 const pressure = {
+  historia: 1,
   normal: 1,
   dificil: 2,
   descabellado: 3,

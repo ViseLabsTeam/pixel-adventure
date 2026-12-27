@@ -14,7 +14,12 @@ describe("Práctica sin campaña", () => {
       renderToStaticMarkup(
         <Training mode={mode} onClose={() => {}} onTrain={() => {}} />,
       );
-    expect(show("guide")).toContain("Tirar movimiento D6");
+    const guide = show("guide");
+    expect(guide).toContain("I · Posición");
+    expect(guide).toContain("20 s para ubicarte y otros 20 s para atacar");
+    expect(guide).toContain("D1 · 4 pasos");
+    expect(guide).toContain("Reservó C1");
+    expect(guide).not.toContain("Tirar movimiento D6");
     expect(show("practice")).toContain("Distancia en casillas");
     expect(show("practice")).toContain("23% verde");
   });

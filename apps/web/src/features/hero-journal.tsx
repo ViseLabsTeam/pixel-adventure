@@ -416,7 +416,13 @@ export function HeroSheet({ game, player }: Hero) {
               {name}
               <small>{["Básico · 0", "Especial · 100", "Ulti · 300"][i]}</small>
             </h4>
-            <p>{techniques[classId][i]}</p>
+            <p>
+              {techniques[classId][i]}
+              {game.dungeon?.balance === 2 &&
+                classId === "druid" &&
+                i === 1 &&
+                " Si causás daño, curás hasta 6 PV a quien más vida le falte, incluida vos."}
+            </p>
           </div>
         ))}
       </section>

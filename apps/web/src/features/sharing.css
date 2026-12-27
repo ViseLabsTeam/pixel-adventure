@@ -1,0 +1,72 @@
+.sharing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font-size: 16px;
+  color: #b0dfdc;
+  overflow-wrap: anywhere;
+}
+.abyss-stop .sharing {
+  margin-block: 12px;
+}
+.sharing > .button {
+  flex: none;
+  min-height: 44px;
+  color: #ffdb8d;
+  border: 2px solid #83603b;
+  background: #1d2432;
+}
+.sharing-modal {
+  margin: auto;
+  width: min(92vw, 400px);
+  max-height: 90dvh;
+  padding: 18px;
+  box-sizing: border-box;
+  color: #fff3d1;
+  background: #111b2b;
+  border: 2px solid #a88248;
+  box-shadow: inset 0 0 0 4px #080e18;
+  font-size: 18px;
+  line-height: 1.25;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sharing-modal::backdrop {
+  background: #02050de0;
+}
+.sharing-modal[open],
+.sharing-review,
+.sharing-modal label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.sharing-modal label {
+  gap: 4px;
+}
+.sharing-modal h2,
+.sharing-review strong {
+  color: #ffdb8d;
+  font-size: 22px;
+  margin: 0;
+}
+.sharing-modal :is(select, input) {
+  font: inherit;
+  background: #09111e;
+  color: #fff3d1;
+  border: 2px solid #537283;
+  min-width: 0;
+  padding: 8px;
+}
+.sharing-modal :is(select, input, button) {
+  min-height: 46px;
+}
+.sharing-modal small {
+  color: #b0dfdc;
+  font-size: 16px;
+}
+.sharing-modal [role="alert"] {
+  color: #ffac91;
+  margin: 0;
+}

@@ -78,3 +78,29 @@
   text-align: center;
   pointer-events: none;
 }
+.expedition-absence .absence-manage,
+.expedition-absence .absence-confirm {
+  pointer-events: auto;
+}
+.expedition-absence .absence-manage {
+  margin: 0 0 0 12px;
+  min-height: 44px;
+}
+.absence-confirm h2 {
+  color: #ffe1a1;
+  font: 400 32px/1.1 var(--serif);
+  margin: 16px 0;
+}
+.absence-confirm select {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  background: #091a19;
+  border: 1px solid #ad8a52;
+  color: #ffe1a1;
+  font: inherit;
+}
+.absence-confirm .button {
+  width: 100%;
+}

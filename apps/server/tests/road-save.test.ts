@@ -84,6 +84,43 @@ it.each(["merchant", "mimic"] as const)(
 
 const reload = (g: Game) => validateSave(JSON.parse(JSON.stringify(g)));
 
+it.each([
+  ["alchemist", "blaze", "might"],
+  ["alchemist", "bark", "ward"],
+  ["raven", "feather", "grace"],
+  ["raven", "toss", undefined],
+] as const)(
+  "valida el beneficio individual de %s al elegir %s",
+  (kind, choice, boon) => {
+    const game = openChest();
+    game.roadStop = { kind, deals: [] };
+    expect(() => reload(game)).toThrow();
+    game.tactical = true;
+    game.roadStop.discovery = "crypt";
+    const next = resolve(
+      game,
+      game.players[0].id,
+      { type: "ROAD_DEAL", choice },
+      prototype,
+      () => 1,
+    );
+    const loaded = reload(next);
+    expect(loaded.players[0].boon).toBe(boon);
+    expect(loaded.players[1].boon).toBeUndefined();
+    expect(loaded.roadStop).toEqual(next.roadStop);
+    const invalid = structuredClone(loaded);
+    invalid.players[0].boon = "fury";
+    expect(() => reload(invalid)).toThrow();
+    const other = structuredClone(loaded);
+    other.roadStop!.kind = kind === "raven" ? "alchemist" : "raven";
+    expect(() => reload(other)).toThrow();
+    if (choice === "toss") {
+      loaded.roadStop!.deals[0].result = "Premio inventado";
+      expect(() => reload(loaded)).toThrow();
+    }
+  },
+);
+
 it("un identificador de tesoro no habilita maldiciones en el mapa abierto", () => {
   const ownerId = randomUUID();
   const g = addPlayer(

@@ -29,6 +29,10 @@ const trades = {
   rest: "descansá. Yo vigilo las sombras.",
   might: "hasta las piedras rezan por que fallen.",
   grace: "bailen entre las flechas. Yo llevo el compás.",
+  blaze: "la brasa arde más al segundo trago.",
+  bark: "vas a necesitar un hacha para sacarte esa corteza.",
+  feather: "que esa pluma te haga bailar entre las flechas.",
+  toss: "el cuervo lleva la cuenta de cada moneda.",
 };
 const charms = {
   stride: "cuidado dónde pisás con esas botas.",

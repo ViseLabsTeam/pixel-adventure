@@ -29,6 +29,7 @@ function presentationTime(
   if (
     action.type === "START" ||
     action.type === "READY_ROOM" ||
+    action.type === "READY_ABSENT" ||
     action.type === "REMATCH" ||
     action.type === "HOST_DUEL"
   )
@@ -51,6 +52,8 @@ function presentationTime(
       return animationTimings.paladin.special;
     if (fresh.some((e) => e.kind === "REVIVE")) return 1200;
     if (fresh.some((e) => e.kind === "WALL_BREAK")) return 750;
+    if (fresh.some((e) => e.kind.startsWith("ASSIST_")))
+      return 1200 + enemyPhaseDuration(previous, next);
   }
   const player = previous.players.find((p) => p.id === playerId);
   if (next.wheel?.kind === "attack") return 0;

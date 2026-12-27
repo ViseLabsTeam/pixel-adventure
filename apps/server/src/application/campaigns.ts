@@ -722,7 +722,7 @@ function concurrentPlan(game: Game, auth: Auth, command: Command) {
 export async function execute(
   credential: string,
   input: unknown,
-  onlineIds: string[],
+  presence: string[] | (() => string[]),
 ): Promise<Receipt> {
   // El instante del toque se registra antes del trabajo de autenticación y SQL.
   const receivedAt = Date.now();
@@ -783,9 +783,25 @@ export async function execute(
         "STALE_REVISION",
         "La mesa se actualizó. Volvé a intentar con el estado actual.",
       );
+    // Leer la presencia de la sala después de adquirir el bloqueo y
+    // recuperar posibles recibos. Un control puede regresar durante la espera.
+    const onlineIds = typeof presence === "function" ? presence() : presence;
     const pauseCommand =
       command.action.type === "PAUSE" || command.action.type === "RESUME";
-    if (pauseCommand) {
+    if (command.action.type === "READY_ABSENT") {
+      if (auth.role !== "COORDINATOR")
+        throw new RuleError(
+          "FORBIDDEN",
+          "Solo la mesa gestiona las ausencias.",
+        );
+      if (onlineIds.includes(command.action.playerId))
+        throw new RuleError("PLAYER_ONLINE", "El viajero ya volvió a la mesa.");
+      if (!current.players.some((p) => onlineIds.includes(p.id)))
+        throw new RuleError(
+          "PLAYER_OFFLINE",
+          "Esperá a que vuelva al menos un control.",
+        );
+    } else if (pauseCommand) {
       if (auth.role !== "COORDINATOR")
         throw new RuleError(
           "FORBIDDEN",
@@ -915,6 +931,11 @@ export function projectView(
     ...(game.tactical && { tactical: true as const }),
     ...(game.abyss && { abyss: game.abyss }),
     ...(game.plan && { plan: planView(game, auth.playerId), field }),
+    ...(auth.role !== "PLAYER" &&
+      !game.animationPending &&
+      game.roundSummary && {
+        roundSummary: game.roundSummary,
+      }),
     ...(dungeon && {
       dungeon,
       dangerTiles:

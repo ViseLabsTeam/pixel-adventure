@@ -1,0 +1,191 @@
+.round-summary {
+  container-type: inline-size;
+  width: min(100%, 440px);
+  margin: 6px auto;
+  pointer-events: auto;
+  text-shadow: none;
+}
+.table-chronicle .round-summary {
+  margin: 5px 0 0;
+}
+.table-chronicle .round-summary + .event-log:not(:empty) {
+  margin-top: 5px;
+}
+/* Dejar libres la crónica a la izquierda y la cámara a la derecha. */
+@media (min-width: 900px) {
+  .table-view:has(.round-summary) .board-panel .signal-notice {
+    left: calc(50% + 120px);
+    max-width: calc(100% - 680px);
+    bottom: 4%;
+  }
+}
+@media (max-width: 899px) {
+  .table-view:has(.round-summary) .board-panel .signal-notice {
+    bottom: 128px;
+  }
+}
+.round-summary-trigger {
+  display: grid;
+  grid-template-columns: auto;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  padding: 4px;
+  min-height: 44px;
+  color: #fff2d2;
+  background: linear-gradient(115deg, #213b34, #102323 72%);
+  border: 1px solid #617b60;
+  box-shadow: inset 0 0 0 2px #0a1716;
+}
+.round-summary-trigger:is(:hover, :focus-visible) {
+  background: #264437;
+  border-color: #efc77e;
+}
+.round-summary-trigger > strong {
+  padding-inline: 6px 10px;
+  text-align: left;
+  font-size: 16px;
+  color: #ffda8f;
+}
+.round-summary-trigger > span {
+  border-left: 1px solid #c6d59640;
+  font-size: 17px;
+}
+.round-summary-trigger :is(b, small) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: 1;
+}
+.round-summary-trigger small {
+  font-weight: 400;
+  font-size: 13px;
+  color: #d1e4d6;
+}
+.round-summary-trigger strong small {
+  justify-content: start;
+  color: #ffe3aa;
+}
+.round-summary [data-stat="damageTaken"] {
+  color: #ffab95;
+}
+.round-summary [data-stat="healing"] {
+  color: #8ce8c6;
+}
+@container (width < 358px) {
+  .round-summary-trigger > strong {
+    font-size: 14px;
+    padding-inline: 2px 6px;
+  }
+  .round-summary-trigger > span {
+    font-size: 15px;
+  }
+  .round-summary-trigger small {
+    font-size: 12px;
+  }
+  .round-summary-trigger b svg {
+    display: none;
+  }
+}
+@container (width < 295px) {
+  .round-summary-trigger > span {
+    display: none;
+  }
+  .round-summary-trigger > strong {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+.round-summary-dialog {
+  width: min(940px, 95vw);
+  max-width: 95vw;
+  max-height: 91dvh;
+  padding: clamp(10px, 2vw, 22px);
+  border: 2px solid #ba9959;
+  color: #ecf0dd;
+  background: linear-gradient(145deg, #182e2a, #081818);
+  box-shadow:
+    inset 0 0 0 4px #0a1515,
+    0 6px #060d0e;
+}
+.round-summary-dialog::backdrop {
+  background: #081210b8;
+}
+.round-summary-dialog form,
+.round-summary-dialog p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.round-summary-dialog h2 {
+  color: #ffdd95;
+  font-size: clamp(22px, 2vw, 30px);
+}
+.round-summary-dialog form button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: #11201e;
+  border: 1px solid #718066;
+}
+.round-summary-dialog p {
+  flex-wrap: wrap;
+  margin: 8px 0 14px;
+  color: #bacfbe;
+  font-size: 16px;
+}
+.round-summary-dialog p b {
+  color: #94efce;
+}
+.round-scroll {
+  overflow: auto;
+}
+.round-scroll table {
+  width: 100%;
+  min-width: 730px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 18px;
+  text-align: center;
+  line-height: 1.1;
+}
+.round-scroll :is(th, td) {
+  padding: 8px 4px;
+  border-block: 1px solid #8cac863d;
+}
+.round-scroll tr > :first-child {
+  position: sticky;
+  left: 0;
+  width: 19%;
+  padding-inline-start: 8px;
+  overflow-wrap: anywhere;
+  background: #142e2b;
+  text-align: left;
+}
+.round-scroll thead,
+.round-scroll small {
+  color: #c0daca;
+  font-size: 15px;
+}
+.round-scroll small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+}
+.round-scroll tbody tr:nth-child(even) {
+  background: #102222;
+}
+.round-scroll td[data-zero="true"] {
+  color: #92a9a1;
+}
+.round-scroll tfoot {
+  color: #ffdb8c;
+  background: #24352c;
+  font-weight: 700;
+}
