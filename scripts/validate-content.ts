@@ -349,20 +349,16 @@ for (const point of [
     `Zona inaccesible: ${point.x},${point.y}`,
   );
 for (const object of prototype.interactables)
-  if (
-    ![
+  assert(
+    [
       [object.x, object.y],
       [object.x + 1, object.y],
       [object.x - 1, object.y],
       [object.x, object.y + 1],
       [object.x, object.y - 1],
-    ].some(([x, y]) => visited.has(`${x},${y}`))
-  ) {
-    assert(object.kind !== "pillar", `Pilar inaccesible: ${object.id}`);
-    console.warn(
-      `Interactuable inaccesible en el mapa de prueba: ${object.id}`,
-    );
-  }
+    ].some(([x, y]) => visited.has(`${x},${y}`)),
+    `Interactuable inaccesible en el mapa de prueba: ${object.id}`,
+  );
 console.log(
   `Contenido demo válido: ${Object.keys(classes).length} clases, mapa y recursos disponibles.`,
 );

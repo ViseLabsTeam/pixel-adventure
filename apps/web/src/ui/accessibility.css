@@ -1,0 +1,218 @@
+dialog.modal.preferences-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(470px, 100% - 24px);
+  max-width: none;
+  padding: clamp(16px, 4vw, 26px);
+  color: #f3f6e8;
+  accent-color: #ffcf72;
+}
+.preferences-modal::backdrop {
+  background: #030906d9;
+  backdrop-filter: blur(7px);
+}
+dialog.preferences-modal h2 {
+  margin: 6px 0;
+  font-size: clamp(24px, 6vw, 35px);
+  line-height: 1.15;
+}
+.preferences-modal .eyebrow {
+  color: #ffda82;
+  font-size: 12px;
+}
+dialog.preferences-modal p {
+  margin: 0 0 12px;
+  color: #d0ded2;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.preferences-modal label.setting-row {
+  min-height: 44px;
+  padding-block: 7px;
+  gap: 8px;
+  cursor: pointer;
+}
+.preferences-modal :is(input[type="checkbox"], svg) {
+  flex: none;
+}
+.preferences-modal input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  cursor: pointer;
+}
+.reading-options {
+  min-width: 0;
+  padding: 0 12px;
+  margin: 0 0 12px;
+  border: 1px solid #658a79;
+  background: #0c1b1a;
+}
+.reading-options legend {
+  color: #ffda82;
+  padding-inline: 6px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.reading-options legend + label {
+  border-top: 0;
+}
+.signal-preview {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0;
+  margin: 0 0 12px;
+  font-size: 14px;
+  list-style: none;
+}
+.signal-preview li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.signal-preview i {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--signal);
+  background: #22312f;
+}
+.signal-preview [data-signal="target"] {
+  border-radius: 50%;
+}
+.signal-preview [data-signal="danger"] {
+  border-style: dashed;
+}
+@media (max-width: 400px) {
+  .signal-preview li {
+    flex-direction: column;
+  }
+}
+
+/* El foco sigue siendo visible sobre marcos oscuros y botones dorados. */
+.app:focus-within
+  :is(a, input, select, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #05080d;
+}
+.app:focus-within .plan-map .plan-cell:focus-visible {
+  z-index: 3;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 4px #05080d;
+}
+
+.app[data-system-font] {
+  --serif: system-ui, sans-serif;
+  font-family: var(--serif);
+}
+.app[data-system-font] .brand small {
+  font-family: inherit;
+}
+.app[data-system-font] .plan-notice > span {
+  white-space: normal;
+  line-height: 1.2;
+}
+@media (max-width: 390px) {
+  .app[data-system-font] .battle-plan :is(.skill-key, .plan-actions > button) {
+    gap: 3px;
+    font-size: 14px;
+    padding-inline: 3px;
+  }
+  .app[data-system-font] .battle-plan .side-quest {
+    flex-wrap: wrap;
+  }
+  .app[data-system-font] .order-preview > div {
+    flex-wrap: wrap;
+  }
+  .app[data-system-font] .plan-status > div > span {
+    flex-wrap: wrap;
+  }
+}
+
+.app[data-high-contrast],
+.app[data-high-contrast] :is(.controller, .table-view) {
+  --line: #afc6d6;
+  --muted: #e3eef9;
+  --gold: #ffe55f;
+  --edge: #aad1eb;
+  --rule: #c8dced;
+  --brass: #ffe55f;
+  --mint: #8bffff;
+  --ruby: #ffb482;
+  color: white;
+}
+.app[data-high-contrast]
+  :is(
+    .preferences-modal,
+    .reading-options,
+    .battle-plan:not([hidden]),
+    .table-plan-notice,
+    .plan-notice,
+    .signal-notice,
+    .plan-feedback,
+    .table-chronicle,
+    .table-turn-summary
+  ) {
+  border-color: #b5daef;
+  background: #030810;
+}
+.app[data-high-contrast] :is(.preferences-modal, .battle-plan) button:disabled {
+  opacity: 0.75;
+  border-style: dashed;
+}
+.app[data-high-contrast] [data-signal="target"] {
+  --signal: #ffea4c;
+}
+.app[data-high-contrast] [data-signal="rally"] {
+  --signal: #7dfaff;
+}
+.app[data-high-contrast] [data-signal="danger"] {
+  --signal: #ffb17f;
+}
+.app[data-high-contrast] .signal-preview i,
+.app[data-high-contrast] .plan-map .plan-cell[data-signal]::after {
+  border-width: 3px;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 1px #000;
+}
+.app[data-high-contrast]
+  .plan-cell[data-content="floor"]:not([data-selected="true"]) {
+  background-color: #071120;
+}
+.app[data-high-contrast]
+  .plan-cell[data-content="free"]:not([data-selected="true"]) {
+  color: white;
+  background-color: #095566;
+  border-color: #89faff;
+  font-weight: 700;
+}
+.app[data-high-contrast]
+  .plan-cell:is([data-hit="true"], [data-break="true"]):not(
+    [data-selected="true"]
+  ) {
+  border-color: #ffe55f;
+  color: #fff;
+}
+.app[data-high-contrast] .plan-cell[data-area="true"] {
+  background-image: repeating-linear-gradient(
+    135deg,
+    #9768d750 0 3px,
+    transparent 3px 6px
+  );
+}
+.app[data-high-contrast] .plan-cell[data-danger="true"]::before {
+  content: "!";
+  width: 10px;
+  height: 12px;
+  border: 0;
+  color: #0b1114;
+  background: #ffb17f;
+  font:
+    bold 12px/1 system-ui,
+    sans-serif;
+  z-index: 2;
+}

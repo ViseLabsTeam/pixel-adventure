@@ -35,10 +35,13 @@ La elección se conserva durante las nueve salas y al recuperar la partida. Las 
 
 | Dificultad | Refuerzos por sala | Vida sobre el ajuste del grupo | Daño adicional | Condición de derrota |
 | --- | ---: | ---: | ---: | --- |
+| Historia | 0 | 75 % | −2 | Cae todo el grupo |
 | Normal | 0 | 100 % | 0 | Cae todo el grupo |
 | Difícil | 1 | 100 % | 0 | Cae todo el grupo |
 | Descabellado | 1 | 125 % | +3 | Cae todo el grupo |
 | Hardcore | 1 | 125 % | +3 | Cae un héroe |
+
+Historia está disponible en campaña y laboratorio. Conserva el aura y las trampas de Normal. La reducción de 2 al daño se aplica una sola vez, incluso en la sala introductoria. El Abismo conserva su selección de dificultades para las clasificaciones.
 
 Los refuerzos se suman también a las salas de jefe y a la escolta real. Las cantidades, porcentajes y bonos son parámetros de prueba. El modo Hardcore comparte la formación y la fuerza rival de Descabellado. Si un héroe llega a 0 PV, termina la partida en ese momento, aunque aún queden aliados en pie o haya caído el último enemigo.
 

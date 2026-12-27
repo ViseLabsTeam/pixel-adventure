@@ -1,8 +1,16 @@
 # Demo implementada: contrato y políticas de prueba
 
-Revisión del 26 de diciembre de 2026. Versión de aplicación 0.4.0, reglas de demo `0.5-demo`, contenido `prototype-content-0.3.0`, formato de guardado `2`. Ver [arranque](../README.md) y [evidencia](estado-mvp.md).
+Revisión del 26 de diciembre de 2026. Versión de aplicación 1.0.0, reglas de demo `0.5-demo`, contenido `prototype-content-0.3.0`, formato de guardado `2`. Ver [arranque](../README.md) y [evidencia](estado-mvp.md).
 
 ## Flujo disponible
+
+### Campaña y controles en la versión 1.0
+
+En la portada podés abrir el [diario del viajero](diario.md) y elegir **Historia** para jugar la campaña con enemigos que tienen un 25 % menos de vida y hacen 2 puntos menos de daño directo. También podés comparar la dificultad en el [laboratorio](laboratorio.md#compará-el-balance-de-la-primera-sala). Al cambiar de Historia al Abismo, la selección vuelve a Normal.
+
+En las Forjas y en el Abismo, las nuevas [misiones](misiones.md) cuentan dos apoyos ejecutados o dos esquives del grupo. Las salas que ya estaban guardadas conservan el objetivo original. En el descanso de campaña pueden aparecer el Alquimista lunar y el Cuervo de la fortuna.
+
+El diario de cada control muestra récords por clase, medallas y doce desenlaces recientes. El diario y las [preferencias de lectura](accesibilidad.md) se guardan en ese navegador. En dispositivos compartidos cualquiera con acceso al mismo perfil puede consultarlos. La recuperación de la mesa conserva la partida del servidor y el equipo de sus viajeros.
 
 ### Combate en la versión 0.4
 
@@ -68,6 +76,8 @@ En cada sala de tesoro salvo la última, el servidor sortea un encuentro común 
 | Fogata | Ganá 2 de armadura y resistencia mágica durante la próxima fase. |
 | Santuario misterioso | Acuerden una bendición para la próxima fase. La primera elección otorga a todo el grupo 2 de daño adicional o 2 de esquive. |
 | Cofre mimético | Con espacio en la bolsa, tocá **Arriesgarme**. Tenés un 50 % de probabilidad de conseguir un arma legendaria de tu clase. Una mordida te cuesta hasta dos monedas y te deja con el 45 % de vida al entrar a la próxima fase. |
+| [Alquimista lunar](eventos-botin.md#alquimista-lunar-y-cuervo-de-la-fortuna) | En rondas simultáneas, entregá 100 de recurso por 2 de daño o 2 de armadura y resistencia mágica durante la próxima fase. |
+| [Cuervo de la fortuna](eventos-botin.md#alquimista-lunar-y-cuervo-de-la-fortuna) | En rondas simultáneas, comprá 2 de esquive para la próxima fase por una moneda o arriesgá una moneda para ganar dos netas con un 50 % de probabilidad. |
 
 La tabla describe las expediciones nuevas. Los [pactos de grupo](eventos-botin.md) pueden reducir aún más tu vida. En guardados anteriores, el pacto personal y la mordida mantienen el 75 % de vida inicial y la mordida no quita monedas.
 

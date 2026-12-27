@@ -18,6 +18,7 @@ type Room = 1 | 2 | 3;
 type Stage = NonNullable<Game["stage"]>;
 const expert = { reinforcements: 1, hpPercent: 125, damage: 3 };
 const challenges = {
+  historia: { reinforcements: 0, hpPercent: 75, damage: -2 },
   normal: { reinforcements: 0, hpPercent: 100, damage: 0 },
   dificil: { reinforcements: 1, hpPercent: 100, damage: 0 },
   descabellado: expert,

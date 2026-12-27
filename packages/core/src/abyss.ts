@@ -19,6 +19,7 @@ export function enableAbyss(game: Game) {
       !game.players.length &&
       game.tactical &&
       game.dungeon?.room === 1 &&
+      game.dungeon.challenge !== "historia" &&
       game.stage === 1 &&
       !game.abyss,
     "WRONG_PHASE",
@@ -53,6 +54,7 @@ export function validateAbyss(g: Game) {
   check(
     a &&
       d &&
+      d.challenge !== "historia" &&
       g.tactical &&
       !g.labDamage &&
       !g.roadStop &&

@@ -1,6 +1,7 @@
 import { Compass, Heart, Settings2, Volume2, VolumeX, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "../board/camera-controls.css";
+import "./accessibility.css";
 export function Health({
   hp,
   max,
@@ -51,6 +52,8 @@ function readCameraMode(value: unknown): CameraMode {
 
 export interface Preferences {
   vibration?: boolean;
+  systemFont?: boolean;
+  highContrast?: boolean;
   sound: boolean;
   tableSound: boolean;
   homeMusic: boolean;
@@ -61,6 +64,8 @@ export interface Preferences {
 }
 const defaultPreferences: Preferences = {
   vibration: true,
+  systemFont: false,
+  highContrast: false,
   sound: false,
   tableSound: true,
   homeMusic: true,
@@ -78,6 +83,8 @@ export function readPreferences(): Preferences {
     const value = stored as Record<string, unknown>;
     return {
       vibration: typeof value.vibration === "boolean" ? value.vibration : true,
+      systemFont: value.systemFont === true,
+      highContrast: value.highContrast === true,
       sound: typeof value.sound === "boolean" ? value.sound : false,
       tableSound:
         typeof value.tableSound === "boolean" ? value.tableSound : true,
@@ -127,6 +134,7 @@ export function Header({
         <button
           className="icon-button"
           aria-label="Configuración"
+          aria-haspopup="dialog"
           onClick={onSettings}
         >
           <Settings2 size={19} />
@@ -144,126 +152,191 @@ export function Settings({
   onChange: (value: Preferences) => void;
   onClose: () => void;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const modal = dialog.current!;
+    modal.showModal();
+    return () => modal.close();
+  }, []);
+  function close() {
+    dialog.current?.close();
+    onClose();
+  }
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <section
-        className="modal preferences-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
-        onClick={(e) => e.stopPropagation()}
+    <dialog
+      ref={dialog}
+      className="modal preferences-modal"
+      aria-labelledby="settings-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        if (
+          event.clientX < box.left ||
+          event.clientX > box.right ||
+          event.clientY < box.top ||
+          event.clientY > box.bottom
+        )
+          close();
+      }}
+    >
+      <button
+        className="icon-button close"
+        aria-label="Cerrar configuración"
+        onClick={close}
       >
-        <button
-          className="icon-button close"
-          aria-label="Cerrar configuración"
-          onClick={onClose}
-        >
-          <X />
-        </button>
-        <span className="eyebrow">TU EXPERIENCIA</span>
-        <h2 id="settings-title">Configuración</h2>
-        <p>Estos ajustes se guardan en este dispositivo.</p>
+        <X />
+      </button>
+      <span className="eyebrow">TU EXPERIENCIA</span>
+      <h2 id="settings-title">Configuración</h2>
+      <p>Estos ajustes se guardan en este dispositivo.</p>
+      <fieldset className="reading-options">
+        <legend>Lectura y señales</legend>
         <label className="setting-row">
-          <span>
-            {value.sound ? <Volume2 size={18} /> : <VolumeX size={18} />}{" "}
-            Sonidos de los controles
-          </span>
+          <span>Fuente del sistema</span>
           <input
             type="checkbox"
-            checked={value.sound}
-            onChange={(e) => onChange({ ...value, sound: e.target.checked })}
-          />
-        </label>
-        <label className="setting-row">
-          <span>
-            {value.tableSound ? <Volume2 size={18} /> : <VolumeX size={18} />}{" "}
-            Sonidos de la mesa
-          </span>
-          <input
-            type="checkbox"
-            checked={value.tableSound}
+            aria-describedby="font-help"
+            checked={!!value.systemFont}
             onChange={(e) =>
-              onChange({ ...value, tableSound: e.target.checked })
+              onChange({ ...value, systemFont: e.target.checked })
             }
           />
         </label>
+        <p id="font-help">
+          Usá la letra habitual del dispositivo en los menús y controles.
+        </p>
         <label className="setting-row">
-          <span>Volumen</span>
+          <span>Alto contraste</span>
           <input
-            aria-label="Volumen"
-            type="range"
-            min="0"
-            max="1"
-            step=".05"
-            value={value.volume}
+            type="checkbox"
+            aria-describedby="contrast-help"
+            checked={!!value.highContrast}
             onChange={(e) =>
-              onChange({ ...value, volume: Number(e.target.value) })
+              onChange({ ...value, highContrast: e.target.checked })
             }
           />
         </label>
-        {typeof navigator !== "undefined" &&
-          typeof navigator.vibrate === "function" && (
-            <label className="setting-row">
-              <span>Vibrar en mi turno y al esquivar</span>
-              <input
-                type="checkbox"
-                checked={value.vibration !== false}
-                onChange={(e) =>
-                  onChange({ ...value, vibration: e.target.checked })
-                }
-              />
-            </label>
-          )}
-        <label className="setting-row">
-          <span>Reducir movimiento</span>
-          <input
-            type="checkbox"
-            checked={value.reducedMotion}
-            onChange={(e) =>
-              onChange({ ...value, reducedMotion: e.target.checked })
-            }
-          />
-        </label>
-        <label className="setting-row">
-          <span>Mostrar cuadrícula del tablero</span>
-          <input
-            type="checkbox"
-            checked={value.grid}
-            onChange={(e) => onChange({ ...value, grid: e.target.checked })}
-          />
-        </label>
-        <div className="camera-setting">
+        <p id="contrast-help">
+          Realzá los bordes, las señales y las zonas de peligro del mapa
+          táctico.
+        </p>
+        <ul className="signal-preview" aria-label="Vista previa de las señales">
+          <li>
+            <i aria-hidden data-signal="target" />
+            Objetivo
+          </li>
+          <li>
+            <i aria-hidden data-signal="rally" />
+            Reunirse
+          </li>
+          <li>
+            <i aria-hidden data-signal="danger" />
+            Peligro
+          </li>
+        </ul>
+      </fieldset>
+      <label className="setting-row">
+        <span>
+          {value.sound ? <Volume2 size={18} /> : <VolumeX size={18} />} Sonidos
+          de los controles
+        </span>
+        <input
+          type="checkbox"
+          checked={value.sound}
+          onChange={(e) => onChange({ ...value, sound: e.target.checked })}
+        />
+      </label>
+      <label className="setting-row">
+        <span>
+          {value.tableSound ? <Volume2 size={18} /> : <VolumeX size={18} />}{" "}
+          Sonidos de la mesa
+        </span>
+        <input
+          type="checkbox"
+          checked={value.tableSound}
+          onChange={(e) => onChange({ ...value, tableSound: e.target.checked })}
+        />
+      </label>
+      <label className="setting-row">
+        <span>Volumen</span>
+        <input
+          aria-label="Volumen"
+          type="range"
+          min="0"
+          max="1"
+          step=".05"
+          value={value.volume}
+          onChange={(e) =>
+            onChange({ ...value, volume: Number(e.target.value) })
+          }
+        />
+      </label>
+      {typeof navigator !== "undefined" &&
+        typeof navigator.vibrate === "function" && (
           <label className="setting-row">
-            <span>Modo de cámara</span>
-            <select
-              aria-label="Modo de cámara"
-              aria-describedby="camera-help"
-              value={value.cameraMode}
+            <span>Vibrar en mi turno y al esquivar</span>
+            <input
+              type="checkbox"
+              checked={value.vibration !== false}
               onChange={(e) =>
-                onChange({
-                  ...value,
-                  cameraMode: readCameraMode(e.target.value),
-                })
+                onChange({ ...value, vibration: e.target.checked })
               }
-            >
-              {Object.entries(cameraModes).map(([id, mode]) => (
-                <option key={id} value={id}>
-                  {mode.name}
-                </option>
-              ))}
-            </select>
+            />
           </label>
-          <p id="camera-help">
-            {cameraModes[value.cameraMode].help}
-            {value.reducedMotion &&
-              " Con movimiento reducido, la cámara cambia de posición sin animación ni vibración."}
-          </p>
-        </div>
-        <button className="button gold full" onClick={onClose}>
-          Guardar y volver
-        </button>
-      </section>
-    </div>
+        )}
+      <label className="setting-row">
+        <span>Reducir movimiento</span>
+        <input
+          type="checkbox"
+          checked={value.reducedMotion}
+          onChange={(e) =>
+            onChange({ ...value, reducedMotion: e.target.checked })
+          }
+        />
+      </label>
+      <label className="setting-row">
+        <span>Mostrar cuadrícula del tablero</span>
+        <input
+          type="checkbox"
+          checked={value.grid}
+          onChange={(e) => onChange({ ...value, grid: e.target.checked })}
+        />
+      </label>
+      <div className="camera-setting">
+        <label className="setting-row">
+          <span>Modo de cámara</span>
+          <select
+            aria-label="Modo de cámara"
+            aria-describedby="camera-help"
+            value={value.cameraMode}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                cameraMode: readCameraMode(e.target.value),
+              })
+            }
+          >
+            {Object.entries(cameraModes).map(([id, mode]) => (
+              <option key={id} value={id}>
+                {mode.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p id="camera-help">
+          {cameraModes[value.cameraMode].help}
+          {value.reducedMotion &&
+            " Con movimiento reducido, la cámara cambia de posición sin animación ni vibración."}
+        </p>
+      </div>
+      <button className="button gold full" onClick={close}>
+        Guardar y volver
+      </button>
+    </dialog>
   );
 }
 export function CopyButton({

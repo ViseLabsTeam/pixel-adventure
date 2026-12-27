@@ -23,6 +23,8 @@ it("muestra el contador en combate y anuncia el premio al ganar", () => {
   expect(active).toContain("+1 al ganar");
   expect(render("swift", 1)).toContain("R3");
   expect(render("combos", 2)).toContain('data-state="met"');
+  expect(render("support", 1)).toContain("Apoyos ejecutados");
+  expect(render("dodge", 2)).toContain('data-state="met"');
   expect(render("combos", 2, true)).toContain("+1 por héroe");
   expect(render("flawless", 0)).toContain("Fallida");
   expect(render("rescue", 0, true)).not.toContain("+1");
@@ -38,6 +40,8 @@ it("omite la línea en salas antiguas y rechaza objetivos y contadores fuera del
   for (const quest of [
     { kind: "unknown", progress: 0 },
     { kind: "combos", progress: 3 },
+    { kind: "dodge", progress: 3 },
+    { kind: "support", progress: 3 },
     { kind: "rescue", progress: -1 },
     { kind: "triple", progress: 1.5 },
     { kind: "swift", progress: 1, coins: 50 },

@@ -4,6 +4,8 @@ import "./side-quest.css";
 
 const goals = {
   triple: ["Bajas en una ronda", 3],
+  support: ["Apoyos ejecutados", 2],
+  dodge: ["Esquives del grupo", 2],
   combos: ["Combos activados", 2],
   rescue: ["Rescatá y ganá", 1],
   swift: ["Ganá antes de la R5", 1],

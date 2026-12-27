@@ -15,12 +15,24 @@ describe("dificultad de la expedición", () => {
     );
     expect([...picker.matchAll(/value="(\w+)"/g)].map((m) => m[1])).toEqual([
       "tontin",
+      "historia",
       "normal",
       "dificil",
       "descabellado",
       "hardcore",
     ]);
     expect(challengeName()).toBe("Normal");
+    expect(challengeName("historia")).toBe("Historia");
+    expect(
+      renderToStaticMarkup(
+        <ChallengePicker
+          abyss
+          value="normal"
+          onChange={() => {}}
+          disabled={false}
+        />,
+      ),
+    ).not.toContain("Historia");
     expect(renderToStaticMarkup(<ChallengeBadge />)).toContain("Normal");
   });
   it("avisa de la muerte definitiva en Hardcore y reserva la burla para el inicio de Tontín", () => {

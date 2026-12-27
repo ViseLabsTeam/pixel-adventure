@@ -14,6 +14,10 @@ test("la portada conserva las preferencias y el Anfitrión responde al puntero y
   await title
     .getByRole("img")
     .evaluate((image: HTMLImageElement) => image.decode());
+  const cover = await page.request.get(
+    "/assets/mapas/generated/umbral-twilight.webp",
+  );
+  expect(cover.headers()["content-type"]).toContain("image/webp");
   const settings = page.getByRole("button", {
     name: "Configuración",
     exact: true,
@@ -59,6 +63,58 @@ test.describe("inicio en celular", () => {
     viewport: { width, height: 568 },
     isMobile: true,
     hasTouch: true,
+  });
+
+  test("Historia, lectura y diario en pantalla pequeña", async ({ page }) => {
+    await page.goto("/");
+    const story = page.getByRole("radio", { name: "Historia", exact: true });
+    await story.tap();
+    await expect(story).toBeChecked();
+    await page
+      .getByRole("button", { name: "El Abismo Eterno", exact: true })
+      .tap();
+    await expect(story).toHaveCount(0);
+    await expect(
+      page.getByRole("radio", { name: "Normal", exact: true }),
+    ).toBeChecked();
+    await page.getByRole("button", { name: "Campaña", exact: true }).tap();
+    const settings = page.getByRole("button", {
+      name: "Configuración",
+      exact: true,
+    });
+    await settings.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Configuración" });
+    await dialog.getByLabel("Fuente del sistema").check();
+    await dialog.getByLabel("Alto contraste").check();
+    await expect(
+      dialog.getByLabel("Vista previa de las señales"),
+    ).toBeVisible();
+    expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: "artifacts/reading-320.png" });
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeFocused();
+    await page.reload();
+    await expect(
+      page.locator('.app[data-system-font="true"][data-high-contrast="true"]'),
+    ).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await page.getByRole("button", { name: "Diario del viajero" }).tap();
+    const book = page.getByRole("dialog", { name: "Diario del viajero" });
+    await expect(book).toContainText("Tu primera página");
+    await book.getByRole("combobox", { name: "Clase" }).selectOption("mage");
+    await expect(book.getByRole("heading", { name: /Mago/ })).toBeVisible();
+    expect(await book.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: "artifacts/book-320.png" });
+    await book.getByRole("button", { name: "Cerrar diario" }).tap();
+    await expect(book).toHaveCount(0);
   });
 
   test("cambiar de modo, unirse y recuperar sin desplazamiento horizontal", async ({

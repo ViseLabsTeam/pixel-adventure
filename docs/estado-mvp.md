@@ -1,5 +1,38 @@
 # Estado y verificación del MVP
 
+## Umbral 1.0 · 26 y 27 de diciembre de 2026
+
+La [versión 1.0](../README.md#novedades-de-la-versión-10) reúne el diario local por clase, las opciones de lectura y contraste, Historia en campaña y laboratorio, dos encuentros y dos objetivos de grupo. En el mapa abierto, la planta `object-5` pasó de (−20, 16) a (−20, 14) en el catálogo para nuevas partidas. El validador recorre las casillas conectadas desde la aparición inicial y exige acceso a cada interactuable. La portada vuelve a incluir el WebP del castillo.
+
+En Windows, `pnpm check` pasó tipos, 1.147 pruebas en 120 archivos, contenido y formato. La [prueba de campaña](../packages/core/src/tactical-balance.test.ts) serializó y validó las transiciones de nueve salas, 18 cofres, ocho votaciones, el cierre de las Forjas, el duelo y la revancha. Usó enemigos preparados y tiradas controladas. En el [Abismo](../packages/core/src/abyss.test.ts) se comprobaron las misiones de las oleadas 6 y 7 y el rechazo de progresos adelantados o heredados.
+
+Para A09 y A12 se compararon los datos recibidos por la mesa y dos controles del protocolo. En un descanso preparado sobre PostgreSQL de prueba, un héroe con 7 PV abrió su cofre, cambió el equipo y compró Brasa. Después de reiniciar el servidor compilado y recuperar la mesa, se conservaron los PV, identidad y ubicación de los objetos, posiciones, puestos, fase y ventaja. También se recuperaron una orden privada pendiente y el resumen de dos apoyos en campaña Historia y Abismo Normal tras reinicios separados.
+
+En la [prueba de encuentros](../apps/server/tests/plan-persistence.test.ts) se enviaron dos copias concurrentes de la misma orden al Cuervo y al Alquimista. Ambas recuperaron un solo recibo por compra, con un solo cambio de saldo o de recurso. Antes del resultado de la votación, el pasaje secreto permaneció oculto en la vista del otro jugador. Pasaron las 322 pruebas de integración en 22 archivos con PostgreSQL 18.7 aislado.
+
+En tres partidas de prueba se abrieron controles de Edge a 320 × 568. Se compraron Brasa y la pluma, y al recargar se conservó una sola compra en cada descanso. En una derrota preparada se comprobó que el diario conservara una sola entrada tras recargar, con la marca personal de daño. Se canceló el borrado y después se confirmó. El historial no contenía nombres, código de mesa, token ni identificador del compañero.
+
+Pasó `pnpm build`. Con la compilación se completaron 15 recorridos de Playwright en Edge, entre ellos el [inicio y el diario](../tests/e2e/home.spec.ts), el tutorial, el laboratorio, las órdenes simultáneas, las señales, el resumen y la mesa con seis controles. Se repitieron los tres casos de inicio tras ajustar el menú del diario.
+
+Para A15, en WebKit para Windows pasaron los tres casos de inicio y, al repetir el [tutorial](../tests/e2e/training.spec.ts) por separado, sus dos tamaños de pantalla. En un control táctil emulado de 320 × 568 con alto contraste y fuente del sistema, un segundo jugador envió una señal de peligro. Se verificaron la marca, el movimiento, el blanco, la probabilidad de impacto y el comprobante privado sin desborde horizontal. Al detener la ruleta, la mesa recibió el resumen de la primera ronda. En este recorrido se usaron clientes del protocolo para la mesa y el otro jugador. Queda probar en teléfonos físicos y en Safari.
+
+En las primeras ejecuciones con tres vistas simultáneas y dos controles WebKit, la automatización agotó el tiempo de la prueba en la fase de órdenes o al intentar frenar la ruleta. El [recorrido de combate](../tests/e2e/battle-plan.spec.ts) con las tres vistas en WebKit pasó en 51 segundos con movimiento reducido, audio apagado y mesa de 1024 × 680. También pasó al repetir por separado la prueba original con los ajustes predeterminados. Se mantuvieron los tiempos de juego del servidor.
+
+### Comparación de dificultad
+
+Se ejecutó la [muestra de balance](../scripts/balance-sample.ts) en Normal e Historia con las mismas semillas. Son 42 formaciones por tamaño, dificultad y estrategia en la primera sala, 840 combates en total. Los valores indican victorias.
+
+| Viajeros | Normal con aciertos, sin esquivar | Historia con aciertos, sin esquivar | Normal al azar | Historia al azar |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 27 | 32 | 1 | 3 |
+| 3 | 18 | 20 | 0 | 1 |
+| 4 | 22 | 29 | 2 | 2 |
+| 5 | 24 | 28 | 0 | 0 |
+| 6 | 22 | 27 | 0 | 1 |
+| Total sobre 210 | 113 | 136 | 3 | 7 |
+
+En cada dificultad una simulación con cuatro héroes y ruleta al azar alcanzó el límite de 25 rondas. Falta medir la dificultad con personas en partidas completas.
+
 ## Umbral 0.4 · 26 de diciembre de 2026
 
 El celular muestra la [orden elegida](combate-simultaneo.md) junto a la confirmación y el comprobante privado durante la espera. Los [avisos](avisos-combate.md) indican peligro, oportunidades de auxilio, ausencias y vencimientos. En la mesa se puede consultar el [resumen de la última ronda](resumen-ronda.md) sin pausar la partida.

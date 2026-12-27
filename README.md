@@ -10,6 +10,13 @@ El [análisis de la mesa y el control](docs/analisis-ui-ux.md#estado-del-redise�
 
 **Para jugar por oleadas**, elegí [El Abismo Eterno](docs/abismo-eterno.md) en el inicio antes de crear la mesa. El grupo intenta superar su récord entre descansos, jefes y maldiciones. La [hoja de ruta](docs/hoja-de-ruta.md) reúne las seis líneas de trabajo.
 
+## Novedades de la versión 1.0
+
+- **Empezá con Historia.** En campaña y laboratorio podés elegir rivales con un 25 % menos de vida y 2 puntos menos de daño directo. [Normal](docs/combate-dungeon.md#dificultad-según-el-grupo) sigue siendo la opción inicial. El Abismo conserva sus dificultades.
+- **Guardá tus marcas.** El [Diario del viajero](docs/diario.md) reúne medallas y récords de cada clase, además de los últimos doce desenlaces. Abrilo en el inicio o al finalizar la partida en el celular. El diario se guarda en el navegador de ese control.
+- **Probá dos encuentros nuevos.** El [Alquimista lunar y el Cuervo de la fortuna](docs/eventos-botin.md#alquimista-lunar-y-cuervo-de-la-fortuna) ofrecen mezclas, una pluma y una apuesta en los descansos de campaña. En las Forjas y el Abismo, dos [misiones](docs/misiones.md) premian los apoyos y esquives del grupo.
+- **Ajustá la lectura.** En [Configuración](docs/accesibilidad.md), activá la fuente del sistema y el alto contraste. Podés distinguir las señales por su forma y recorrer las opciones con el teclado.
+
 ## Novedades de la versión 0.4
 
 - **Revisá tu orden en el celular.** La [vista de combate](docs/combate-simultaneo.md) mantiene el destino o blanco junto a los botones. Al elegir una habilidad podés comprobar el coste, la probabilidad de impacto y por qué un blanco queda fuera de alcance. Una vez confirmado el ataque, solo vos ves tu orden mientras esperás.

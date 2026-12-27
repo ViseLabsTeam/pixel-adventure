@@ -56,7 +56,7 @@ export const courtyardInteractables = [
     kind: "plant",
     name: "Planta",
     x: -20,
-    y: 16,
+    y: 14,
     itemDefinition: "potion",
   },
   {

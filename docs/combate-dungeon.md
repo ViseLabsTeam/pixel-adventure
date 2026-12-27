@@ -6,6 +6,7 @@ Estas reglas se aplican a la [expedición por fases](demo.md#expedición-por-fas
 
 - En expediciones nuevas, [elegí posición y ataque en simultáneo con tu equipo](combate-simultaneo.md). Tenés hasta 20 segundos para cada decisión. Las trampas ocultas solo se activan en destino.
 - Desde el inicio, probá [el tutorial y las ruletas](entrenamiento.md). El coordinador puede reanudar manualmente si se pausa el combate al desconectarse un control.
+- Mirá la [misión opcional](misiones.md) al empezar cada sala. En las Forjas, la primera pelea pide dos apoyos y la segunda, dos esquives. Si cumplen la misión y ganan la sala, cada viajero recibe una moneda adicional hasta el máximo de 50.
 - Cada sala puede tener [un élite](elite-combos.md). Mirá la marca y el aviso en el control. Los restos señalan la última casilla de cada enemigo caído. Se puede caminar sobre ellos. Un nigromante enemigo necesita que la casilla esté libre para reanimar a un aliado. La marca se retira al volver a la vida y al cambiar de sala.
 - Después de abrir el cofre y antes de confirmar, participá en [la votación del grupo](eventos-botin.md). En el último tesoro de las Forjas se omite la votación.
 
@@ -19,11 +20,12 @@ En un resultado de victoria o derrota, **Revancha con el mismo grupo** vuelve al
 
 ## Nivel de dificultad
 
-Elegí el nivel antes de crear la partida local u online. Toda la mesa comparte esa elección hasta el final, incluso si vuelven desde un guardado. Para jugar por primera vez, recomendamos **Normal**.
+Elegí el nivel antes de crear la partida local u online. Toda la mesa comparte esa elección hasta el final, incluso si vuelven desde un guardado. **Normal** viene seleccionado. Para aprender a coordinar al grupo con rivales más débiles, probá **Historia** en la campaña o en el [laboratorio](laboratorio.md#armá-tu-propia-pelea). Si pasás de Historia a [El Abismo Eterno](abismo-eterno.md), el selector vuelve a Normal. Historia queda fuera de las oleadas.
 
 | Nivel | Qué esperar |
 | --- | --- |
 | Tontín | El Anfitrión promete un paseo hasta el tesoro. |
+| Historia | La misma cantidad de enemigos que en Normal. Tanto las tropas como los jefes tienen un 25 % menos de vida y restan 2 puntos al ataque directo. |
 | Normal | La expedición clásica, con ajuste por cantidad de viajeros. |
 | Difícil | Un enemigo extra en cada sala, incluso junto al jefe. |
 | Descabellado | El mismo refuerzo, con 25 % más de vida y 3 puntos más de daño directo para todos los enemigos. |
@@ -51,7 +53,11 @@ En cada sala aparecen **tres enemigos por viajero**, antes de sumar los refuerzo
 
 El [núcleo de cada sala](demo.md#expedición-por-fases) y los refuerzos de dificultad usan el porcentaje de vida de la tabla. Las tropas que completan el mínimo de tres por viajero se identifican con un número tras el nombre y tienen la mitad de sus PV base con cualquier tamaño de grupo. Después se aplica la [dificultad elegida](../rpg-cooperativo-reglas-v01.md#nivel-de-dificultad-de-la-expedición). Con cuatro viajeros en Normal, un goblin de las ruinas tiene 28 PV si sale en el núcleo y 10 PV si sale como tropa ligera.
 
-Este ajuste provisional de la 0.2 rige en las salas nuevas de la campaña simultánea y en el laboratorio. Solo en la primera sala del patio en Normal, con dos o más héroes, las tropas restan 2 a sus golpes directos antes de aplicar la vulnerabilidad del héroe. El mago usa el 95 % de su potencia en lugar del 85 %. Al causar daño con Raíces ancestrales, la druida también cura hasta 6 PV al héroe vivo que más vida haya perdido, incluida ella. En empate se respeta el orden de la mesa.
+En **Historia**, tomá los PV ya ajustados y redondeados por el tamaño del grupo o por ser una tropa ligera. Multiplicá por 0,75 y redondeá de nuevo al entero más cercano. El goblin del ejemplo queda con 21 PV en el núcleo y 8 PV como tropa ligera.
+
+En la primera sala del patio, **Normal** da una ayuda a los grupos de dos o más héroes. Las tropas restan 2 a sus golpes directos antes de aplicar la vulnerabilidad del héroe. En Historia se restan 2 puntos por golpe directo en todas las salas. La ayuda inicial de Normal no se acumula con ese ajuste. Las trampas y las marcas de área conservan sus valores.
+
+El ajuste provisional de la 0.2 rige en las salas nuevas de la campaña simultánea y en el laboratorio. El mago usa el 95 % de su potencia en lugar del 85 %. Al causar daño con Raíces ancestrales, la druida también cura hasta 6 PV al héroe vivo que más vida haya perdido, incluida ella. En empate se respeta el orden de la mesa.
 
 Al cargar una sala anterior se conservan sus reglas hasta pasar a la siguiente. El Abismo y los turnos individuales mantienen el ajuste previo de 30 puntos porcentuales de vida por héroe adicional y un punto de ataque por cada dos héroes adicionales a partir de la pareja.
 
@@ -76,7 +82,7 @@ El sorteo también elige casillas libres según el rol. Si un muro te cubre de l
 
 - **Frente.** El tanque intenta cerrarte el paso. Los pícaros buscan rodearte por los costados. Un pícaro suma 2 de daño cuerpo a cuerpo si otro enemigo vivo y sin aturdir ocupa la casilla junto a vos del lado opuesto. Evitá terminar entre dos rivales.
 - **Retaguardia.** Tiradores y apoyos móviles intentan conservar distancia al atacar. El sauce permanece fijo. Rompé su línea de tiro con un muro.
-- **Aura de apoyo.** Un apoyo vivo y sin aturdir potencia los golpes directos de tanques, pícaros y tiradores a tres pasos o menos de él, con línea libre. El bono es de 1 en Normal, 2 en Difícil y 3 en Descabellado y Hardcore. Dos apoyos cubriendo a un mismo atacante otorgan un solo bono. Los apoyos actúan al final de la fase enemiga. Si aturdís a uno antes de cerrar la ronda, anulás su aura durante los ataques de sus aliados.
+- **Aura de apoyo.** Un apoyo vivo y sin aturdir potencia los golpes directos de tanques, pícaros y tiradores a tres pasos o menos de él, con línea libre. El bono es de 1 en Historia y Normal, 2 en Difícil y 3 en Descabellado y Hardcore. Dos apoyos cubriendo a un mismo atacante otorgan un solo bono. Los apoyos actúan al final de la fase enemiga. Si aturdís a uno antes de cerrar la ronda, anulás su aura durante los ataques de sus aliados.
 
 A partir de Difícil, los enemigos dan prioridad a los héroes heridos, aislados o vulnerables a su tipo de daño. También intentan evitar las fisuras. Para evitar el aislamiento, mantenete a dos pasos o menos de otro héroe vivo. Si un rival puede atacar este turno, prefiere hacerlo antes que perseguir a un blanco lejano.
 

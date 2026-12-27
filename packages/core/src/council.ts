@@ -10,8 +10,8 @@ export interface Council {
   result?: "passed" | "declined" | "won" | "lost";
 }
 
-// La parada (D6) y la inscripción del primer cofre (D3) ya se sortearon
-// en el servidor. Rotar las 18 combinaciones evita una tirada extra.
+// La parada (D8 táctico o D6 clásico) y la inscripción del primer cofre
+// (D3) ya se sortearon en el servidor. Rotarlas evita una tirada extra.
 export function offerCouncil(game: Game, stopIndex: number, item: Item) {
   const stop = game.roadStop;
   if (!stop || game.dungeon?.claimed.length !== 1 || stop.council) return;

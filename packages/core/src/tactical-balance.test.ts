@@ -25,9 +25,10 @@ function run(g: Game, action: Action, id: string | null = null) {
     (n) => (n === 20 ? 20 : 1),
     g.wheel?.startsAt ?? 1000,
   );
-  validateStage(next, prototype);
-  validateCombat(next, prototype);
-  return next;
+  const saved: Game = JSON.parse(JSON.stringify(next));
+  validateStage(saved, prototype);
+  validateCombat(saved, prototype);
+  return saved;
 }
 
 function start(first: ClassId = "mage") {
@@ -240,9 +241,66 @@ function lastEnemy(g: Game) {
   return run(g, { type: "STOP_WHEEL" }, "a");
 }
 
-it("completa las nueve últimas bajas, recompensas, Anfitrión y revancha con planes independientes", () => {
+// Dos rivales a distancia de ataque permiten resolver la misión en una ronda.
+// El resto de la sala se abrevia con lastEnemy, sin evaluar el balance.
+function forgeRound(g: Game) {
+  for (const [index, enemy] of g.enemies.entries()) {
+    if (index > 1) enemy.hp = 0;
+    else Object.assign(enemy, { x: 1 + index, y: 2 + index });
+  }
+  const support = g.dungeon!.quest!.kind === "support";
+  g = run(g, advance);
+  for (const [player, ally] of [
+    ["a", "b"],
+    ["b", "a"],
+  ]) {
+    g = run(
+      g,
+      {
+        type: "PLAN_ATTACK",
+        order: support
+          ? { kind: "assist", mode: "boost", targetId: ally }
+          : { kind: "pass" },
+      },
+      player,
+    );
+  }
+  for (let i = 0; i < 20 && g.round === 1; i++) {
+    g = g.wheel
+      ? run(g, { type: "STOP_WHEEL" }, g.wheel.playerId)
+      : run(g, advance);
+  }
+  expect(g.round).toBe(2);
+  expect(g.dungeon!.quest!.progress).toBe(2);
+  const rows = g.roundSummary!.heroes;
+  expect(rows.map((r) => r.assists)).toEqual(support ? [1, 1] : [0, 0]);
+  if (!support) expect(rows.reduce((n, r) => n + r.dodges, 0)).toBe(2);
+  return g;
+}
+
+it("recupera las nueve salas con sus objetivos, votos y resúmenes hasta el Anfitrión y la revancha", () => {
   let g = start();
-  for (let i = 0; i < 9; i++) {
+  const quests = [
+    "triple",
+    "combos",
+    "flawless",
+    "swift",
+    "rescue",
+    "flawless",
+    "support",
+    "dodge",
+    "flawless",
+  ];
+  for (const [i, kind] of quests.entries()) {
+    expect(g.stage).toBe(Math.floor(i / 3) + 1);
+    expect(g.dungeon).toMatchObject({
+      room: (i % 3) + 1,
+      quest: {
+        kind,
+        progress: kind === "swift" || kind === "flawless" ? 1 : 0,
+      },
+    });
+    expect(g.roundSummary).toBeUndefined();
     expect(g.plan).toMatchObject({
       step: "position",
       moves: [],
@@ -250,25 +308,61 @@ it("completa las nueve últimas bajas, recompensas, Anfitrión y revancha con pl
       sprung: [],
     });
     expect(g.plan!.traps.length).toBeGreaterThan(0);
+    if (kind === "support" || kind === "dodge") g = forgeRound(g);
+    const coins = g.players.map((p) => p.coins ?? 0);
+    const round = g.round;
     g = lastEnemy(g);
     expect(g.dungeon?.treasure).toBe(true);
     expect(g.plan).toBeUndefined();
+    const summary = g.roundSummary;
+    expect(summary).toMatchObject({
+      round,
+      heroes: [
+        { playerId: "a", kills: 1, assists: 0, dodges: 0 },
+        { playerId: "b", kills: 0, assists: 0, dodges: 0 },
+      ],
+    });
+    const won = ["flawless", "swift", "support", "dodge"].includes(kind);
+    expect(g.players.map((p) => p.coins ?? 0)).toEqual(
+      coins.map((n) => n + Number(won)),
+    );
     for (const p of g.players) {
       if (!p.inventory.includes(null))
         g = run(g, { type: "DISCARD_ITEM", itemId: p.inventory[0]! }, p.id);
       g = run(g, { type: "OPEN_TREASURE", potion: null }, p.id);
-      g = run(g, { type: "READY_ROOM" }, p.id);
+      if (i < 8)
+        g = run(
+          g,
+          { type: "ROAD_VOTE", accept: i === 0 || p.id === "a" },
+          p.id,
+        );
     }
+    if (i === 8) expect(g.roadStop).toBeUndefined();
+    else
+      expect(g.roadStop?.council?.result).toBe(i === 0 ? "passed" : "declined");
+    g = run(g, { type: "READY_ROOM" }, "b");
+    expect(g.roundSummary).toEqual(summary);
+    expect(g.status).toBe("ACTIVE");
+    g = run(g, { type: "READY_ROOM" }, "a");
   }
   expect(g.status).toBe("WON");
+  expect(g.roundSummary?.round).toBe(1);
   g = run(g, { type: "HOST_DUEL" });
   expect(g.plan?.step).toBe("position");
+  expect(g.dungeon?.quest).toBeUndefined();
+  expect(g.roundSummary).toBeUndefined();
   g = lastEnemy(g);
   expect(g.status).toBe("WON");
   expect(g.plan).toBeUndefined();
+  expect(g.roundSummary?.heroes[0].kills).toBe(1);
   g = run(g, { type: "REMATCH" });
   expect(g.tactical).toBe(true);
-  expect(run(g, { type: "START" }).plan?.step).toBe("position");
+  expect(g.status).toBe("LOBBY");
+  expect(g.roundSummary).toBeUndefined();
+  expect(g.players.map((p) => p.id)).toEqual(["a", "b"]);
+  g = run(g, { type: "START" });
+  expect(g.plan?.step).toBe("position");
+  expect(g.dungeon?.quest).toEqual({ kind: "triple", progress: 0 });
 });
 
 it("no se puede forjar una orden para la ruleta en curso ni reenviar la del héroe anterior", () => {

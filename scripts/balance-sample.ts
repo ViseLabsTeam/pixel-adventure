@@ -21,9 +21,12 @@ const classes: ClassId[] = [
   "bard",
 ];
 
+const challenge: "historia" | "normal" = process.argv.includes("--historia")
+  ? "historia"
+  : "normal";
 function setup(size: number, i: number, seed: number) {
   let g = createGame("lab", "ABC234", prototype);
-  enableDungeon(g, prototype, 1, "normal");
+  enableDungeon(g, prototype, 1, challenge);
   g.tactical = true;
   // Rotar los siete héroes por cada puesto, cambiando también las parejas.
   const stride = 1 + (Math.floor(i / classes.length) % (classes.length - 1));
@@ -59,7 +62,7 @@ function setup(size: number, i: number, seed: number) {
       enemies,
       stage: 1 as const,
       room: 1 as const,
-      challenge: "normal" as const,
+      challenge,
       traps: true,
       seed: seed + 1,
     },
@@ -102,6 +105,7 @@ for (const mode of ["hit", "random"] as const) {
       }
     }
     console.log({
+      challenge,
       mode,
       size,
       wins,

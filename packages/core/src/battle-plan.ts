@@ -141,7 +141,9 @@ function trapCount(game: Game) {
   return (
     game.players.length +
     d.room +
-    (d.challenge && d.challenge !== "normal" ? 2 : 1)
+    (d.challenge && d.challenge !== "normal" && d.challenge !== "historia"
+      ? 2
+      : 1)
   );
 }
 export function beginPlan(game: Game, dice: Dice) {

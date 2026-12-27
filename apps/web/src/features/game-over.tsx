@@ -13,6 +13,7 @@ import {
 import { challengeName } from "./challenge";
 import { AbyssRanking } from "./abyss-ranking";
 import { RoundSummary } from "./round-summary";
+import { JourneyResult } from "./journey-book";
 import "./expedition-results.css";
 
 const banners = [
@@ -180,10 +181,12 @@ export function GameOver({
   game,
   onHome,
   host,
+  playerId,
 }: {
   game: GameView;
   onHome: () => void;
   host?: CampaignConnection;
+  playerId?: string | null;
 }) {
   const [confirm, setConfirm] = useState(false);
   const locked = !host?.connected || !!host.pending || host.animating;
@@ -244,6 +247,9 @@ export function GameOver({
                 : "El grupo ha caído"}
         </h1>
         <RoundSummary game={game} />
+        {expedition && playerId && !host && (
+          <JourneyResult game={game} playerId={playerId} />
+        )}
         {game.abyss && (
           <AbyssRanking campaignId={game.id} wave={game.abyss.wave} />
         )}

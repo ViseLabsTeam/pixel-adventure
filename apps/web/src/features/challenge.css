@@ -38,6 +38,16 @@
   min-width: 0;
   cursor: pointer;
 }
+.challenge-options:has([data-challenge="historia"]) {
+  grid-template-columns: 0.95fr 1.12fr 1fr 1fr 1.58fr 1.22fr;
+  gap: 3px;
+}
+.challenge-options:has([data-challenge="historia"]) .challenge-option span {
+  font-size: clamp(12px, 2.95cqw, 15px);
+}
+[data-challenge="historia"] {
+  --crest: #86e3ee;
+}
 [data-challenge="tontin"] {
   --crest: #a0d881;
 }
@@ -145,6 +155,29 @@
   .challenge-option svg {
     width: 20px;
     height: 20px;
+  }
+}
+@container (max-width: 455px) {
+  .challenge-options:has([data-challenge="historia"]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .challenge-options:has([data-challenge="historia"]) .challenge-option {
+    grid-column: auto;
+  }
+  .challenge-options:has([data-challenge="historia"]) .challenge-option span {
+    min-height: 44px;
+    flex-direction: row;
+    font-size: 14px;
+  }
+}
+@container (max-width: 359px) {
+  .challenge-options:has([data-challenge="historia"]) .challenge-option span {
+    flex-direction: column;
+    font-size: 12px;
+    gap: 2px;
+  }
+  .challenge-option svg {
+    height: 16px;
   }
 }
 .challenge-badge {

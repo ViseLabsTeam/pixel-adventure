@@ -278,7 +278,7 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 0 clamp(16px, 3.3vw, 65px);
+  gap: 0 clamp(14px, 1.7vw, 44px);
   padding: 9px 16px;
   background: linear-gradient(#211d36, #111123 55%);
   border-top: 2px solid #b17a49;
@@ -401,16 +401,13 @@
     gap: 6px;
     font-size: 13px;
   }
-  .title-links {
-    gap: 0 2.5vw;
-  }
   :is(.title-links, .training-links) > :is(a, button) {
     font-size: 14px;
   }
 }
-@media (max-width: 1080px) {
+@media (max-width: 1210px) {
   .title-links {
-    column-gap: 1.8vw;
+    column-gap: 1.2vw;
   }
   :is(.title-links, .training-links) > :is(a, button) {
     gap: 6px;
@@ -419,6 +416,12 @@
   .title-links .menu-icon {
     width: 22px;
     height: 22px;
+  }
+}
+@media (min-width: 890px) and (max-width: 1080px) and (orientation: landscape) {
+  .home[data-abyss="false"] .title-links {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 /* En vertical el grupo y el castillo quedan encima del menú. */
@@ -458,7 +461,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .home[data-abyss="false"] .title-links > button {
+  .home[data-abyss="true"] .title-links > .journey-link {
     grid-column: 1 / -1;
   }
   :is(.title-links, .training-links) > :is(a, button) {
@@ -524,7 +527,7 @@
     font-size: 13px;
     justify-content: start;
   }
-  .home[data-abyss="false"] .title-links > button {
+  .home[data-abyss="true"] .title-links > .journey-link {
     justify-content: center;
   }
   .preview-card {

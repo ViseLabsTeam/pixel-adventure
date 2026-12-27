@@ -1030,7 +1030,8 @@ function enemyRoute(game: Game, content: Content, enemy: Enemy) {
       score &&
       game.fissure &&
       game.dungeon?.challenge &&
-      game.dungeon.challenge !== "normal"
+      game.dungeon.challenge !== "normal" &&
+      game.dungeon.challenge !== "historia"
     )
       options.sort((a, b) => Number(exposed(a)) - Number(exposed(b)));
     for (const point of options) {

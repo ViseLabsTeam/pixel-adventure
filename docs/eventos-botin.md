@@ -11,6 +11,15 @@ Al recibir todos los votos, el servidor aplica la decisión una sola vez. Se nec
 3. En **Preparate**, elegí talentos y revisá tu equipo mientras votan los demás. Desplegá **Encuentro opcional** para visitar al personaje o interactuar con el objeto de la sala. El mercader y el herrero muestran el precio y el saldo que te quedaría. Mirá el porcentaje de vida al entrar antes de confirmar. Los puntos de talento pendientes se conservan.
 4. Al cerrar el Consejo, mirá la mesa. Si anuncia un [pasaje](#pasajes-y-reliquias), tocá **Elegir reliquia** en el celular antes de marcar **Estoy listo**. Podés seguir de largo.
 
+## Alquimista lunar y Cuervo de la fortuna
+
+En las campañas de rondas simultáneas hay [ocho encuentros opcionales](demo.md#encuentros-entre-fases) con la misma probabilidad. El grupo comparte encuentro y cada viajero decide por su cuenta en estas dos nuevas paradas. Abrí el cofre, votá y desplegá **Encuentro opcional**. Revisá el saldo antes de tocar una opción. Podés seguir de largo.
+
+- **Alquimista lunar.** Entregás 100 de recurso. **Brasa** suma 2 de daño, tanto físico como mágico. **Corteza** suma 2 de armadura y 2 de resistencia mágica. Cada mezcla dura el próximo combate. Con menos de 100 de recurso, el control indica cuánto te falta.
+- **Cuervo de la fortuna.** Por una moneda, la **Pluma** suma 2 de esquive durante el próximo combate. También podés **Apostar** una moneda. El servidor tira un D2 una sola vez. Con 1, cobrás tres monedas y ganás dos netas. Con 2, perdés la moneda. La apuesta requiere un saldo de 1 a 48 para que entre el premio completo. Con 49 o 50 monedas todavía podés comprar la pluma.
+
+El [motor](../packages/core/src/road.ts) descuenta el costo al resolver tu elección y registra el resultado en el mismo guardado. Al reconectar, volvés a ver tu decisión y el premio. Los [controles](../apps/web/src/features/road-stop.tsx) muestran el saldo previsto antes de elegir. Estos precios y efectos son provisionales.
+
 ## Compartir entre viajeros
 
 En el descanso, tocá **Compartir** en tu celular. Podés hacerlo incluso antes de abrir el cofre para liberar una casilla. Tanto en la red local como en partidas online, los dos viajeros tienen que seguir preparándose. Al marcar **Estoy listo** o confirmar una ausencia se cierran las entregas de ese personaje hasta el próximo descanso.

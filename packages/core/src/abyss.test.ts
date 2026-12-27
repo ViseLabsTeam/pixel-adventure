@@ -59,6 +59,16 @@ const buy = (g: Game, service: "weapon" | "chest" | "mana" | "heal") =>
   run(g, { type: "ABYSS_BUY", service }, "warrior");
 const advance = (g: Game) => run(g, { type: "ADVANCE_PLAN" });
 
+it("impide iniciar o restaurar oleadas con la ayuda de Historia", () => {
+  const g = createGame("abyss", "AB2345", prototype);
+  enableDungeon(g, prototype, 1, "historia");
+  g.tactical = true;
+  expect(() => enableAbyss(g)).toThrow();
+  const forged = start();
+  forged.dungeon!.challenge = "historia";
+  expect(() => load(forged)).toThrow();
+});
+
 it("avanza tras una ausencia con o sin voto previo y respeta el desempate", () => {
   let g = start();
   for (let i = 1; i < 10; i++) g = ready(clear(g));
@@ -118,6 +128,67 @@ it("abatir al jefe de la quinta oleada liquida la escolta y entrega una sola rec
   expect(after.events.filter((e) => e.kind === "QUEST_REWARD")).toHaveLength(1);
   expect(after.players[1].coins).toBe(g.players[1].coins! + 3 + 1);
   expect(ready(after).abyss?.wave).toBe(6);
+});
+
+it("las oleadas 6 y 7 solo cuentan apoyos ejecutados y esquives de la sala actual", () => {
+  let g = start();
+  for (let i = 1; i < 6; i++) g = ready(clear(g));
+  const sixth = load(g);
+  expect(sixth.dungeon?.quest).toEqual({ kind: "support", progress: 0 });
+  const old = structuredClone(g);
+  old.dungeon!.quest = { kind: "triple", progress: 0 };
+  expect(load(old).dungeon!.quest!.kind).toBe("triple");
+  old.dungeon!.quest = { kind: "dodge", progress: 0 };
+  expect(() => load(old)).toThrow();
+  g = advance(g);
+  for (const [player, ally] of [
+    ["warrior", "mage"],
+    ["mage", "warrior"],
+  ]) {
+    g = run(
+      g,
+      {
+        type: "PLAN_ATTACK",
+        order: { kind: "assist", mode: "boost", targetId: ally },
+      },
+      player,
+    );
+  }
+  expect(g.dungeon!.quest!.progress).toBe(0);
+  const premature = structuredClone(g);
+  premature.dungeon!.quest!.progress = 2;
+  expect(() => load(premature)).toThrow();
+  g = advance(g);
+  expect(g.dungeon!.quest!.progress).toBe(1);
+  g = advance(load(g));
+  expect(g.dungeon!.quest!.progress).toBe(2);
+  for (let i = 0; i < 30 && g.round === 1; i++) {
+    g = g.wheel ? run(g, { type: "STOP_WHEEL" }, g.wheel.playerId) : advance(g);
+  }
+  expect(g.round).toBe(2);
+  for (const e of g.enemies) e.hp = 0;
+  g = finishFirstEnemy(g);
+  expect(g.dungeon!.treasure).toBe(true);
+  expect(g.players[0].coins).toBe(sixth.players[0].coins! + 2);
+  expect(g.events.filter((e) => e.kind === "QUEST_REWARD")).toHaveLength(1);
+  const dodges = (state: Game) =>
+    state.players.reduce((n, p) => n + (p.battleStats?.dodges ?? 0), 0);
+  const prior = dodges(g);
+  expect(prior).toBeGreaterThan(0);
+  g = ready(load(g));
+  expect(g.dungeon!.quest).toEqual({ kind: "dodge", progress: 0 });
+  const inherited = advance(advance(g));
+  inherited.dungeon!.quest!.progress = 1;
+  expect(() => load(inherited)).toThrow();
+  for (const [i, e] of g.enemies.entries()) {
+    if (i > 1) e.hp = 0;
+    else Object.assign(e, { x: 1 + i, y: 2 + i });
+  }
+  for (let i = 0; i < 15 && g.dungeon!.quest!.progress < 2; i++) {
+    g = g.wheel ? run(g, { type: "STOP_WHEEL" }, g.wheel.playerId) : advance(g);
+  }
+  expect(g.dungeon!.quest!.progress).toBe(2);
+  expect(dodges(g)).toBe(prior + 2);
 });
 
 it("la última baja real entrega oro y talentos, sin cofre ni Consejo, y conserva los PV entre oleadas", () => {

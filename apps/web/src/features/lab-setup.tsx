@@ -37,6 +37,7 @@ const roles: Record<string, string> = {
 };
 const stages = ["Patio de las ruinas", "Santuario lunar", "Forjas del Abismo"];
 const difficulties = {
+  historia: "Historia",
   normal: "Normal",
   dificil: "Difícil",
   descabellado: "Descabellado",

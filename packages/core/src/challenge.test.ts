@@ -243,11 +243,26 @@ describe("dificultad y tamaño del grupo", () => {
       return event!.amount!;
     }
     const normal = hit("normal");
+    expect(hit("historia")).toBe(normal - 2);
     expect(hit("dificil")).toBe(normal);
     expect(hit("descabellado")).toBe(normal + 3);
     expect(hit("hardcore")).toBe(normal + 3);
     expect(hit("tontin")).toBe(normal + 5);
   });
+  it.each([2, 3, 4, 5, 6])(
+    "Historia conserva la formación de %i viajeros y aplica el descuento después del ajuste del grupo",
+    (count) => {
+      const normal = begin("normal", count);
+      const story = begin("historia", count);
+      expect(story.enemies.map((e) => e.id)).toEqual(
+        normal.enemies.map((e) => e.id),
+      );
+      expect(story.enemies.map((e) => e.maxHp)).toEqual(
+        normal.enemies.map((e) => Math.round(e.maxHp * 0.75)),
+      );
+      expect(story.dungeon?.difficulty).toEqual(normal.dungeon?.difficulty);
+    },
+  );
   it.each([2, 3, 4, 5, 6])(
     "con %i héroes no adelanta los refuerzos ni modifica el ajuste del grupo",
     (count) => {

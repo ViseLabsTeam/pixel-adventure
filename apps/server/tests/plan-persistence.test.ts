@@ -79,7 +79,10 @@ async function table() {
   return { host, a, b, read, clock, tick, view, send };
 }
 
-async function vault(read: () => ReturnType<typeof api.readGame>) {
+async function vault(
+  read: () => ReturnType<typeof api.readGame>,
+  kind: "merchant" | "raven" | "alchemist" = "merchant",
+) {
   const game = await read();
   // Fixture de tesoro en una campaña exclusiva de la base de prueba.
   delete game.plan;
@@ -88,7 +91,7 @@ async function vault(read: () => ReturnType<typeof api.readGame>) {
   game.turnRemainingMs = 0;
   game.dungeon!.treasure = true;
   for (const enemy of game.enemies) enemy.hp = 0;
-  game.roadStop = { kind: "merchant", deals: [], discovery: "crypt" };
+  game.roadStop = { kind, deals: [], discovery: "crypt" };
   validateSave(game);
   await pool.query("UPDATE campaigns SET snapshot=$1 WHERE id=$2", [
     JSON.stringify(game),
@@ -96,6 +99,52 @@ async function vault(read: () => ReturnType<typeof api.readGame>) {
   ]);
   return game;
 }
+
+it.each([
+  ["raven", "toss"],
+  ["alchemist", "blaze"],
+] as const)(
+  "recupera el recibo de %s sin repetir el cobro ni el premio",
+  async (kind, choice) => {
+    const { host, a, b, read, view, send } = await table();
+    const game = await vault(read, kind);
+    await send(
+      a,
+      request(game.revision, { type: "OPEN_TREASURE", potion: null }),
+    );
+    const current = await read();
+    const action = { type: "ROAD_DEAL", choice };
+    const command = request(current.revision, action);
+    await expect(send(host, command)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    const [receipt, retry] = await Promise.all([
+      send(a, command),
+      send(a, command),
+    ]);
+    expect(retry).toEqual(receipt);
+    const done = await read();
+    expect(done.revision).toBe(current.revision + 1);
+    expect(done.roadStop!.deals).toEqual([
+      { playerId: a.playerId, choice, result: expect.any(String) },
+    ]);
+    expect(done.players[1]).toEqual(current.players[1]);
+    if (kind === "raven") expect([1, 4]).toContain(done.players[0].coins);
+    else
+      expect(done.players[0]).toMatchObject({
+        resource: current.players[0].resource - 100,
+        boon: "might",
+      });
+    const { discovery, ...publicStop } = done.roadStop!;
+    expect(discovery).toBe("crypt");
+    expect((await view(b)).roadStop).toEqual(publicStop);
+    await expect(send(a, request(done.revision, action))).rejects.toMatchObject(
+      { code: "STOP_USED" },
+    );
+    expect(await send(a, command)).toEqual(receipt);
+    expect(await read()).toEqual(done);
+  },
+);
 
 it("entrega una sola instancia y conserva los saldos ante reintentos y competencias", async () => {
   const { host, a, b, read, view, send } = await table();

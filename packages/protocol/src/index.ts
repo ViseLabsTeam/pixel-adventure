@@ -9,6 +9,7 @@ export const campaignModeSchema = z.enum(["LOCAL", "ONLINE"]);
 export type CampaignMode = z.infer<typeof campaignModeSchema>;
 export const challengeSchema = z.enum([
   "tontin",
+  "historia",
   "normal",
   "dificil",
   "descabellado",
@@ -27,7 +28,12 @@ export const createCampaignSchema = z
   .strict()
   .refine((v) => (!v.challenge && !v.tactical) || v.dungeon === true)
   .refine(
-    (v) => !v.abyss || (v.tactical && v.dungeon && v.stage === undefined),
+    (v) =>
+      !v.abyss ||
+      (v.tactical &&
+        v.dungeon &&
+        v.stage === undefined &&
+        v.challenge !== "historia"),
   );
 export const classSchema = z.enum([
   "paladin",
@@ -80,6 +86,10 @@ export const roadChoiceSchema = z.enum([
   "might",
   "grace",
   "risk",
+  "blaze",
+  "bark",
+  "feather",
+  "toss",
 ]);
 const charmKind = z.enum(["stride", "bastion", "moon", "chalice"]);
 const charmSchema = z.strictObject({
@@ -102,7 +112,16 @@ export const roadStopSchema = z.strictObject({
       result: z.enum(["passed", "declined", "won", "lost"]).optional(),
     })
     .optional(),
-  kind: z.enum(["merchant", "altar", "smith", "camp", "shrine", "mimic"]),
+  kind: z.enum([
+    "merchant",
+    "altar",
+    "smith",
+    "camp",
+    "shrine",
+    "mimic",
+    "alchemist",
+    "raven",
+  ]),
   deals: z
     .array(
       z.strictObject({
@@ -149,12 +168,25 @@ export type MapSignal = z.infer<typeof mapSignalSchema>;
 export const dungeonSchema = z.strictObject({
   quest: z
     .strictObject({
-      kind: z.enum(["triple", "combos", "rescue", "swift", "flawless"]),
+      kind: z.enum([
+        "triple",
+        "combos",
+        "rescue",
+        "swift",
+        "flawless",
+        "support",
+        "dodge",
+      ]),
       progress: z.number().int().min(0).max(3),
     })
     .refine(
       ({ kind, progress }) =>
-        progress <= (kind === "triple" ? 3 : kind === "combos" ? 2 : 1),
+        progress <=
+        (kind === "triple"
+          ? 3
+          : kind === "combos" || kind === "support" || kind === "dodge"
+            ? 2
+            : 1),
     )
     .optional(),
   variant: z.enum(["veil", "ruin", "fury"]).optional(),
