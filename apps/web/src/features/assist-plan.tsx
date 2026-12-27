@@ -58,10 +58,16 @@ export function AssistPlan({
   return (
     <>
       <div className="plan-page plan-assist">
-        <p className="plan-lead">
-          Apoyar consume tu ataque. Elegí un aliado a 3 pasos o menos sin muros.
+        <p className="plan-lead" role="status">
+          {!allies.some(available)
+            ? "Nadie a 3 pasos con línea de visión. Volvé y elegí otra orden."
+            : "Apoyar usa tu ataque, sin gastar recurso. Elegí un aliado a 3 pasos o menos sin muros."}
         </p>
-        <div className="assist-party">
+        <div
+          className="assist-party"
+          role="group"
+          aria-label="Destinatario del apoyo"
+        >
           {allies.map((p) => (
             <button
               type="button"
@@ -75,7 +81,9 @@ export function AssistPlan({
             >
               <img src={classes[p.classId].portrait} alt="" />
               <span>
-                <b>{p.name}</b>
+                <b>
+                  J{p.slot + 1} · {p.name}
+                </b>
                 {cellName(p)} · {available(p) ? p.hp + " PV" : "Sin alcance"}
               </span>
             </button>

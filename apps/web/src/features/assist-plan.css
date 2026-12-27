@@ -48,6 +48,15 @@
 .plan-assist + .plan-actions .plan-commit {
   overflow-wrap: anywhere;
 }
+@media (max-height: 675px) {
+  .plan-assist button {
+    font-size: 14px;
+    padding: 4px 6px;
+  }
+  .plan-assist button b {
+    font-size: 16px;
+  }
+}
 @media (max-width: 395px) {
   .plan-actions.with-assist > button {
     padding-inline: 6px;

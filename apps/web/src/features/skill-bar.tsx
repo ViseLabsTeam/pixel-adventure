@@ -5,7 +5,10 @@ import "./skill-bar.css";
 type Ability = NonNullable<GameView["pendingAttack"]>["ability"];
 const actions = ["basic", "special", "ultimate"] as const;
 const labels = { basic: "Básico", special: "Especial", ultimate: "Ulti" };
-const cost = { basic: 0, special: 100, ultimate: 300 };
+export const skillCost = { basic: 0, special: 100, ultimate: 300 } as const;
+export function skillName(id: PlayerView["classId"], ability: Ability) {
+  return ability === "basic" ? classes[id].attack : abilities[id][ability];
+}
 
 // Siluetas sobre una cuadrícula de 16 px. El mismo glifo identifica cada técnica.
 const blade = "M14 1h1v4L7 13l-4-4z";
@@ -95,15 +98,15 @@ export function SkillBar({
   selected,
   select,
   disabled,
+  showCosts = false,
 }: {
   player: PlayerView;
-  selected: Ability;
+  selected?: Ability;
   select: (key: Ability) => void;
   disabled: boolean;
+  showCosts?: boolean;
 }) {
   const id = player.classId;
-  const name = (ability: Ability) =>
-    ability === "basic" ? classes[id].attack : abilities[id][ability];
   return (
     <div
       className="special-actions skill-bar"
@@ -112,12 +115,15 @@ export function SkillBar({
     >
       {actions.map((ability) => {
         const [shape, shine] = stamps[id][ability];
+        const cost = skillCost[ability];
+        const missing = cost - player.resource;
         const label =
           labels[ability] +
           " · " +
-          name(ability) +
+          skillName(id, ability) +
           " · " +
-          (cost[ability] ? cost[ability] + " de recurso" : "sin costo");
+          (cost ? cost + " de recurso" : "sin costo") +
+          (showCosts && missing > 0 ? " · Te faltan " + missing : "");
         return (
           <button
             key={ability}
@@ -127,7 +133,7 @@ export function SkillBar({
             aria-label={label}
             title={label}
             aria-pressed={selected === ability}
-            disabled={disabled || player.resource < cost[ability]}
+            disabled={disabled || missing > 0}
             onClick={() => select(ability)}
           >
             <svg
@@ -138,13 +144,28 @@ export function SkillBar({
               <path fill="currentColor" d={shape} />
               <path fill="var(--shine)" d={shine} />
             </svg>
-            {labels[ability]}
+            {showCosts ? (
+              <span>
+                {labels[ability]}
+                <small>
+                  {missing > 0
+                    ? "Faltan " + missing
+                    : cost
+                      ? "◆ " + cost
+                      : "Gratis"}
+                </small>
+              </span>
+            ) : (
+              labels[ability]
+            )}
           </button>
         );
       })}
-      <div className="skill-caption" aria-live="polite">
-        {name(selected)} · {cost[selected] ? cost[selected] : "Gratis"}
-      </div>
+      {!showCosts && selected && (
+        <div className="skill-caption" aria-live="polite">
+          {skillName(id, selected)} · {skillCost[selected] || "Gratis"}
+        </div>
+      )}
     </div>
   );
 }

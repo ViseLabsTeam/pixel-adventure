@@ -8,6 +8,7 @@ import { travelerName } from "../ui/party";
 import { RoadStop } from "./road-stop";
 import { HostReaction } from "./host-reaction";
 import { SideQuest } from "./side-quest";
+import { RoundSummary } from "./round-summary";
 import { SecretRoom } from "./secret-room";
 import { Council } from "./council";
 import { treasureCoins } from "@umbral/content";
@@ -156,6 +157,7 @@ export function TreasureRoom({
         <TreasureScene game={game} preferences={preferences} />
       )}
       <SideQuest game={game} />
+      {!player && <RoundSummary game={game} />}
       {player && !ready && (
         <div className="vault-control">
           {revealing && (

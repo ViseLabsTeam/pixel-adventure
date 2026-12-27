@@ -6,6 +6,8 @@ En las expediciones nuevas de la web, tanto locales como online, **todos eligen 
 
 En tu celular, tocá una casilla verde y revisá a cuántos enemigos tendrías a distancia de ataque. Podés recorrer hasta cuatro pasos horizontales o verticales sin atravesar paredes ni combatientes vivos. Las Botas del errante te permiten dar cinco y el impulso de un aliado suma dos al límite. Tu equipo puede planear desde el mismo tablero inicial. Al confirmar **Mover a…**, reservás el destino. Si otro lo reservó antes, elegí uno distinto.
 
+Sobre el botón de confirmar, revisá la casilla elegida, tu alcance y la cobertura. La cifra de rivales cercanos cuenta por distancia. Un muro puede impedir el tiro. Si un compañero reserva antes tu destino, su nombre aparece en el aviso y la confirmación queda bloqueada hasta que elijas otra casilla.
+
 Antes de confirmar, podés cambiar equipo, descartar y tomar **una poción por ronda** sin perder el ataque. **Quedarme aquí** conserva tu posición. Con Raíces es la única opción de movimiento. Si se acaba el tiempo, te quedás donde estás.
 
 Cuando se cierra la formación, el grupo se desplaza y se activan las trampas ocultas. Una trampa se dispara **solo al terminar el movimiento en su casilla**. Pasar por encima no la activa. Después de dispararse queda visible e inofensiva durante el resto de la sala. Una baja por trampa también cuenta para la muerte permanente.
@@ -39,6 +41,10 @@ La mesa y los celulares muestran la marca junto con el nombre del viajero y las 
 ## II · Ataque
 
 Elegí **Básico**, **Especial** o **Ulti** y, si hace falta, tocá un rival con borde dorado. Revisá las [zonas de peligro](combate-dungeon.md#leer-las-marcas) antes de tocar **Confirmar ataque**. Si podés eliminar o aturdir al enemigo que amenaza una zona, podés salvar a varios compañeros.
+
+Cada botón de habilidad muestra el costo o cuánto recurso te falta. Sobre **Confirmar ataque** aparecen el nombre de la técnica, la casilla y los PV del blanco y la probabilidad de impacto. Si tocaste a un enemigo y cambiás de habilidad, se mantiene ese blanco. Si el tiro deja de ser válido, el control explica el motivo y deshabilita el ataque. Podés elegir otra técnica o tocar otro rival antes de confirmar.
+
+Mientras esperás, **Orden confirmada** muestra tu elección y resalta la casilla cuando corresponde. Al empezar la resolución, **Tu orden** recuerda el plan original, incluso si el grupo acaba de derribar al blanco. Solo tu control ve la orden de ataque pendiente.
 
 También podés **Pasar**, usar **Proteger** con el paladín o [auxiliar a un caído](combate-dungeon.md#auxiliar-a-un-compañero) en tu casilla o a un paso cardinal. Si se acaba el tiempo sin confirmar, hacés un básico contra el enemigo válido más cercano. Si no hay ninguno, pasás.
 

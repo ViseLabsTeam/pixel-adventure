@@ -1,5 +1,15 @@
 # Estado y verificación del MVP
 
+## Umbral 0.4 · 26 de diciembre de 2026
+
+El celular muestra la [orden elegida](combate-simultaneo.md) junto a la confirmación y el comprobante privado durante la espera. Los [avisos](avisos-combate.md) indican peligro, oportunidades de auxilio, ausencias y vencimientos. En la mesa se puede consultar el [resumen de la última ronda](resumen-ronda.md) sin pausar la partida.
+
+En Windows, `pnpm check` pasó tipos, 1.125 pruebas en 118 archivos, contenido y formato. Sigue la advertencia conocida de la planta `object-5` del mapa de prueba. `pnpm test:integration` pasó 315 pruebas en 22 archivos con PostgreSQL 18.7 aislado. La [prueba de persistencia](../apps/server/tests/plan-persistence.test.ts) comprobó que el contador en curso permanece privado, que la mesa recibe el resumen después de la animación y que repetir una orden de apoyo devuelve el mismo recibo sin duplicar resultados.
+
+En campaña y en Abismo se reinició dos veces el servidor compilado con bases de prueba independientes y dos controles conectados. En el primer reinicio se recuperó una orden pendiente de Impulsar visible solo para el emisor, con el mismo tiempo, inventario, misión y formación. Tras reanudar y ejecutar también Proteger, se pausó la segunda ronda. En el siguiente reinicio se recuperó el resumen de la primera ronda con un apoyo por viajero. Solo la mesa recibió el resumen.
+
+Pasó `pnpm build`. Sobre la compilación pasaron ocho recorridos de Playwright en Edge con dos, cuatro, cinco y seis controles. Se verificaron la [selección de blanco y el comprobante](../tests/e2e/battle-plan.spec.ts), los [avisos de desconexión y vencimiento, las señales y el detalle de ronda](../tests/e2e/cooperation.spec.ts), el [derribo de muros](../tests/e2e/battlefield.spec.ts) y la [mesa llena con rechazo del séptimo control](../tests/e2e/table-hud.spec.ts). El control se probó a 320 × 568, 360 × 740 y 390 × 844 en emulación. Queda probar en teléfonos físicos.
+
 ## Umbral 0.3 · 26 de diciembre de 2026
 
 Las [novedades de cooperación](../README.md#novedades-de-la-versión-03) incluyen entregas de objetos y monedas, señales, apoyo, dos técnicas de pareja y [cinco misiones secundarias](misiones.md). En mesas nuevas cada clase tiene equipo exclusivo. Entre clases se comparten pociones, tónicos y elixires. Falta definir transferencias fuera del descanso.

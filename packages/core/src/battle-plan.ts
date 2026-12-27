@@ -16,6 +16,7 @@ import { clearPath, distance, same, ultimateTargets } from "./targeting";
 import { incomingStrike } from "./tactical-balance";
 import { canBreak, captureFront, type Front } from "./battlefield";
 import { assistTarget, inAssistRange, type Assist } from "./assists";
+import type { RoundTally } from "./round-summary";
 
 export type BattleOrder =
   | Assist
@@ -29,6 +30,7 @@ export type PlanAction =
   | { type: "PLAN_ATTACK"; order: BattleOrder }
   | { type: "ADVANCE_PLAN" };
 export interface BattlePlan {
+  tally?: RoundTally;
   front?: Front[];
   step: "position" | "attack" | "resolve";
   since: number;
@@ -65,6 +67,15 @@ function open(g: Game, cell: Point) {
     floor(g, cell) &&
     !g.players.some((p) => p.hp && same(p, cell)) &&
     !g.enemies.some((e) => e.hp && same(e, cell))
+  );
+}
+function canRevive(g: Game, p: Player, ally: Player) {
+  return (
+    ally !== p &&
+    !ally.hp &&
+    !ally.crossed &&
+    distance(p, ally) <= 1 &&
+    [ally, ...adjacent(p)].some((cell) => open(g, cell))
   );
 }
 // Los destinos reservados no se pueden elegir dos veces. Los caminos se
@@ -106,6 +117,9 @@ export function planView(g: Game, playerId: string | null) {
     ...(player &&
       plan.step === "attack" &&
       !order && {
+        reviveTargets: g.players
+          .filter((p) => canRevive(g, player, p))
+          .map((p) => p.id),
         assistTargets: living(g)
           .filter((p) => p !== player && inAssistRange(g, player, p, "boost"))
           .map((p) => p.id),
@@ -260,14 +274,7 @@ function legal(g: Game, p: Player, o: BattleOrder, c: Content) {
   if (o.kind === "break") return canBreak(g, p, o);
   if (o.kind === "revive") {
     const ally = g.players.find((a) => a.id === o.targetId);
-    return (
-      !!ally &&
-      ally !== p &&
-      !ally.hp &&
-      !ally.crossed &&
-      distance(p, ally) <= 1 &&
-      [ally, ...adjacent(p)].some((cell) => open(g, cell))
-    );
+    return !!ally && canRevive(g, p, ally);
   }
   if (!canPay(p, o.ability, c)) return false;
   if (o.kind === "paladin")

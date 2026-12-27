@@ -45,6 +45,13 @@ test("dos controles planifican en paralelo y resuelven en orden de mesa", async 
     for (const phone of phones) {
       await expect(phone.locator('[data-plan-step="attack"]')).toBeVisible();
       await phone.locator('button[data-hit="true"]').first().tap();
+      const preview = phone.locator("#plan-preview");
+      await expect(preview).toContainText("% impacto");
+      const cell = await preview.locator(".order-cell").textContent();
+      await phone.locator('.skill-key[data-skill="special"]').tap();
+      await expect(preview.locator(".order-cell")).toHaveText(cell!);
+      await expect(preview).toContainText("100");
+      await phone.locator('.skill-key[data-skill="basic"]').tap();
       await expect(phone.locator(".plan-commit")).toBeEnabled();
       await phone.screenshot({
         path: "artifacts/field-" + phone.viewportSize()?.width + ".png",
@@ -57,6 +64,9 @@ test("dos controles planifican en paralelo y resuelven en orden de mesa", async 
     }
     await mage.locator(".plan-commit").tap();
     await expect(archer.locator(".plan-phase")).toContainText("1/2 listos");
+    await expect(mage.locator(".plan-receipt")).toContainText("→");
+    await expect(archer.locator(".plan-receipt")).toHaveCount(0);
+    await mage.screenshot({ path: "artifacts/receipt-320.png" });
     await archer.locator(".plan-commit").tap();
     await archer.locator(".wheel-stop").tap();
     await mage.locator(".wheel-stop").tap();

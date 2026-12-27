@@ -931,6 +931,11 @@ export function projectView(
     ...(game.tactical && { tactical: true as const }),
     ...(game.abyss && { abyss: game.abyss }),
     ...(game.plan && { plan: planView(game, auth.playerId), field }),
+    ...(auth.role !== "PLAYER" &&
+      !game.animationPending &&
+      game.roundSummary && {
+        roundSummary: game.roundSummary,
+      }),
     ...(dungeon && {
       dungeon,
       dangerTiles:

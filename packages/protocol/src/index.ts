@@ -388,6 +388,30 @@ const battleOrderSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("pass") }),
 ]);
 export type BattleOrder = z.infer<typeof battleOrderSchema>;
+const count = z.number().int().nonnegative();
+const roundTallySchema = z.strictObject({
+  combos: count,
+  heroes: z
+    .array(
+      z.strictObject({
+        playerId: participant,
+        damageDealt: count,
+        damageTaken: count,
+        healing: count,
+        kills: count,
+        dodges: count,
+        revives: count,
+        criticals: count,
+        assists: count.max(1),
+      }),
+    )
+    .min(1)
+    .max(maxPlayers),
+});
+export const roundSummarySchema = roundTallySchema.extend({
+  round: z.number().int().positive(),
+});
+export type RoundSummary = z.infer<typeof roundSummarySchema>;
 const sharedPlan = {
   step: z.enum(["position", "attack", "resolve"]),
   since: z.number().int().nonnegative(),
@@ -406,6 +430,7 @@ const sharedPlan = {
 // Las trampas sin detonar y las órdenes de otros jugadores solo existen en el guardado.
 export const battlePlanSchema = z.strictObject({
   ...sharedPlan,
+  tally: roundTallySchema.optional(),
   interceptors: z.array(participant).max(maxPlayers).optional(),
   front: z.array(z.strictObject(front)).max(77).optional(),
   traps: z.array(plannedCell).max(77),
@@ -417,6 +442,7 @@ export const battlePlanSchema = z.strictObject({
 const planViewSchema = z.strictObject({
   ...sharedPlan,
   assistTargets: z.array(participant).max(maxPlayers).optional(),
+  reviveTargets: z.array(participant).max(maxPlayers).optional(),
   ready: z.array(participant).max(maxPlayers),
   options: z.array(plannedCell).max(77),
   order: battleOrderSchema.optional(),
@@ -624,6 +650,7 @@ export interface GameView {
   tactical?: true;
   abyss?: z.infer<typeof abyssSchema>;
   plan?: z.infer<typeof planViewSchema>;
+  roundSummary?: RoundSummary;
   field?: Battlefield;
   wheel?: z.infer<typeof wheelSchema>;
   dangerTiles?: { x: number; y: number }[];
@@ -891,6 +918,7 @@ export const gameViewSchema: z.ZodType<GameView> = z.object({
   tactical: z.literal(true).optional(),
   abyss: abyssSchema.optional(),
   plan: planViewSchema.optional(),
+  roundSummary: roundSummarySchema.optional(),
   field: battlefieldSchema.optional(),
   dangerTiles: z.array(pointSchema).max(100).optional(),
   roadStop: roadStopSchema.optional(),

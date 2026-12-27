@@ -4,6 +4,7 @@ import type { GameView } from "@umbral/protocol";
 import type { CampaignConnection } from "../connection/use-campaign";
 import { BattlePlan } from "./battle-plan";
 import { AssistPlan } from "./assist-plan";
+import { AttackPreview } from "./order-preview";
 
 function board(step: NonNullable<GameView["plan"]>["step"]) {
   return {
@@ -87,6 +88,7 @@ describe("Control de combate simultáneo", () => {
     expect(panel()).toContain("Requiere una casilla contigua");
     game.plan!.assistTargets = [];
     expect(panel()).toContain("Sin alcance");
+    expect(panel()).toContain("Volvé y elegí otra orden");
     game.plan!.order = { kind: "assist", mode: "intercept", targetId: "b" };
     game.plan!.ready = ["a"];
     expect(render(game)).toContain("Interceptar a Ben");
@@ -127,11 +129,91 @@ describe("Control de combate simultáneo", () => {
     const game = board("position");
     const markup = render(game);
     expect(markup).toContain("Quedarme aquí");
+    expect(markup).toContain("Te quedás");
+    expect(markup).toContain('aria-describedby="plan-preview"');
     expect(markup).toContain("Destino de Ben");
     expect(markup.match(/<button[^>]+class="plan-cell"/g)).toHaveLength(2);
     expect(markup).not.toMatch(/aria-label="[^"]*trampa gastada/);
     game.plan!.sprung.push({ x: 1, y: 0 });
     expect(render(game)).toContain("B1 · Libre · trampa gastada");
+    game.plan!.moves.push({ playerId: "a", x: 1, y: 0 });
+    game.plan!.ready.push("a");
+    const waiting = render(game);
+    expect(waiting).toContain("Orden confirmada");
+    expect(waiting).toContain("Destino B1");
+    expect(waiting).not.toContain("plan-commit");
+  });
+  it("indica la casilla, los PV, el costo y la probabilidad junto a la acción", () => {
+    const game = board("attack");
+    const view = render(game);
+    const preview = view.split('id="plan-preview"')[1].split("<footer")[0];
+    expect(preview).toContain("C2");
+    expect(preview).toContain("Guardia");
+    expect(preview).toContain("15 PV");
+    expect(preview).toContain("52% impacto");
+    expect(preview).toContain("Disparo certero · Gratis");
+    expect(view).toContain("Faltan 200");
+    const next = renderToStaticMarkup(
+      <AttackPreview
+        game={game}
+        player={game.players[0]}
+        skill="special"
+        foe={game.enemies[0]}
+        order={{ kind: "attack", ability: "special", targetId: "foe" }}
+        walls={false}
+        adjacent={0}
+      />,
+    );
+    expect(next).toContain("Disparo triple · ◆ 100");
+  });
+  it("distingue la falta de alcance, los obstáculos y el golpe de área sin blancos", () => {
+    const game = board("attack");
+    const [player] = game.players;
+    const [foe] = game.enemies;
+    game.targets.foe.valid = false;
+    const preview = () =>
+      renderToStaticMarkup(
+        <AttackPreview
+          game={game}
+          player={player}
+          skill="basic"
+          foe={foe}
+          walls={false}
+          adjacent={0}
+        />,
+      );
+    expect(preview()).toContain("Sin línea de tiro");
+    player.stats.range = 1;
+    expect(preview()).toContain("A 3 pasos · Tu alcance es 1");
+    expect(preview()).not.toContain("52% impacto");
+    player.classId = "paladin";
+    const area = renderToStaticMarkup(
+      <AttackPreview
+        game={game}
+        player={player}
+        skill="ultimate"
+        walls={false}
+        adjacent={0}
+      />,
+    );
+    expect(area).toContain("Necesitás un rival junto a vos");
+    expect(area).toContain('data-danger="true"');
+  });
+  it("recupera el blanco y la habilidad de la orden privada durante la espera", () => {
+    const game = board("attack");
+    game.plan!.ready = ["b"];
+    expect(render(game)).not.toContain("Orden confirmada");
+    game.plan!.ready.push("a");
+    game.plan!.order = { kind: "attack", targetId: "foe", ability: "special" };
+    const waiting = render(game);
+    expect(waiting).toContain("Orden confirmada");
+    expect(waiting).toContain("Disparo triple → Guardia");
+    expect(waiting).toMatch(/data-selected="true" aria-label="C2 · Guardia/);
+    expect(waiting).not.toContain("plan-commit");
+    game.plan!.step = "resolve";
+    expect(render(game)).toContain("Tu orden · Disparo triple → Guardia");
+    game.plan!.order = { kind: "revive", targetId: "b" };
+    expect(render(game)).toContain("Tu orden · Auxiliar a Ben");
   });
   it("muestra el ataque válido, la trampa propia y el auxilio de aliados caídos", () => {
     const game = board("attack");

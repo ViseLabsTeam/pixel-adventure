@@ -6,6 +6,7 @@ import type { Preferences } from "../ui/shared";
 import { travelerName } from "../ui/party";
 import { AbyssSigil, curses } from "./abyss";
 import { SideQuest } from "./side-quest";
+import { RoundSummary } from "./round-summary";
 import { SmithFeedback } from "./smith-feedback";
 import { TalentMenu } from "./talent-menu";
 import { Sharing } from "./sharing";
@@ -190,6 +191,7 @@ export function AbyssStop({
         </div>
       </header>
       <SideQuest game={game} />
+      {!p && <RoundSummary game={game} />}
       <ol className="watch-path" aria-label="Camino al próximo jefe">
         {Array.from({ length: 5 }, (_, i) => boss - 4 + i).map((n) => (
           <li

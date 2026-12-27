@@ -5,6 +5,7 @@ import {
   consecratedPercentSchema,
   dungeonSchema,
   battlePlanSchema,
+  roundSummarySchema,
   wheelSchema,
   maxPlayers,
   turnDurationMs,
@@ -55,6 +56,7 @@ export const saveSchema = z.object({
   tactical: z.literal(true).optional(),
   abyss: abyssSchema.optional(),
   plan: battlePlanSchema.optional(),
+  roundSummary: roundSummarySchema.optional(),
   wheel: wheelSchema.optional(),
   enemySequence: z
     .strictObject({

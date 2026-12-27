@@ -262,6 +262,14 @@ it("la baja de una trampa cierra Hardcore sin esperar órdenes ni atacar", () =>
   expect(lost.plan).toBeUndefined();
   expect(lost.activePlayerId).toBeNull();
   expect(lost.players[1].hp).toBeGreaterThan(0);
+  expect(lost.roundSummary).toMatchObject({
+    round: 1,
+    combos: 0,
+    heroes: [
+      { playerId: "archer", damageTaken: 1 },
+      { playerId: "mage", damageTaken: 0 },
+    ],
+  });
   expect(() => advance(lost)).toThrow();
 });
 
@@ -270,6 +278,16 @@ it("un caído por trampa se puede revivir sin concederle una orden extra", () =>
   g.players[1].hp = 1;
   const attack = advance(move(g, "mage", 2, 3));
   expect(attack.players[1].hp).toBe(0);
+  expect(planView(attack, "archer")?.reviveTargets).toEqual(["mage"]);
+  expect(planView(attack, null)).not.toHaveProperty("reviveTargets");
+  const blocked = structuredClone(attack);
+  blocked.map.walls.push(
+    { x: 2, y: 3 },
+    { x: 1, y: 2 },
+    { x: 0, y: 3 },
+    { x: 1, y: 4 },
+  );
+  expect(planView(blocked, "archer")?.reviveTargets).toEqual([]);
   expect(() => order(attack, "mage", { kind: "pass" })).toThrow();
   const queued = order(attack, "archer", { kind: "revive", targetId: "mage" });
   expect(queued.plan!.step).toBe("resolve");
@@ -279,6 +297,11 @@ it("un caído por trampa se puede revivir sin concederle una orden extra", () =>
   });
   const revived = advance(queued);
   expect(revived.players[1].hp).toBeGreaterThan(0);
+  expect(revived.plan!.tally?.heroes[0]).toMatchObject({
+    revives: 1,
+    healing: revived.players[1].hp,
+  });
+  expect(revived.roundSummary).toBeUndefined();
   const over = advance(advance(revived));
   expect(over.wheel?.kind).not.toBe("attack");
   expect(over.events.filter((e) => e.kind === "REVIVE")).toHaveLength(1);
@@ -391,10 +414,71 @@ it("seis controles en orden inverso cierran una ronda con ataques y esquives sin
     since: g.revision,
   });
   expect(g.plan!.traps).toEqual(initial.plan!.traps);
+  expect(g.roundSummary?.round).toBe(1);
+  expect(g.roundSummary?.heroes).toHaveLength(6);
+  for (const [i, p] of g.players.entries()) {
+    const stats = p.battleStats!;
+    expect(g.roundSummary!.heroes[i]).toEqual({
+      playerId: p.id,
+      damageDealt: stats.damageDealt,
+      damageTaken: stats.damageTaken,
+      kills: stats.kills,
+      criticals: stats.criticals ?? 0,
+      healing: stats.healing ?? 0,
+      dodges: stats.dodges ?? 0,
+      revives: stats.revives ?? 0,
+      assists: 0,
+    });
+  }
+  expect(g.plan!.tally).toEqual(initial.plan!.tally);
+});
+
+it("separa rondas aun cuando ya no quedan los eventos del primer apoyo", () => {
+  function closeRound(game: Game) {
+    let g = game;
+    for (let i = 0; i < 35 && g.round === game.round; i++)
+      g = g.wheel ? stop(g) : advance(g);
+    expect(g.round).toBe(game.round + 1);
+    return g;
+  }
+  const first = advance(start());
+  const queued = order(order(first, "archer", protect), "mage", pass);
+  expect(queued.plan!.tally!.heroes[0].assists).toBe(0);
+  expect(planView(queued, null)).not.toHaveProperty("tally");
+  const applied = advance(queued);
+  expect(applied.plan!.tally!.heroes[0].assists).toBe(1);
+  applied.events = [];
+  const second = closeRound(applied);
+  expect(second.roundSummary!.heroes[0].assists).toBe(1);
+  const bad = structuredClone(second);
+  bad.roundSummary!.heroes[0].playerId = "mage";
+  expect(() => validateCombat(bad, prototype)).toThrow();
+  const third = closeRound(
+    order(order(advance(second), "archer", pass), "mage", pass),
+  );
+  expect(third.roundSummary!.round).toBe(2);
+  expect(third.roundSummary!.heroes[0].assists).toBe(0);
+  expect(second.roundSummary!.heroes[0].assists).toBe(1);
+  for (const [i, p] of third.players.entries()) {
+    expect(third.roundSummary!.heroes[i].damageTaken).toBe(
+      p.battleStats!.damageTaken - second.players[i].battleStats!.damageTaken,
+    );
+  }
+  const legacy = structuredClone(queued);
+  delete legacy.plan!.tally;
+  const resumed = closeRound(legacy);
+  expect(resumed.roundSummary).toBeUndefined();
+  expect(resumed.plan!.tally).toBeDefined();
 });
 
 it("rechaza el guardado si se altera la etapa, las reservas o las trampas", () => {
   const g = move(start(), "archer", 1, 3);
+  const premature = structuredClone(g);
+  premature.plan!.tally!.heroes[0].assists = 1;
+  expect(() => validateCombat(premature, prototype)).toThrow();
+  premature.plan!.tally!.heroes[0].assists = 0;
+  premature.plan!.tally!.combos = 1;
+  expect(() => validateCombat(premature, prototype)).toThrow();
   for (const changes of [
     { since: g.revision + 1 },
     { moves: [...g.plan!.moves, ...g.plan!.moves] },

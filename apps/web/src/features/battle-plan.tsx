@@ -18,18 +18,19 @@ import type {
   GameView,
   PlayerView,
 } from "@umbral/protocol";
-import { classes, abilities } from "@umbral/content";
+import { classes } from "@umbral/content";
 import type { CampaignConnection } from "../connection/use-campaign";
 import { TurnClock } from "./turn-guidance";
 import { BattleMap, cellName, enemyRole, same, type Cell } from "./battle-map";
 import { SkillBar } from "./skill-bar";
-import { hitHint } from "./field-tactics";
+import { AttackPreview, confirmedOrder, OrderCard } from "./order-preview";
+import { PlanNotice } from "./battle-alerts";
 import { Tactics } from "./boss-intro";
 import { SignalButton, SignalNotice } from "./field-signals";
 import { PassiveGuide } from "./passive-guide";
 import { StatusGuide } from "./status-guide";
 import { ComboHint } from "./elite-combos";
-import { AssistPlan, assistNames } from "./assist-plan";
+import { AssistPlan } from "./assist-plan";
 import { SideQuest } from "./side-quest";
 import "./battle-plan.css";
 
@@ -53,9 +54,9 @@ function MovePlan({
 }: Controls & { inventory: () => void }) {
   const [cell, setCell] = useState<Cell>(player);
   const plan = game.plan!;
-  const valid =
-    plan.options.some((p) => same(p, cell)) &&
-    !plan.moves.some((p) => same(p, cell));
+  const reservation = plan.moves.find((p) => same(p, cell));
+  const valid = plan.options.some((p) => same(p, cell)) && !reservation;
+  const other = game.players.find((p) => p.id === reservation?.playerId);
   const staying = same(cell, player);
   const covered = game.field?.cover.some((c) => same(c, cell));
   const incoming = game.field?.threats.filter(
@@ -69,7 +70,7 @@ function MovePlan({
   const rooted = player.effects?.some((e) => e.kind === "root");
   return (
     <>
-      <div className="plan-page">
+      <div className="plan-page" data-invalid={!valid}>
         <p className="plan-lead">
           {rooted
             ? "Raíces · Confirmá tu casilla"
@@ -105,33 +106,41 @@ function MovePlan({
             Apoyo
           </span>
         </div>
-        <div
-          className="plan-feedback"
-          data-danger={!valid || threatened}
-          role="status"
-        >
-          {!valid ? (
-            "Destino ocupado. Elegí otro."
-          ) : (
-            <>
-              <b>{cellName(cell)}</b> ·{" "}
-              {threatened
-                ? "¡Ataque de área!"
-                : nearby.length +
-                  (nearby.length === 1
-                    ? " rival cerca"
-                    : " rivales cerca")}{" "}
-              · Rango {player.stats.range}
-              {covered && " · Cobertura −3"}
-            </>
-          )}
-        </div>
         <p className="plan-help">
           {incoming ? "Te apuntan " + incoming + " · Ver Tácticas. " : ""}
           ¡Trampas ocultas al llegar!
           <span> Las áreas de ataque se revelan al cerrar la formación.</span>
         </p>
       </div>
+      <OrderCard
+        point={cell}
+        title={
+          !valid
+            ? other
+              ? "Reserva de " + other.name
+              : "Destino ocupado"
+            : staying
+              ? "Te quedás"
+              : "Tu destino"
+        }
+        danger={!valid || threatened}
+        detail={
+          !valid
+            ? "Elegí otra casilla verde o quedate aquí."
+            : "Alcance " +
+              player.stats.range +
+              (covered ? " · Cobertura −3" : "")
+        }
+      >
+        {valid && (
+          <strong>
+            {threatened
+              ? "¡Ataque de área!"
+              : nearby.length +
+                (nearby.length === 1 ? " rival cerca" : " rivales cerca")}
+          </strong>
+        )}
+      </OrderCard>
       <footer className="plan-actions">
         <button type="button" onClick={inventory}>
           <FlaskConical size={18} />
@@ -141,6 +150,7 @@ function MovePlan({
           type="button"
           className="plan-commit"
           disabled={!valid || disabled}
+          aria-describedby="plan-preview"
           onClick={() =>
             connection.command(
               { type: "PLAN_MOVE", x: cell.x, y: cell.y },
@@ -149,7 +159,11 @@ function MovePlan({
           }
         >
           <Footprints size={18} />
-          {staying ? "Quedarme aquí" : "Mover a " + cellName(cell)}
+          {!valid
+            ? "Elegí otro destino"
+            : staying
+              ? "Quedarme aquí"
+              : "Mover a " + cellName(cell)}
         </button>
       </footer>
     </>
@@ -179,7 +193,9 @@ function AttackPlan({ game, player, connection, disabled }: Controls) {
     .sort((a, b) => distance(player, a) - distance(player, b));
   const foe = paladin
     ? undefined
-    : (live.find((e) => e.id === selected) ?? targets[0]);
+    : selected
+      ? live.find((e) => e.id === selected)
+      : targets[0];
   const preview = foe ? aim(foe) : undefined;
   const splash = skill === "ultimate" && foe && game.targets[foe.id]?.ultimate;
   const adjacent = live.filter(
@@ -188,7 +204,9 @@ function AttackPlan({ game, player, connection, disabled }: Controls) {
   const fallen = game.players.filter(
     (p) => !p.crossed && !p.hp && distance(p, player) <= 1,
   );
-  const ally = fallen.find((a) => a.id === rescue);
+  const hasSpace = (p: PlayerView) =>
+    game.plan?.reviveTargets?.includes(p.id) ?? true;
+  const ally = fallen.find((a) => a.id === rescue && hasSpace(a));
   const order: BattleOrder | undefined = demolition
     ? { kind: "break", ...demolition }
     : ally
@@ -220,15 +238,15 @@ function AttackPlan({ game, player, connection, disabled }: Controls) {
         : undefined;
   return (
     <>
-      <div className="plan-page">
+      <div className="plan-page" data-invalid={!order}>
         <SkillBar
           player={player}
-          selected={skill}
+          selected={ally || demolition ? undefined : skill}
+          showCosts
           disabled={disabled}
           select={(s) => {
             setSkill(s);
             selectWall(undefined);
-            choose(undefined);
             help(undefined);
           }}
         />
@@ -253,68 +271,36 @@ function AttackPlan({ game, player, connection, disabled }: Controls) {
                 }
           }
         />
-        <div className="plan-feedback" role="status">
-          {demolition ? (
-            <>
-              <b>Muro {cellName(demolition)}</b> · Usás tu acción para abrir
-              paso y quitar cobertura.
-            </>
-          ) : ally ? (
-            "Auxiliar a " + ally.name + " · 30% de vida"
-          ) : paladin ? (
-            skill === "special" ? (
-              "Defensas +75% para vos y +25% para aliados adyacentes"
-            ) : adjacent.length ? (
-              "Golpe en área · " + adjacent.length + " en alcance"
-            ) : (
-              "Necesitás un rival junto a vos"
-            )
-          ) : foe ? (
-            <>
-              <b>{foe.name}</b>
-              <span>
-                {" "}
-                {foe.hp} PV · {enemyRole(foe)}
-                {foe.supportBonus ? " · Apoyo +" + foe.supportBonus : ""}
-              </span>
-              {preview?.valid ? (
-                <strong>
-                  {preview.chance}% impacto
-                  {hitHint(game.field, player, foe)}
-                  {area && " · " + splashCount(foe, game)}
-                </strong>
-              ) : (
-                " · Sin tiro"
-              )}
-            </>
-          ) : walls?.length ? (
-            "Tocá un muro agrietado o pasá."
-          ) : (
-            "Sin blanco válido. Podés pasar."
-          )}
-        </div>
         {!!fallen.length && (
           <div className="plan-rescue">
             {fallen.map((a) => (
               <button
                 type="button"
                 aria-pressed={ally?.id === a.id}
+                disabled={disabled || !hasSpace(a)}
                 key={a.id}
                 onClick={() => {
                   selectWall(undefined);
                   help(a.id === rescue ? undefined : a.id);
                 }}
               >
-                <HeartPulse size={16} /> Auxiliar a {a.name}
+                <HeartPulse size={16} />{" "}
+                {hasSpace(a)
+                  ? "Auxiliar a " + a.name
+                  : a.name + " · Sin espacio para auxiliar"}
               </button>
             ))}
           </div>
         )}
-        {!demolition && !paladin && !!targets.length && (
+        {!demolition && !ally && foe && (
           <p className="plan-help">
-            {walls?.length
-              ? "Elegí un rival o un muro agrietado."
-              : "Atacá al rival con borde dorado."}
+            {enemyRole(foe)}
+            {foe.supportBonus ? " · Apoyo +" + foe.supportBonus : ""} ·{" "}
+            {!targets.length
+              ? "Sin tiro disponible. Podés pasar."
+              : walls?.length
+                ? "Elegí un rival o un muro agrietado."
+                : "Atacá al rival con borde dorado."}
             <span> Si cae antes de tu turno, buscás otro en alcance.</span>
           </p>
         )}
@@ -322,6 +308,15 @@ function AttackPlan({ game, player, connection, disabled }: Controls) {
           <ComboHint game={game} player={player} enemy={foe} />
         )}
       </div>
+      <AttackPreview
+        game={game}
+        player={player}
+        skill={skill}
+        foe={foe}
+        order={order}
+        walls={!!walls?.length}
+        adjacent={adjacent.length}
+      />
       <footer
         className={canSupport ? "plan-actions with-assist" : "plan-actions"}
       >
@@ -345,25 +340,25 @@ function AttackPlan({ game, player, connection, disabled }: Controls) {
           type="button"
           className="plan-commit"
           disabled={disabled || !order}
+          aria-describedby="plan-preview"
           onClick={() => order && send(order)}
         >
           <Swords size={18} />
-          {demolition
-            ? "Derribar muro"
-            : ally
-              ? "Confirmar auxilio"
-              : paladin && skill === "special"
-                ? "Proteger"
-                : "Confirmar ataque"}
+          {!order
+            ? paladin
+              ? "Cambiá de habilidad"
+              : "Sin blanco válido"
+            : demolition
+              ? "Derribar muro"
+              : ally
+                ? "Confirmar auxilio"
+                : paladin && skill === "special"
+                  ? "Proteger"
+                  : "Confirmar ataque"}
         </button>
       </footer>
     </>
   );
-}
-
-function splashCount(foe: EnemyView, game: GameView) {
-  const n = game.targets[foe.id]?.ultimate?.targetIds.length;
-  return n === 1 ? "1 blanco" : n + " blancos";
 }
 
 function Waiting({ game, player, notice }: Board & { notice: string }) {
@@ -371,32 +366,12 @@ function Waiting({ game, player, notice }: Board & { notice: string }) {
   const actor = game.players.find(
     (p) => p.id === (game.wheel?.playerId ?? game.activePlayerId),
   );
-  const order = plan.order;
-  const destination =
-    plan.step === "position"
-      ? plan.moves.find((p) => p.playerId === player.id)
-      : undefined;
-  const detail = destination
-    ? "Destino " + cellName(destination)
-    : order?.kind === "break"
-      ? "Derribar muro " + cellName(order)
-      : order?.kind === "revive"
-        ? "Auxilio"
-        : order?.kind === "assist"
-          ? assistNames[order.mode] +
-            " a " +
-            game.players.find((p) => p.id === order.targetId)?.name
-          : order?.kind === "pass"
-            ? "Pasás esta ronda"
-            : order
-              ? order.ability === "basic"
-                ? classes[player.classId].attack
-                : abilities[player.classId][order.ability]
-              : "";
+  const receipt = confirmedOrder(game, player);
   const resolving = plan.step === "resolve";
+  const selection = !resolving && player.hp ? receipt?.point : undefined;
   return (
     <div className="plan-page plan-wait">
-      <div className="plan-feedback" role="status">
+      <div className="plan-feedback" role="status" aria-atomic="true">
         {!player.hp ? (
           "Caíste · Un compañero puede auxiliarte"
         ) : resolving ? (
@@ -408,11 +383,18 @@ function Waiting({ game, player, notice }: Board & { notice: string }) {
           )
         ) : (
           <>
-            <Check size={20} /> {detail || "Listo"}
+            <Check size={18} aria-hidden /> <strong>Orden confirmada</strong>
+            {selection && plan.order && "targetId" in plan.order && (
+              <b>{cellName(selection)}</b>
+            )}
+            <span className="plan-receipt">{receipt?.text}</span>
           </>
         )}
       </div>
-      <BattleMap game={game} player={player} selection={destination} />
+      <BattleMap game={game} player={player} selection={selection} />
+      {resolving && !!player.hp && receipt && (
+        <p className="plan-help">Tu orden · {receipt.text}</p>
+      )}
       <p className="plan-lead">
         {notice ||
           (resolving
@@ -534,6 +516,12 @@ export function BattlePlan({
         )}
       </div>
       <SideQuest game={game} />
+      <PlanNotice
+        game={game}
+        player={player}
+        receivedAt={receivedAt}
+        disabled={disabled || hidden}
+      />
       {ready || resolving || !player.hp ? (
         <Waiting game={game} player={player} notice={notice} />
       ) : plan.step === "position" ? (

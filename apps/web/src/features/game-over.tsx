@@ -12,6 +12,7 @@ import {
 } from "./expedition-results";
 import { challengeName } from "./challenge";
 import { AbyssRanking } from "./abyss-ranking";
+import { RoundSummary } from "./round-summary";
 import "./expedition-results.css";
 
 const banners = [
@@ -242,6 +243,7 @@ export function GameOver({
                 ? "El Abismo los reclama"
                 : "El grupo ha caído"}
         </h1>
+        <RoundSummary game={game} />
         {game.abyss && (
           <AbyssRanking campaignId={game.id} wave={game.abyss.wave} />
         )}

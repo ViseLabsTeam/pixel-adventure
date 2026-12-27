@@ -68,6 +68,11 @@ import {
 export { enableDungeon, roomMap, treasureSlot } from "./dungeon";
 import { advanceQuest, startQuest } from "./side-quest";
 import {
+  trackRound,
+  validateRoundData,
+  type RoundSummary,
+} from "./round-summary";
+import {
   initLab,
   resolveLab,
   type LabCommands,
@@ -410,6 +415,7 @@ export interface Game {
   tactical?: true;
   abyss?: Abyss;
   plan?: BattlePlan;
+  roundSummary?: RoundSummary;
   wheel?: Wheel;
   enemySequence?: { counters: string[]; opportunities: string[]; hex: boolean };
   bossIntroUntil?: number;
@@ -1762,6 +1768,7 @@ function endTurn(
 export function validateCombat(game: Game, content: Content) {
   validateSpirits(game);
   validatePlan(game, content);
+  validateRoundData(game);
   validatePause(game);
   validateWheel(game, effectiveStats);
   const w = game.wheel;
@@ -1838,6 +1845,7 @@ export function resolve(
     if (plan.step !== "resolve") {
       const next = commitPlan(input, actorId, intent, content);
       advanceQuest(input, next);
+      trackRound(input, next);
       return next;
     }
     requireRule(
@@ -1876,6 +1884,7 @@ export function resolve(
         startQuest(next, suddenDeath(next));
     } else if (input.round !== next.round) restartPlan(next);
     else if (intent.type === "USE_ITEM") next.plan!.usedPotions.push(actorId!);
+    trackRound(input, next);
   }
   return next;
 }

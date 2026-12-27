@@ -1,8 +1,14 @@
 # Demo implementada: contrato y políticas de prueba
 
-Revisión del 26 de diciembre de 2026. Versión de aplicación 0.3.0, reglas de demo `0.5-demo`, contenido `prototype-content-0.3.0`, formato de guardado `2`. Ver [arranque](../README.md) y [evidencia](estado-mvp.md).
+Revisión del 26 de diciembre de 2026. Versión de aplicación 0.4.0, reglas de demo `0.5-demo`, contenido `prototype-content-0.3.0`, formato de guardado `2`. Ver [arranque](../README.md) y [evidencia](estado-mvp.md).
 
 ## Flujo disponible
+
+### Combate en la versión 0.4
+
+En campaña y Abismo, el control muestra el detalle de la [orden elegida](combate-simultaneo.md) antes de confirmarla y el comprobante privado durante la espera. Los [avisos](avisos-combate.md) usan el plazo común y la información visible. El servidor conserva las decisiones automáticas por vencimiento.
+
+La mesa muestra un [resumen por ronda](resumen-ronda.md) mientras el grupo elige la próxima jugada y al terminar el encuentro. Las salas antiguas incorporan el recuento al iniciar su próxima ronda completa.
 
 ### Cooperación en la versión 0.3
 

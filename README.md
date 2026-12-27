@@ -10,6 +10,12 @@ El [análisis de la mesa y el control](docs/analisis-ui-ux.md#estado-del-redise�
 
 **Para jugar por oleadas**, elegí [El Abismo Eterno](docs/abismo-eterno.md) en el inicio antes de crear la mesa. El grupo intenta superar su récord entre descansos, jefes y maldiciones. La [hoja de ruta](docs/hoja-de-ruta.md) reúne las seis líneas de trabajo.
 
+## Novedades de la versión 0.4
+
+- **Revisá tu orden en el celular.** La [vista de combate](docs/combate-simultaneo.md) mantiene el destino o blanco junto a los botones. Al elegir una habilidad podés comprobar el coste, la probabilidad de impacto y por qué un blanco queda fuera de alcance. Una vez confirmado el ataque, solo vos ves tu orden mientras esperás.
+- **Anticipá el vencimiento.** Los [avisos de combate](docs/avisos-combate.md) indican cuándo queda poco tiempo, qué hará el personaje si no confirmás y qué compañeros siguen pendientes o se desconectaron. También avisan de peligros y oportunidades de auxilio.
+- **Compará los resultados.** En la mesa, tocá **Detalle** en el [resumen de la última ronda](docs/resumen-ronda.md) para consultar las cifras del grupo y de cada viajero. El reloj de planificación sigue corriendo.
+
 ## Novedades de la versión 0.3
 
 - **Coordiná al grupo.** Durante Posición o Ataque, usá [Señal](docs/combate-simultaneo.md#señales-en-el-mapa) para marcar un enemigo, acordar dónde reunirse o advertir de un peligro. La marca aparece en la mesa y los controles durante un máximo de siete segundos.

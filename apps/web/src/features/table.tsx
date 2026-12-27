@@ -16,6 +16,8 @@ import { PauseButton } from "./expedition-pause";
 import { challengeName } from "./challenge";
 import { actionIcon, recentActionEvents } from "./table-chronicle";
 import { SideQuest } from "./side-quest";
+import { RoundSummary } from "./round-summary";
+import { TableNotice } from "./battle-alerts";
 import { expeditionObjective } from "./expedition-objective";
 import { BossHealth, getBoss } from "./boss-intro";
 import {
@@ -121,6 +123,15 @@ export function Table({
   );
   const planning =
     game.plan && game.plan.step !== "resolve" ? game.plan : undefined;
+  const showSummary = !!(
+    planning &&
+    game.roundSummary &&
+    !game.wheel &&
+    !game.paused &&
+    !connection.animating &&
+    !attackInFlight &&
+    !resultHidden
+  );
   const count = game.players.filter((p) => p.hp > 0 && !p.crossed).length;
   const movementLabel = planning
     ? planning.ready.length + "/" + count + " LISTOS"
@@ -226,6 +237,13 @@ export function Table({
               <span className="table-movement" title={movementLabel}>
                 {movementLabel}
               </span>
+              {connection.connected &&
+                !connection.error &&
+                !connection.animating &&
+                !resultHidden &&
+                !attackInFlight && (
+                  <TableNotice game={game} secondsLeft={secondsLeft} />
+                )}
             </>
           )}
         </div>
@@ -340,26 +358,31 @@ export function Table({
         </div>
       )}
 
-      {(actionEvents.length > 0 || visibleGame.dungeon?.quest) && (
+      {(actionEvents.length > 0 ||
+        visibleGame.dungeon?.quest ||
+        showSummary) && (
         <section className="table-chronicle" aria-label="Crónica de la mesa">
           {visibleGame.dungeon?.quest ? (
             <SideQuest game={visibleGame} />
           ) : (
             <span className="eyebrow">CRÓNICA DE LA MESA</span>
           )}
-          <ol className="event-log" aria-live="polite">
-            {actionEvents.map((event) => (
-              <li key={event.id}>
-                <span aria-hidden="true">{actionIcon(event)}</span>
-                <p>
-                  {event.text}
-                  {event.dice && (
-                    <small>DADOS · {event.dice.join(" + ")}</small>
-                  )}
-                </p>
-              </li>
-            ))}
-          </ol>
+          {showSummary && <RoundSummary game={visibleGame} />}
+          {(!showSummary || planning?.step !== "position") && (
+            <ol className="event-log" aria-live="polite">
+              {actionEvents.map((event) => (
+                <li key={event.id}>
+                  <span aria-hidden="true">{actionIcon(event)}</span>
+                  <p>
+                    {event.text}
+                    {event.dice && (
+                      <small>DADOS · {event.dice.join(" + ")}</small>
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
         </section>
       )}
 

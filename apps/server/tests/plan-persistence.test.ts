@@ -167,6 +167,60 @@ it("entrega una sola instancia y conserva los saldos ante reintentos y competenc
   expect(await read()).toEqual(end);
 });
 
+it("recupera el resumen solo en mesa después de cerrar la ronda sin repetir el apoyo", async () => {
+  const { host, a, b, read, view, send, clock, tick } = await table();
+  const g = await read();
+  await send(a, request(g.revision, move(g.players[0])));
+  await send(b, request(g.revision, move(g.players[1])));
+  const attack = await read();
+  const boost = request(attack.revision, {
+    type: "PLAN_ATTACK",
+    order: { kind: "assist", mode: "boost", targetId: b.playerId },
+  });
+  const receipt = await send(a, boost);
+  await send(b, request(attack.revision, pass));
+  await tick();
+  const partial = await read();
+  expect(partial.plan?.tally?.heroes[0].assists).toBe(1);
+  for (const session of [host, a, b]) {
+    const v = await view(session);
+    expect(v.plan).not.toHaveProperty("tally");
+    expect(v).not.toHaveProperty("roundSummary");
+  }
+  let current = partial;
+  for (
+    let i = 0;
+    i < 35 && (current.round === 1 || !current.turnDeadlineAt);
+    i++
+  ) {
+    clock.mockReturnValue(current.turnDeadlineAt ?? current.animationUntil!);
+    await tick();
+    current = await read();
+  }
+  expect(current.round).toBe(2);
+  expect(current.roundSummary).toMatchObject({
+    round: 1,
+    heroes: [
+      { playerId: a.playerId, assists: 1 },
+      { playerId: b.playerId, assists: 0 },
+    ],
+  });
+  expect((await view(host)).roundSummary).toEqual(current.roundSummary);
+  expect((await view(b)).roundSummary).toBeUndefined();
+  expect(await send(a, boost)).toEqual(receipt);
+  expect(await read()).toEqual(current);
+  const altered = structuredClone(current);
+  altered.roundSummary!.heroes[0].damageDealt = 1_000_000;
+  expect(() => validateSave(altered)).toThrow();
+  altered.roundSummary!.heroes[0].damageDealt = -1;
+  expect(() => validateSave(altered)).toThrow();
+  const pending = structuredClone(current);
+  pending.animationPending = true;
+  expect(
+    api.projectView(pending, await api.authenticate(host.token), [], null),
+  ).not.toHaveProperty("roundSummary");
+});
+
 it("solo la mesa confirma una ausencia real y el reintento recupera el mismo cofre", async () => {
   const { host, a, b, read, view, send } = await table();
   const game = await vault(read);

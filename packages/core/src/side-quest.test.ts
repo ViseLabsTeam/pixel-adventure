@@ -87,10 +87,12 @@ it("cuenta tres bajas en una orden y paga una sola vez, incluso al reabrir el gu
   game.players[1].coins = 50;
   const win = finish(game, 3);
   expect(win.dungeon?.quest).toEqual({ kind: "triple", progress: 3 });
+  expect(win.roundSummary?.heroes[0].kills).toBe(3);
   expect(win.players.map((p) => p.coins)).toEqual([1, 50]);
   expect(reward(win)).toHaveLength(1);
   expect(game.dungeon?.quest?.progress).toBe(0);
   const next = nextRoom(reload(win));
+  expect(next.roundSummary).toBeUndefined();
   expect(next.players.map((p) => p.coins)).toEqual([
     1 + prototype.treasureCoins,
     50,
@@ -144,6 +146,7 @@ it("paga si el ataque con el segundo combo termina la sala en la misma revisión
   applyEffect(g.enemies[0], "freeze", "mage");
   const end = finish(reload(g));
   expect(end.events.some((e) => e.kind === "COMBO_ICE")).toBe(true);
+  expect(end.roundSummary).toMatchObject({ round: 2, combos: 1 });
   expect(end.dungeon!.quest!.progress).toBe(2);
   expect(reward(end)).toHaveLength(1);
   expect(end.players[0].coins).toBe(g.players[0].coins! + 1);

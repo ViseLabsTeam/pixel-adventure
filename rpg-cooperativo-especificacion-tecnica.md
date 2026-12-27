@@ -300,6 +300,12 @@ Ejemplo conceptual de un movimiento:
 
 En la demo, abrir cofres mediante `INTERACT` requiere adyacencia y consume la acción. Los costos definitivos de transferencias y altares siguen pendientes; esta tabla describe intenciones objetivo, no todos los nombres del protocolo implementado.
 
+### Resumen de combate implementado en la versión 0.4
+
+En partidas de planificación simultánea, `plan.tally` acumula los cambios de las estadísticas del combate y cuenta los apoyos y combos ejecutados. El [motor](packages/core/src/round-summary.ts) lo actualiza antes de recortar los eventos para la vista reciente. El contador se confirma en el mismo guardado que la acción y permanece privado durante la ronda.
+
+Al cambiar de ronda o cerrar el combate se conserva el último resultado en `roundSummary`. La proyección lo entrega solo a la mesa una vez terminada la animación pendiente. Al cambiar de sala se descarta. Ambos campos son opcionales para admitir partidas anteriores. Los [avisos del reloj](docs/avisos-combate.md) y la revisión de órdenes en el celular usan la vista de cada sesión y no generan comandos nuevos.
+
 ### Cooperación implementada en la versión 0.3
 
 - En el descanso, `TRANSFER_ITEM` lleva `targetId` e `itemId` y `TRANSFER_COINS` lleva `targetId` y `amount`. El servidor toma al emisor de la sesión. Exige la revisión vigente para una entrega nueva, verifica ambos inventarios o saldos y confirma la entrega con el recibo y el evento. El objeto mantiene su ID y registra al dueño original mientras está en otras manos. Consultá las [reglas de entrega](docs/eventos-botin.md#compartir-entre-viajeros).
